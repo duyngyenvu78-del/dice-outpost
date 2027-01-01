@@ -1,6 +1,6 @@
 // Ăn mừng giao dịch lớn: hộp niêm phong rơi → lắc → vỡ niêm → quà bật theo cung → thu về TopBar.
 import { useEffect, useRef, useState } from 'react';
-import { playItemPop, playRoyalFanfare, playSealCrack, playShake, playTap } from '../audio/sfxUi.ts';
+import { playItemPop, playRoyalFanfare, playSealCrack, playShake, playClick } from '../audio/sfx.ts';
 import { t } from '../i18n/index.ts';
 import type { Loadout } from '../game/shop.ts';
 import type { Flight, Point } from './FlyingLootLayer.tsx';
@@ -98,7 +98,7 @@ export function PurchaseCelebrationModal({ payload, reduced, onCollect, onSpark 
   function collect() {
     if (done.current) return;
     done.current = true;
-    playTap();
+    playClick();
     const flights = items.map((item, i): Flight => {
       const el = root.current?.querySelector(`[data-loot="${i}"]`) ?? cta.current!;
       const r = el.getBoundingClientRect();
@@ -118,7 +118,7 @@ export function PurchaseCelebrationModal({ payload, reduced, onCollect, onSpark 
   }
 
   return (
-    <div ref={root} className={`fx-veil ${tier} ${phase}${reduced ? ' calm' : ''}`} role="dialog" aria-modal="true" aria-label={title} data-phase={phase} onClick={tap}>
+    <div ref={root} className={`fx-veil ${tier} ${phase}${reduced ? ' calm' : ''}`} role="dialog" aria-modal="true" aria-label={title} data-phase={phase} data-back onClick={tap}>
       <i className="spot" />
       <div className="fx-stage">
         <h2>{title}</h2>
@@ -154,7 +154,7 @@ export function PurchaseCelebrationModal({ payload, reduced, onCollect, onSpark 
                   {equipped ? `✓ ${t('skin.equipped')}` : t(preview.combo ? 'fx.equipBundleNow' : 'fx.equipNow')}
                 </button>
               )}
-              <button ref={cta} className="btn gold wide fx-collect" onClick={collect}>{t('fx.claimAwesome')}</button>
+              <button ref={cta} className="btn gold wide fx-collect" data-back onClick={collect}>{t('fx.claimAwesome')}</button>
             </div>
           </>
         )}

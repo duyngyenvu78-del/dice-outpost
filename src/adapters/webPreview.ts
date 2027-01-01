@@ -1,6 +1,7 @@
 // CHỈ cho VITE_PLATFORM=preview (dev và bản test nội bộ): mua và xem quảng cáo đều giả lập, không trừ tiền.
 // Không import file này ở đâu khác ngoài `platform.ts` — bản portal/android phải cắt được toàn bộ.
 import { getProduct } from '../game/shop.ts';
+import { onVisibility } from './lifecycle.ts';
 import { countryHint } from './locale.ts';
 import type { AdPlacement, PlatformAdapter } from './types.ts';
 
@@ -38,6 +39,11 @@ export function createWebPreviewAdapter(log: (message: string) => void = (m) => 
   return {
     mode: 'preview',
     capabilities: { iap: true, isMockIap: true, rewardedAds: true, isMockAds: true, cloudSave: false },
+    isAdsAvailable: () => true,
+    isBillingAvailable: () => true,
+    onAppPause: (handler) => onVisibility(true, handler),
+    onAppResume: (handler) => onVisibility(false, handler),
+    onBackButton: () => () => {},
     async showRewarded(placement: AdPlacement) {
       log(`[web_preview] rewarded "${placement}" → giả lập xem xong`);
       return { ok: true, rewarded: true };

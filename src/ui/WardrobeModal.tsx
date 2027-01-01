@@ -43,7 +43,7 @@ export function WardrobeModal({ save, today, initialTab = 'combo', reduced, onRe
         <header>
           <span className="tally">{ownedCount(save)}/{SKINS.length}</span>
           <h2>{t('wardrobe.title')}</h2>
-          <button className="close" onClick={onClose} aria-label={t('common.close')}>✕</button>
+          <button className="close" data-back onClick={onClose} aria-label={t('common.close')}>✕</button>
         </header>
         <SkinPreviewStage loadout={loadout} reduced={reduced} focus={preview} />
         <div className="segments scrolls" role="tablist" ref={showActive}>

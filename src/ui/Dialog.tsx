@@ -6,7 +6,7 @@ export function Dialog({ title, onClose, children, className = '' }: { title: st
   return (
     <div className="veil" onClick={onClose}>
       <section className={`dialog frame ${className}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <header><h2>{title}</h2><button className="close" onClick={onClose} aria-label={t('common.close')}>✕</button></header>
+        <header><h2>{title}</h2><button className="close" data-back onClick={onClose} aria-label={t('common.close')}>✕</button></header>
         {children}
       </section>
     </div>

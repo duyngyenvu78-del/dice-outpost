@@ -1,6 +1,6 @@
 # Dice Outpost — đăng ký sản phẩm trên cửa hàng
 
-Chỉ bản `preview` giả lập mua hàng; `portal` không bán, `android` chờ bridge (xem `PLATFORM_MODES.md`).
+Chỉ bản `preview` giả lập mua hàng; `portal` không bán, `android` bày hàng và chờ bridge (xem `PLATFORM_MODES.md`).
 Nguồn chuẩn của bảng giá là `PRODUCTS` trong `src/game/shop.ts`; danh sách SKU của adapter ở `src/adapters/webPreview.ts` (`npm test` kiểm hai bên khớp nhau).
 
 ## 56 SKU
@@ -66,7 +66,7 @@ Nguồn chuẩn của bảng giá là `PRODUCTS` trong `src/game/shop.ts`; danh 
 
 ## Cần làm trước khi bán thật
 
-- Gắn bridge vào `src/adapters/androidPlay.ts`; hàng chỉ được giao qua `src/ui/purchase.ts` sau khi cửa hàng xác nhận.
+- Gắn bridge vào `src/adapters/android.ts`; hàng chỉ được giao qua `src/ui/purchase.ts` sau khi cửa hàng xác nhận.
 - `restorePurchases` phải trả lại các gói mua 1 lần và đăng ký còn hạn.
 - Giá bộ skin đang giảm theo số món đã sở hữu; cửa hàng thật cần SKU giá cố định.
 - `flash_*` (24 giờ), `piggy_*` (cần đầy ống) và `weekend_dice_bundle` (Thứ Sáu–Chủ Nhật, 1 lần/tuần) được khóa bằng đồng hồ máy ở client.

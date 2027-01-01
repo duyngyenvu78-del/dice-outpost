@@ -21,7 +21,7 @@ export function BottomNav({ tab, dots = [], onTab }: { tab: Tab; dots?: Tab[]; o
   return (
     <nav className="bottomnav">
       {TABS.map(([id, icon]) => (
-        <button key={id} className={`tab${id === 'home' ? ' home' : ''}${id === tab ? ' on' : ''}`} aria-current={id === tab ? 'page' : undefined} onClick={() => onTab(id)}>
+        <button key={id} className={`tab${id === 'home' ? ' home' : ''}${id === tab ? ' on' : ''}`} aria-current={id === tab ? 'page' : undefined} data-back={(id === 'home' && tab !== 'home') || undefined} onClick={() => onTab(id)}>
           <span className="emblem">{icon ? <GameIcon name={icon} size={28} /> : <Tower />}</span>
           <FitText text={t(`nav.${id}`)} />
           {dots.includes(id) && <i className="dot" />}

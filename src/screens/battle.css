@@ -62,7 +62,7 @@
   .screen .phone { display: contents; }
   .screen .devbar { position: absolute; z-index: 8; left: 0; bottom: 0; }
 
-  .screen .topbar { grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: auto minmax(150px, auto) minmax(0, 1fr) auto auto auto auto; align-items: center; gap: 14px; padding: 6px 16px; border: 1px solid var(--line); backdrop-filter: blur(8px); z-index: 5; }
+  .screen .topbar { grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: auto minmax(150px, auto) minmax(0, 1fr) auto auto auto auto auto; align-items: center; gap: 14px; padding: 6px 16px; border: 1px solid var(--line); backdrop-filter: blur(8px); z-index: 5; }
   .screen .topbar :is(.top-row, .meters) { display: contents; }
   .screen .topbar > * > * { grid-row: 1; }
   .screen .topbar .wave { grid-column: 1; }
@@ -73,7 +73,8 @@
   .screen .topbar .coin { grid-column: 4; min-width: 96px; }
   .screen .topbar .stone { grid-column: 5; min-width: 80px; }
   .screen .topbar .speed { grid-column: 6; }
-  .screen .topbar .btn.mini:not(.speed) { grid-column: 7; }
+  .screen .topbar .btn.mini.mute { grid-column: 7; }
+  .screen .topbar .btn.mini.pause { grid-column: 8; }
   .screen .speed-pop { top: calc(100% + 4px); }
 
   .screen .field { grid-area: 2 / 2; }
@@ -118,4 +119,11 @@
 @media (min-width: 1024px) {
   .screen .strip { align-self: start; }
   .screen .strip .inspector { top: 30px; bottom: auto; background: var(--glass); }
+}
+
+/* Màn hẹp: 3 nút (tốc độ, loa, tạm dừng) phải nằm trọn trong thanh đỉnh. */
+@media (max-width: 420px) {
+  .screen .topbar .top-row { gap: 4px; }
+  .screen .topbar .pill { min-width: 0; padding-right: 6px; }
+  .screen .topbar .btn.mini { min-width: 36px; padding-inline: 2px; }
 }

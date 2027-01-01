@@ -24,6 +24,8 @@ export interface Capabilities {
   iap: boolean;
   isMockIap: boolean;
   rewardedAds: boolean;
+  /** true = nơi không được chạy quảng cáo: quà gắn quảng cáo được phát miễn phí (vẫn giữ giới hạn ngày) hoặc ẩn. */
+  freeRewards?: boolean;
   isMockAds: boolean;
   cloudSave: boolean;
 }
@@ -35,7 +37,15 @@ export interface ProductPrice {
 
 export interface PlatformAdapter {
   readonly mode: PlatformMode;
+  /** `iap` = bản này bày hàng bán bằng tiền thật; còn bán được ngay hay không là `isBillingAvailable()`. */
   readonly capabilities: Capabilities;
+  isAdsAvailable(): boolean;
+  isBillingAvailable(): boolean;
+  /** Trả hàm hủy đăng ký. */
+  onAppPause(handler: () => void): () => void;
+  onAppResume(handler: () => void): () => void;
+  /** `handler` trả true nếu đã xử lý (đóng modal, mở tạm dừng); false thì được thoát app. */
+  onBackButton(handler: () => boolean): () => void;
   showRewarded(placement: AdPlacement): Promise<RewardedResult>;
   showInterstitial(placement: AdPlacement): Promise<RewardedResult>;
   purchase(sku: string): Promise<PurchaseResult>;

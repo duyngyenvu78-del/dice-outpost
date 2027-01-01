@@ -1,9 +1,9 @@
 // Sảnh chính: dải tài nguyên · Đảo Nổi (thẻ Chặng + Quick-Action) · XUẤT TRẬN · 3 thẻ trạm · Bottom Nav.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatCountdown } from '../meta/progress.ts';
 import { adapter } from '../adapters/platform.ts';
 import type { AdPlacement, PurchaseResult } from '../adapters/types.ts';
-import { adPaid, applyPaid, watchAd } from '../ui/purchase.ts';
+import { adNotice, adPaid, applyPaid, watchAd } from '../ui/purchase.ts';
 import { TRIAL_GEMS, boostSpeed, breakPiggyByAd, buyBundleWithGems, buyPack, buySpin, supplyWait, unlockWithGems, type GemUnlock } from '../game/f2p.ts';
 import { buyRecipeChest, RECIPE_CHEST } from '../game/bazaar.ts';
 import { BOSS_DOSSIER, anyStageClaimable, claimStage } from '../game/stages.ts';
@@ -77,6 +77,7 @@ interface Props {
   /** Link test hiệu ứng ăn mừng. */
   fxDemo?: FxDemo;
   onSettings: () => void;
+  muteButton: ReactNode;
   onSortie: (event?: boolean) => void;
 }
 
@@ -87,7 +88,7 @@ const newRng = () => mulberry32(Date.now() >>> 0);
 /** Thứ tự mặc định khi chưa nâng thẻ nào: Vua Băng bên trái, Giả Kim bên phải. */
 const ALLY_ORDER = ['myth_glacier_king', 'myth_solar_alchemist', 'myth_dice_sovereign', 'myth_tempest_rook'];
 
-export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab = 'home', initialPopup = null, initialOpening, initialRelics = false, initialSection = 'featured', initialPass = false, initialWardrobe = null, fxDemo, onSettings, onSortie }: Props) {
+export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab = 'home', initialPopup = null, initialOpening, initialRelics = false, initialSection = 'featured', initialPass = false, initialWardrobe = null, fxDemo, muteButton, onSettings, onSortie }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [map, setMap] = useState(mapOpen);
   /** Tab của Bản Đồ khi mở từ nút Hồ Sơ Boss (PC). */
@@ -224,8 +225,8 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
     if (watching.current) return false;
     watching.current = true;
     try {
-      const ad = await watchAd(adapter, placement, skip);
-      if (ad.reason === 'ad_unavailable') say(t('adUnavailable'));
+      const ad = await watchAd(adapter, placement, skip || Boolean(adapter.capabilities.freeRewards));
+      if (ad.reason === 'ad_unavailable') say(t(adNotice(adapter)));
       return adPaid(ad);
     } finally {
       watching.current = false;
@@ -258,9 +259,11 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
     },
     onTrial: async (id: string) => {
       const skip = hasNoAds(save) || freeTrial(save, id, today);
-      if (await rewarded('skin_trial', skip)) startSkinTrial(id);
+      // Nơi không chạy quảng cáo: dùng thử bằng ít Đá, không phát miễn phí vô hạn.
+      if (!skip && adapter.capabilities.freeRewards) setTrialOffer(id);
+      else if (await rewarded('skin_trial', skip)) startSkinTrial(id);
       // Không có SDK quảng cáo thì mời thử bằng ít Đá.
-      else if (!skip && !adapter.capabilities.rewardedAds) setTrialOffer(id);
+      if (!skip && !adapter.capabilities.freeRewards && !adapter.capabilities.rewardedAds) setTrialOffer(id);
     },
     onCombo: (id: string) => { run((s) => equipCombo(s, id, today)); say(t('skin.equippedToast')); },
     onBuyCombo: buyCombo,
@@ -283,7 +286,9 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
       return;
     }
     try {
-      deliver(await adapter.purchase(sku), choice);
+      const result = await adapter.purchase(sku);
+      if (result.reason === 'store_unavailable') say(t('store.pending'));
+      deliver(result, choice);
     } finally {
       paying.current = false;
     }
@@ -322,7 +327,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
         <div className="vaults">
           {([
             ['coin', 'coins', 'res.coins', shownCoins, () => openShop('currency')],
-            ['stone', 'gems', 'res.stones', shownGems, () => openShop('packs')],
+            ['stone', 'gems', 'res.stones', shownGems, () => openShop(iap ? 'currency' : 'packs')],
             ['key', 'keys', 'dock.vault', shownKeys, () => { setVaultFocus('keys'); setPopup('vault'); }],
           ] as const).map(([icon, target, label, value, add]) => (
             <div className={`vault-slot v-${icon}`} key={icon} title={t(label)} data-hud-target={target}>
@@ -332,6 +337,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
             </div>
           ))}
         </div>
+        {muteButton}
         <button className="gear oct-btn" onClick={onSettings} aria-label={t('lobby.settings')}><GameIcon name="gear" size={24} /></button>
       </header>
 

@@ -15,7 +15,7 @@ interface Props {
   today: string;
   focus: 'piggy' | 'keys';
   onBreak: (sku: string) => void;
-  /** Đập ống Bạc bằng quảng cáo (nơi không bán bằng tiền thật). */
+  /** Đập ống Bạc bằng quảng cáo (nơi khóa quảng cáo thì miễn phí). */
   onAdBreak: (source: Element) => void;
   onWeekly: (source: Element) => void;
   onOpen: (tier: ChestTier) => void;
@@ -26,7 +26,11 @@ export function VaultModal({ save, today, focus, onBreak, onAdBreak, onWeekly, o
   const fill = piggyFill(save);
   const full = piggyFull(save);
   const keys = useRef<HTMLElement>(null);
-  useEffect(() => { if (focus === 'keys') keys.current?.scrollIntoView({ block: 'nearest' }); }, [focus]);
+  // Chỉ cuộn trong hộp thoại, không dùng scrollIntoView (đẩy cả khung app trên màn thấp).
+  useEffect(() => {
+    const box = keys.current?.closest('.dialog');
+    if (focus === 'keys' && box) box.scrollTop += Math.max(0, keys.current!.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom);
+  }, [focus]);
   return (
     <Dialog title={t('vault.title')} onClose={onClose} className="vault-modal">
       <section className={`felt piggy-box${full ? ' full' : ''}`}>
@@ -38,12 +42,10 @@ export function VaultModal({ save, today, focus, onBreak, onAdBreak, onWeekly, o
           <span><GameIcon name="coin" size={22} />{save.piggy.coins}</span>
         </p>
         <small>{t('vault.piggyHow')}</small>
-        {!adapter.capabilities.iap && (
           <button className="btn gold wide ad-break" disabled={!full} onClick={(e) => onAdBreak(e.currentTarget)}>
-            <GameIcon name="video" size={18} />{t('piggy.adBreak')}
+            {adapter.capabilities.freeRewards ? t('piggy.freeBreak') : <><GameIcon name="video" size={18} />{t('piggy.adBreak')}</>}
             <span className="price"><GameIcon name="stone" size={16} />{piggyContents(save, false).gems}<GameIcon name="coin" size={16} />{piggyContents(save, false).coins}</span>
           </button>
-        )}
         {adapter.capabilities.iap && <div className="break-row">
           {(['piggy_silver', 'piggy_royal'] as const).map((sku) => {
             const royal = sku === 'piggy_royal';

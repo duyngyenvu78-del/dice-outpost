@@ -2,6 +2,7 @@
 import { SPIN_GEMS } from '../game/f2p.ts';
 import { adapter } from '../adapters/platform.ts';
 import { useEffect, useRef, useState } from 'react';
+import { playShake } from '../audio/sfx.ts';
 import { KeyIcon, RelicIcon, SpinIcon } from '../art/MetaIcons.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import type { RewardBundle } from '../game/meta.ts';
@@ -51,6 +52,7 @@ export function WheelModal({ save, reduced, onSpin, onBuy, onClose }: Props) {
     const result = onSpin();
     if (!result) return;
     pending.current = result.hold;
+    playShake();
     setWon(null);
     setSpinning(true);
     // Đưa tâm ô trúng lên đúng kim ở đỉnh, cộng thêm 5 vòng.

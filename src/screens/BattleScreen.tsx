@@ -1,8 +1,9 @@
 // Màn chiến đấu: vòng lặp game, thao tác chuột/cảm ứng, HUD và 2 cánh tiện ích PC.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { StarSky } from '../art/StarSky.tsx';
+import { playCombatSfx, playEventSfx, sampleCombat, type CombatSample } from '../audio/battleSfx.ts';
 import { adapter } from '../adapters/platform.ts';
-import { adPaid, watchAd } from '../ui/purchase.ts';
+import { adNotice, adPaid, betweenMatches, watchAd } from '../ui/purchase.ts';
 import type { Loadout, Perks } from '../game/shop.ts';
 import { ActionBar, Inspector, TopBar } from '../components/BattleHud.tsx';
 import { BotPanel, CoopTip } from '../components/BotPanel.tsx';
@@ -56,7 +57,9 @@ interface BattleProps {
   settings: Settings;
   cardLevels: Record<string, number>;
   onSpeed: (speed: 1 | 2 | 3) => void;
-  onToggle: (key: 'sound' | 'reducedMotion') => void;
+  onToggle: (key: 'reducedMotion') => void;
+  silent: boolean;
+  onMute: () => void;
   /** Sự kiện trận để tính nhiệm vụ; `countMatch` = lần kết thúc đầu của trận. */
   onEvents: (events: SimEvent[], countMatch: boolean) => void;
   /** Trao thưởng trận (gọi lại sau hồi sinh thì chỉ bù phần chênh). */
@@ -79,7 +82,7 @@ interface BattleProps {
 type SheetId = 'recipes' | 'upgrades' | 'bounty' | 'log';
 interface Drag { pointer: number; from: number | null; startX: number; startY: number; moved: boolean }
 
-export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, onEvents, onSettle, onTriple, onExit, onKit, onInsurance, event, onEventGoals, aiProfile, seenCoopTip, onCoopTipSeen }: BattleProps) {
+export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, silent, onMute, onEvents, onSettle, onTriple, onExit, onKit, onInsurance, event, onEventGoals, aiProfile, seenCoopTip, onCoopTipSeen }: BattleProps) {
   const reducedMotion = settings.reducedMotion;
   const [first] = useState(() => onKit(false));
   const kitRef = useRef(first);
@@ -132,6 +135,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
     if (events.length === 0) return;
     const current = stateRef.current;
     rendererRef.current?.consume(events, current);
+    playEventSfx(events);
     const lines: FeedEntry[] = [];
     onEvents(events, !ended.current);
     for (const e of events) {
@@ -165,7 +169,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
     setSettlement(settlementRef.current);
   }
 
-  const adFailed = (reason?: string) => { if (reason === 'ad_unavailable') say(t('adUnavailable')); };
+  const adFailed = (reason?: string) => { if (reason === 'ad_unavailable') say(t(adNotice(adapter))); };
 
   async function triple() {
     const held = settlementRef.current;
@@ -205,6 +209,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
     let frame = 0;
     let last = performance.now();
     let lastHud = 0;
+    let heard: CombatSample | null = null;
     const loop = (now: number) => {
       const current = stateRef.current;
       // Hit-stop ngắn khi rèn Thần Thoại: dừng mô phỏng, vẫn vẽ.
@@ -215,6 +220,9 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
       // HUD React chỉ cần ~10 lần/giây, canvas mới chạy 60 FPS.
       if (events.length || now - lastHud > 100) {
         lastHud = now;
+        const { sample, cues } = sampleCombat(current, heard);
+        heard = sample;
+        playCombatSfx(cues);
         const picked = uiRef.current.selected;
         if (picked !== null && !current.sides.player.board[picked]?.unitId) select(null);
         repaint();
@@ -312,6 +320,15 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
     uiRef.current.drag = null;
   }
 
+  /** Rời màn kết quả (chơi lại / về sảnh): chỗ duy nhất chen quảng cáo xen kẽ. */
+  function afterMatch(next: () => void) {
+    if (stateRef.current.status !== 'playing') betweenMatches(adapter, kitRef.current.perks.noAds);
+    next();
+  }
+
+  // App vào nền giữa trận thì tạm dừng.
+  useEffect(() => adapter.onAppPause(() => { if (stateRef.current.status === 'playing') pause(true); }), []);
+
   function reset(profile: AiProfileId = state.aiProfile) {
     kitRef.current = onKit(true);
     rendererRef.current?.setSkins(kitRef.current.loadout);
@@ -337,7 +354,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
 
   async function revive() {
     const target = stateRef.current;
-    const ad = await watchAd(adapter, 'revive_knockback', kitRef.current.perks.noAds);
+    const ad = await watchAd(adapter, 'revive_knockback', kitRef.current.perks.noAds || Boolean(adapter.capabilities.freeRewards));
     if (!adPaid(ad)) adFailed(ad.reason);
     if (!adPaid(ad) || target !== stateRef.current) return;
     if (sim.reviveKnockback(target).ok) revived.current = true;
@@ -426,7 +443,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
             </select>
           </div>
         )}
-        <TopBar state={state} allowed={allowed} vip={kit.perks.noAds} onSpeed={setSpeed} onPause={() => pause(true)} />
+        <TopBar state={state} allowed={allowed} vip={kit.perks.noAds} onSpeed={setSpeed} onPause={() => pause(true)} silent={silent} onMute={onMute} />
         <div className="field" ref={fieldRef}>
           <canvas ref={canvasRef} aria-label={t('battle.field')} role="img"
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
@@ -491,18 +508,19 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
         </Sheet>
       )}
       {state.paused && playing && (
-        <PauseModal speed={state.speed as 1 | 2 | 3} allowed={allowed} sound={settings.sound} reducedMotion={reducedMotion}
-          onSpeed={setSpeed} onSound={() => onToggle('sound')} onMotion={() => onToggle('reducedMotion')}
+        <PauseModal speed={state.speed as 1 | 2 | 3} allowed={allowed} sound={!silent} reducedMotion={reducedMotion}
+          onSpeed={setSpeed} onSound={onMute} onMotion={() => onToggle('reducedMotion')}
           onResume={() => pause(false)} onRestart={() => reset()} onExit={() => onExit(state.wave)} />
       )}
       {state.status === 'won' && settlement && (
         <WinModal eventReward={eventReward} settlement={settlement} time={state.time} forged={me.stats.forged} bossKills={Math.max(bossKills.current, params.has('winDemo') ? 5 : 0)}
-          reducedMotion={reducedMotion} onTriple={triple} onRestart={() => reset()} onExit={() => onExit(state.wave)} />
+          reducedMotion={reducedMotion} onTriple={adapter.capabilities.freeRewards ? undefined : triple} onRestart={() => afterMatch(reset)} onExit={() => afterMatch(() => onExit(state.wave))} />
       )}
       {state.status === 'lost' && settlement && (
         <LoseModal eventReward={eventReward} settlement={settlement} wave={state.wave} reason={state.loseReason ?? 'overrun'} bossPercent={bossPercent}
           nearMiss={isNearMiss(state.wave, state.loseReason, bossPercent)} canRevive={sim.canRevive(state)} reducedMotion={reducedMotion}
-          onRevive={revive} onRestart={() => reset()} onCards={() => onExit(state.wave, 'cards')} onExit={() => onExit(state.wave)} />
+          freeRevive={Boolean(adapter.capabilities.freeRewards)}
+          onRevive={revive} onRestart={() => afterMatch(reset)} onCards={() => afterMatch(() => onExit(state.wave, 'cards'))} onExit={() => afterMatch(() => onExit(state.wave))} />
       )}
     </main>
   );

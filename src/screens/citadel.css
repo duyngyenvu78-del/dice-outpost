@@ -248,3 +248,17 @@
 :is(.shell, .veil) :is(.bar, .shardbar) { background: linear-gradient(#07101f, #1c2f55); border-color: #0b152a; }
 .veil .btn.act.claim { border: 7px solid transparent; border-image: var(--bv-gold) 8 fill / 8px; background: none; box-shadow: none; }
 .segments, .toggle { background: #10233f; }
+
+/* Màn hẹp: nhường chỗ cho nút loa cạnh bánh răng. */
+@media (max-width: 420px) {
+  .topstrip { gap: 4px; padding-inline: 5px; }
+  .topstrip .oct-btn { width: 32px; height: 34px; border-width: 5px; }
+  .topstrip .vaults { gap: 3px; }
+  .topstrip .vault-slot { font-size: 12px; gap: 1px; padding: 0 1px; }
+  .topstrip .vault-slot button { width: 17px; height: 17px; font-size: 13px; }
+}
+@media (max-width: 340px) {
+  .topstrip .vault-slot { font-size: 11px; }
+  .topstrip .vault-slot .icon { width: 14px; height: 14px; }
+  .topstrip .vault-slot button { width: 13px; height: 13px; font-size: 11px; }
+}

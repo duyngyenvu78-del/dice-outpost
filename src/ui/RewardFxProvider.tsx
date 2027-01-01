@@ -1,7 +1,7 @@
 // Trung tâm hiệu ứng ăn mừng: `celebratePurchase` (gói lớn) và `burstQuickReward` (quà nhỏ, không chặn).
 // Chỉ diễn hoạt: save đã được cộng trước khi gọi vào đây.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { playRoyalFanfare, playSealCrack, playTap, setSfxEnabled } from '../audio/sfxUi.ts';
+import { playRoyalFanfare, playSealCrack, playClick } from '../audio/sfx.ts';
 import { FlyingLootLayer, type FlyingLootHandle, type Point } from './FlyingLootLayer.tsx';
 import { createHudStore, type HudStore } from './hudStore.ts';
 import { hudTarget, type HudTarget, type LootItem } from './loot.ts';
@@ -49,7 +49,7 @@ const pointOf = (source?: Element | DOMRect | null): Point => {
 
 const LEAVE_MS = 240;
 
-export function RewardFxProvider({ sound, reducedMotion, children }: { sound: boolean; reducedMotion: boolean; children: ReactNode }) {
+export function RewardFxProvider({ reducedMotion, children }: { reducedMotion: boolean; children: ReactNode }) {
   const reduced = useOsReduced() || reducedMotion;
   const [store] = useState(createHudStore);
   const [queue, setQueue] = useState<{ id: number; payload: CelebratePayload }[]>([]);
@@ -57,7 +57,6 @@ export function RewardFxProvider({ sound, reducedMotion, children }: { sound: bo
   const serial = useRef(0);
   const pressed = useRef(new WeakMap<Element, number>());
 
-  useEffect(() => { setSfxEnabled(sound); }, [sound]);
 
   const fx = useMemo<RewardFx>(() => {
     const keep = (items: LootItem[], sign: 1 | -1) => { for (const item of items) store.add(hudTarget(item), sign * item.amount); };
@@ -96,7 +95,7 @@ export function RewardFxProvider({ sound, reducedMotion, children }: { sound: bo
         const now = performance.now();
         if (now - (pressed.current.get(source) ?? -1000) < 450) return false;
         pressed.current.set(source, now);
-        playTap();
+        playClick();
         return true;
       },
     };

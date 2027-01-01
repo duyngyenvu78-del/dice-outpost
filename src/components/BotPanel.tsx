@@ -16,7 +16,7 @@ interface BotPanelProps {
 export function BotPanel({ profile, directive, open, playing, anchor, onToggle, onDirective }: BotPanelProps) {
   return (
     <>
-      <button className="bot-tag" style={anchor} onClick={onToggle} aria-expanded={open} data-directive={directive ?? 'auto'}>
+      <button className="bot-tag" style={anchor} onClick={onToggle} aria-expanded={open} data-back={open || undefined} data-directive={directive ?? 'auto'}>
         <BotBadge size={18} />
         <span>{t('fx.allyBoard', { name: t(`ai.${profile}`) })}</span>
         {directive && <i className={`bot-dot ${directive}`} />}

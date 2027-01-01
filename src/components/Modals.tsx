@@ -8,7 +8,7 @@ export function Sheet({ title, onClose, tabs, children }: { title: string; onClo
       <section className="sheet frame" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           {tabs ?? <h2>{title}</h2>}
-          <button className="close" onClick={onClose} aria-label={t('common.close')}>✕</button>
+          <button className="close" data-back onClick={onClose} aria-label={t('common.close')}>✕</button>
         </div>
         <div className="sheet-body">{children}</div>
       </section>

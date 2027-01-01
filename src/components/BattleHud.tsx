@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { BigDie } from '../art/BigDie.tsx';
 import { SpeedPicker } from './SpeedPicker.tsx';
+import { MuteButton } from '../ui/MuteButton.tsx';
 import { canMerge } from '../game/actions.ts';
 import { damageMultiplier } from '../game/combat.ts';
 import { RECIPES, countUnit } from '../game/recipes.ts';
@@ -25,9 +26,11 @@ interface TopBarProps {
   vip: boolean;
   onSpeed: (speed: 1 | 2 | 3) => void;
   onPause: () => void;
+  silent: boolean;
+  onMute: () => void;
 }
 
-export function TopBar({ state, allowed, vip, onSpeed, onPause }: TopBarProps) {
+export function TopBar({ state, allowed, vip, onSpeed, onPause, silent, onMute }: TopBarProps) {
   const [picking, setPicking] = useState(false);
   const me = state.sides.player;
   const alive = state.enemies.length;
@@ -40,7 +43,8 @@ export function TopBar({ state, allowed, vip, onSpeed, onPause }: TopBarProps) {
         <div className="pill coin" data-hud-target="coins" aria-label={t('res.coins')}><GameIcon name="coin" size={22} /><b>{me.coins}</b></div>
         <div className="pill stone" data-hud-target="gems" aria-label={t('res.stones')}><GameIcon name="stone" size={22} /><b>{me.stones}</b></div>
         <button className="btn mini speed" onClick={() => setPicking((v) => !v)} aria-expanded={picking} aria-label={t('battle.speed')}>×{state.speed}</button>
-        <button className="btn mini" onClick={onPause} aria-label={t('battle.pause')}><GameIcon name="pause" size={20} /></button>
+        <MuteButton className="btn mini mute" size={20} silent={silent} onToggle={onMute} />
+        <button className="btn mini pause" data-back onClick={onPause} aria-label={t('battle.pause')}><GameIcon name="pause" size={20} /></button>
       </div>
       {picking && (
         <div className="speed-pop">
@@ -103,7 +107,7 @@ export function Inspector({ side, index, playing, sellArmed, onMerge, onSell, on
         {t(sellArmed ? 'battle.sure' : 'battle.sell')}
         <small>+{value.coins || value.stones}<GameIcon name={value.coins ? 'coin' : 'stone'} size={13} /></small>
       </button>
-      <button className="close" onClick={onClose} aria-label={t('common.close')}>✕</button>
+      <button className="close" data-back onClick={onClose} aria-label={t('common.close')}>✕</button>
     </div>
   );
 }
@@ -154,7 +158,7 @@ export function ActionBar({ state, gambleOpen, forgeReady, onSummon, onToggleGam
         <BigDie size={36} skin={dice} />
         <span>{t('battle.summon')}<small>{full ? t('battle.boardFull') : <>{cost}<GameIcon name="coin" size={15} /></>}</small></span>
       </button>
-      <button className={`btn big gamble${gambleOpen ? ' on' : ''}`} onClick={onToggleGamble}>
+      <button className={`btn big gamble${gambleOpen ? ' on' : ''}`} data-back={gambleOpen || undefined} onClick={onToggleGamble}>
         <GameIcon name="stone" size={34} />
         <span>{t('battle.gamble')}<small>{t('battle.gambleSub')}</small></span>
       </button>

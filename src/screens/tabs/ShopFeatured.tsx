@@ -88,7 +88,7 @@ function DailyGift({ save, today, earn, say, rewarded }: ShopProps) {
                 if (i === 0) earn(e.currentTarget, (s) => claimGift(s, today));
                 else claimAd(e.currentTarget, (i + 1) as 2 | 3);
               }}>
-                {done[i] ? '✓' : i === 0 ? t('gift.free') : <><GameIcon name="video" size={15} />{t('gift.ad')}</>}
+                {done[i] ? '✓' : i === 0 ? t('gift.free') : adapter.capabilities.freeRewards ? t('gift.free') : <><GameIcon name="video" size={15} />{t('gift.ad')}</>}
               </button>
             </li>
           );

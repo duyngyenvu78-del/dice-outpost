@@ -1,4 +1,4 @@
-// Tài Nguyên: Đá Phép (nơi bán được) hoặc Tiếp Tế QC + Đổi Thành Tựu; đổi Đá lấy Xu / Chìa / tiện ích.
+// Tài Nguyên: Đá Phép (bản bán tiền thật) · Tiếp Tế · Đổi Thành Tựu · đổi Đá lấy Xu / Chìa / tiện ích.
 import { adapter } from '../../adapters/platform.ts';
 import { KeyIcon } from '../../art/MetaIcons.tsx';
 import { GameIcon } from '../../components/Icon.tsx';
@@ -52,7 +52,7 @@ export function ResourcesView(props: ShopProps) {
   );
   return (
     <>
-      {iap ? (
+      {iap && (
         <>
           <GroupTitle text={t('res.stones')} />
           <div className="two-col gem-grid">
@@ -66,12 +66,9 @@ export function ResourcesView(props: ShopProps) {
             ))}
           </div>
         </>
-      ) : (
-        <>
-          <AdSupply {...props} />
-          <Achievements {...props} />
-        </>
       )}
+      <AdSupply {...props} />
+      <Achievements {...props} />
 
       <GroupTitle text={t('shop.exchange')} />
       <ul className="two-col">

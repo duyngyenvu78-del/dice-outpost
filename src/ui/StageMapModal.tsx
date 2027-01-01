@@ -93,7 +93,7 @@ export function StageMapModal({ save, mascot, initialView = 'orbit', onClaim, on
       <section className="atlas" role="dialog" aria-modal="true" aria-label={t('map.title')} onClick={(e) => e.stopPropagation()}>
         <header className="atlas-head">
           <h2>{t('map.title')}</h2>
-          <button className="close" onClick={onClose} aria-label={t('common.close')}>✕</button>
+          <button className="close" data-back onClick={onClose} aria-label={t('common.close')}>✕</button>
           <span className="atlas-chip">{t('map.progress', { n: Math.min(50, save.bestWave) })}</span>
           <div className="atlas-switch" role="tablist">
             {(['orbit', 'bosses'] as const).map((id) => (

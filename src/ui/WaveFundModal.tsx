@@ -26,7 +26,12 @@ export function WaveFundModal({ save, onClaim, onBuy, onUnlock, onClose }: Props
   const steps = fundSteps(save);
   const list = useRef<HTMLOListElement>(null);
   // Mở ra là thấy ngay mốc đầu tiên còn nhận được.
-  useEffect(() => { list.current?.querySelector('.ready')?.closest('li')?.scrollIntoView({ block: 'center' }); }, []);
+  // Chỉ cuộn danh sách: scrollIntoView sẽ đẩy luôn cả khung app (overflow hidden) trên màn thấp.
+  useEffect(() => {
+    const box = list.current;
+    const row = box?.querySelector('.ready')?.closest('li');
+    if (box && row) box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - row.clientHeight) / 2;
+  }, []);
   const total = steps.filter((s) => s.kind !== 'clears').reduce((n, s) => n + s.paid.gems, 0);
   const cell = (s: FundStep, paid: boolean) => {
     const reward = paid ? s.paid : s.free;

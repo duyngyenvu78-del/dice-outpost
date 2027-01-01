@@ -63,7 +63,7 @@ export function IntroCutscene({ onDone }: { onDone: () => void }) {
       <div key={frame} className="frame-art">
         {frame === 0 ? <div className="calm"><Scene mascot={false} /></div> : frame === 1 ? <Siege /> : <Summon />}
       </div>
-      <button className="skip" onClick={onDone}>{t('common.skip')} ›</button>
+      <button className="skip" data-back onClick={onDone}>{t('common.skip')} ›</button>
       <footer className="scrim">
         <p key={frame}>{t(`intro.${(frame + 1) as 1 | 2 | 3}`)}</p>
         <span className="steps" aria-hidden>{[0, 1, 2].map((i) => <i key={i} className={i === frame ? 'on' : ''} />)}</span>

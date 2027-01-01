@@ -1,4 +1,4 @@
-// Gói Quà: 3 nhóm (Tướng & Thợ Rèn · Chìa & Sự Kiện · Chinh Phục Chặng); gói chỉ bán tiền thật nằm cuối.
+// Gói Quà: 3 nhóm (Tướng & Thợ Rèn · Chìa & Sự Kiện · Chinh Phục Chặng); gói chỉ bán tiền thật (Ống, Vé Quay, Chìa) nằm đầu.
 import { adapter } from '../../adapters/platform.ts';
 import { PiggyStation } from '../../art/MetaIcons.tsx';
 import { GameIcon } from '../../components/Icon.tsx';
@@ -18,6 +18,17 @@ export function PacksView(props: ShopProps) {
   const card = { save, today, now, onBuySku };
   return (
     <>
+      {adapter.capabilities.iap && (
+        <>
+          <GroupTitle text={t('group.more')} />
+          <div className="felt piggy-mini">
+            <PiggyStation fill={piggyFill(save)} size={56} />
+            <span className="bar gold"><i style={{ width: `${piggyFill(save) * 100}%` }} /><span>{save.piggy.gems}/{PIGGY_CAP.gems}</span></span>
+          </div>
+          {['piggy_silver', 'piggy_royal'].map((sku) => <PackCard key={sku} sku={sku} {...card} note={t('vault.needFull')} />)}
+          {['wheel_pack_10', 'wheel_pack_30', 'relic_bundle', 'key_pack_5', 'key_pack_15'].map((sku) => <PackCard key={sku} sku={sku} {...card} />)}
+        </>
+      )}
       <GroupTitle text={t('group.heroes')} />
       <PackCard sku="pack_shards_basic" {...card} />
       <PackCard sku="pack_epic_boost" {...card} />
@@ -45,17 +56,6 @@ export function PacksView(props: ShopProps) {
         })}
       </ul>
 
-      {adapter.capabilities.iap && (
-        <>
-          <GroupTitle text={t('group.more')} />
-          <div className="felt piggy-mini">
-            <PiggyStation fill={piggyFill(save)} size={56} />
-            <span className="bar gold"><i style={{ width: `${piggyFill(save) * 100}%` }} /><span>{save.piggy.gems}/{PIGGY_CAP.gems}</span></span>
-          </div>
-          {['piggy_silver', 'piggy_royal'].map((sku) => <PackCard key={sku} sku={sku} {...card} note={t('vault.needFull')} />)}
-          {['wheel_pack_10', 'wheel_pack_30', 'relic_bundle', 'key_pack_5', 'key_pack_15'].map((sku) => <PackCard key={sku} sku={sku} {...card} />)}
-        </>
-      )}
     </>
   );
 }

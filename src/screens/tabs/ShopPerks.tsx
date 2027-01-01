@@ -71,7 +71,7 @@ export function PerksView(props: ShopProps) {
         <Lines keys={['noads.skip', 'noads.speed', 'noads.gems', 'noads.market', 'noads.trial', 'noads.frame']} />
         {perks.noAds ? daily('noads', <><GameIcon name="stone" size={16} />{NOADS_DAILY_GEMS}</>) : buy('no_ads_vip')}
       </section>}
-      {!iap && <SpeedBoost {...props} />}
+      <SpeedBoost {...props} />
 
       {(iap || perks.charter) && <section className={`frame offer charter${perks.charter ? ' owned' : ''}`} data-sku="lifetime_charter">
         <Value sku="lifetime_charter" />

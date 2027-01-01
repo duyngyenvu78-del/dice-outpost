@@ -13,7 +13,7 @@ function gradient(c: Ctx, x0: number, y0: number, x1: number, y1: number, stops:
 }
 
 export function glow(c: Ctx, x: number, y: number, r: number, rgb: string, alpha: number): void {
-  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  const g = c.createRadialGradient(x, y, 0, x, y, Math.max(0, r));
   g.addColorStop(0, `rgb(${rgb} / ${alpha})`);
   g.addColorStop(1, `rgb(${rgb} / 0)`);
   c.fillStyle = g;
@@ -320,7 +320,7 @@ export function paintCloudBank(c: Ctx, cx: number, y: number, half: number, r: n
   for (let i = 0; i <= count; i++) {
     const k = ((i + noise(i, 1) - 0.5) / count) * 2 - 1;
     const x = cx + k * half + Math.sin(t * 0.25 + i * 1.7) * 6;
-    const size = r * (0.55 + noise(i, 2) * 0.75);
+    const size = Math.max(0, r * (0.55 + noise(i, 2) * 0.75));
     const top = y + (noise(i, 3) - 0.5) * r * 0.55;
     const g = c.createRadialGradient(x, top - size * 0.3, 0, x, top, size);
     const a = alpha * Math.max(0, 1 - k * k * 0.8) * 0.75;
@@ -341,7 +341,7 @@ export function paintSpotRays(c: Ctx, x: number, y: number, len: number, t: numb
   for (let i = 0; i < 9; i++) {
     const a = -Math.PI / 2 + (i - 4) * 0.27 + Math.sin(t * 0.3 + i) * 0.025;
     const spread = i % 2 ? 0.045 : 0.075;
-    const g = c.createRadialGradient(x, y, 0, x, y, len);
+    const g = c.createRadialGradient(x, y, 0, x, y, Math.max(0, len));
     g.addColorStop(0, `rgb(255 214 140 / ${0.24 + Math.sin(t * 0.7 + i * 2) * 0.05})`);
     g.addColorStop(1, 'rgb(255 214 140 / 0)');
     c.fillStyle = g;

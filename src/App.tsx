@@ -1,5 +1,10 @@
 // Điều hướng 1 chiều: Splash → (lần đầu: Bìa → Mở đầu) → Sảnh ⇄ Trận. Không có đường quay ra bìa.
 import { adapter } from './adapters/platform.ts';
+import { setBgm } from './audio/bgm.ts';
+import { setAudioHold, setChannel } from './audio/engine.ts';
+import { handleBack } from './ui/back.ts';
+import { setSfxEnabled } from './audio/sfx.ts';
+import { MuteButton } from './ui/MuteButton.tsx';
 import { applyRestore } from './ui/purchase.ts';
 import { boostedSpeeds } from './game/f2p.ts';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
@@ -168,12 +173,40 @@ export default function App() {
       : ['mapDemo', 'mapTab', 'chestDemo', 'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'fxDemo', ...META_DEMOS].some((flag) => params.has(flag)) || save.seenIntro ? 'lobby' : 'entry');
   }, [save.seenIntro]);
 
+  // App Android: Back cứng và vào nền / quay lại (web đã có visibilitychange trong audio/engine.ts).
+  useEffect(() => {
+    const off = [
+      adapter.onBackButton(handleBack),
+      adapter.onAppPause(() => setAudioHold('app', true)),
+      adapter.onAppResume(() => setAudioHold('app', false)),
+    ];
+    return () => off.forEach((stop) => stop());
+  }, []);
+
   // Link test trận vào thẳng sân, chỉ chờ nạp xong ngôn ngữ.
   useEffect(() => {
     if (locale && screen === 'splash' && BATTLE_LINK) setScreen('battle');
   }, [locale, screen]);
 
-  const toggle = (key: 'sound' | 'music' | 'reducedMotion') => update((s) => { s.settings[key] = !s.settings[key]; });
+  // Một nơi duy nhất đẩy cài đặt âm thanh và cảnh hiện tại xuống tầng audio.
+  const { sound, music, muted } = save.settings;
+  const silent = muted || (!sound && !music);
+  useEffect(() => {
+    setSfxEnabled(sound && !muted);
+    setChannel('bgm', music && !muted);
+    setBgm(screen === 'battle' ? 'battle' : 'lobby', music && !muted);
+  }, [screen, sound, music, muted]);
+
+  const toggle = (key: 'sound' | 'music' | 'reducedMotion') => update((s) => {
+    s.settings[key] = !s.settings[key];
+    // Bật lại một kênh trong Cài đặt thì nút loa cũng hết tắt, kẻo bật mà vẫn câm.
+    if (key !== 'reducedMotion' && s.settings[key]) s.settings.muted = false;
+  });
+  const toggleMute = () => update((s) => {
+    const off = s.settings.muted || (!s.settings.sound && !s.settings.music);
+    if (off && !s.settings.sound && !s.settings.music) s.settings.sound = s.settings.music = true;
+    s.settings.muted = !off;
+  });
   const finishIntro = () => {
     update((s) => { s.seenIntro = true; });
     setScreen('lobby');
@@ -215,7 +248,9 @@ export default function App() {
     const perks = perksOf(s, today);
     return { ...perks, speeds: boostedSpeeds(s, perks.speeds, Date.now()) };
   };
+  /** null = chưa nối cửa hàng. */
   const restore = async () => {
+    if (!adapter.isBillingAvailable()) return null;
     const skus = await adapter.restorePurchases();
     let restored = 0;
     update((s) => { restored = applyRestore(adapter, s, skus); });
@@ -244,7 +279,7 @@ export default function App() {
   const shellClass = `shell${save.settings.reducedMotion ? ' reduced' : ''}`;
   // Một Provider duy nhất ở cùng vị trí cây cho mọi màn.
   const withFx = (content: React.ReactNode) => (
-    <RewardFxProvider sound={save.settings.sound} reducedMotion={save.settings.reducedMotion}>{content}</RewardFxProvider>
+    <RewardFxProvider reducedMotion={save.settings.reducedMotion}>{content}</RewardFxProvider>
   );
   if (screen === 'splash' || !locale) {
     return withFx(<div className={shellClass}><div className="stage wide"><SplashScreen dice={activeLoadout(save, localDay(new Date())).dice} hold={params.has('splash')} ready={locale !== null} reducedMotion={save.settings.reducedMotion} onDone={leaveSplash} /></div></div>);
@@ -254,7 +289,7 @@ export default function App() {
     return withFx(
       <div className={save.settings.reducedMotion ? 'reduced' : 'battle-root'}>
         <BattleScreen settings={save.settings} cardLevels={save.cardLevels}
-          onSpeed={(speed) => update((s) => { s.settings.speed = speed; })} onToggle={toggle}
+          onSpeed={(speed) => update((s) => { s.settings.speed = speed; })} onToggle={toggle} silent={silent} onMute={toggleMute}
           onEvents={recordEvents} onSettle={settle} event={battleEvent}
           onEventGoals={(event, wave) => {
             let got = null as ReturnType<typeof claimEventGoals>;
@@ -276,8 +311,7 @@ export default function App() {
       <StarSky />
       <div className={`stage${screen === 'entry' ? ' wide' : ''}${screen === 'lobby' ? ' desk-lobby' : ''}`}>
         {screen === 'entry' && (
-          <EntryGate locale={locale} override={save.settings.languageOverride} soundOn={save.settings.sound}
-            onSound={() => update((s) => { const on = !s.settings.sound; s.settings.sound = on; s.settings.music = on; })}
+          <EntryGate locale={locale} override={save.settings.languageOverride} soundOn={!silent} onSound={toggleMute}
             onLanguage={chooseLanguage} onPlay={() => setScreen(save.seenIntro ? 'lobby' : 'intro')} />
         )}
         {screen === 'intro' && <IntroCutscene onDone={finishIntro} />}
@@ -287,6 +321,7 @@ export default function App() {
               initialPopup={params.has('loginDemo') ? 'days' : params.has('questsDemo') ? 'quests' : DEMO_POPUP}
               initialOpening={params.has('chestOpenDemo') ? 'royal' : undefined} initialRelics={params.has('relicsDemo')}
               fxDemo={FX_DEMO} initialSection={SHOP_LINK ?? 'featured'} initialPass={params.has('passDemo')} initialWardrobe={WARDROBE_LINK}
+              muteButton={<MuteButton className="mute oct-btn" silent={silent} onToggle={toggleMute} />}
               onSettings={() => setSettings(true)} onSortie={(withEvent) => { setBattleEvent(withEvent ? eventFor(localDay(new Date())) : undefined); setScreen('battle'); }} />
             {settings && (
               <SettingsModal settings={save.settings} locale={locale} onToggle={toggle} onLanguage={chooseLanguage}

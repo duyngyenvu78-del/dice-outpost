@@ -91,7 +91,7 @@ interface WinProps {
   bossKills: number;
   reducedMotion: boolean;
   /** Trả về số Xu vừa cộng thêm (0 = không xem được quảng cáo). */
-  onTriple: () => Promise<number>;
+  onTriple?: () => Promise<number>;
   onRestart: () => void;
   onExit: () => void;
 }
@@ -121,7 +121,7 @@ export function WinModal({ settlement, eventReward, time, forged, bossKills, red
         <span><GameIcon name="anvil" size={18} /><FitText text={`${t('rarity.mythic')} ${forged}`} /></span>
         <span><GameIcon name="skull" size={18} /><FitText text={`${t('result.bosses')} ${bossKills}`} /></span>
       </div>
-      {tripled ? (
+      {onTriple && (tripled ? (
         <button className="btn teal wide x3 got" disabled><GameIcon name="check" size={28} />{t('result.tripled')}</button>
       ) : (
         <button className="btn wide x3" disabled={busy} onClick={(e) => {
@@ -133,9 +133,9 @@ export function WinModal({ settlement, eventReward, time, forged, bossKills, red
         }}>
           <GameIcon name="video" size={30} />×3 · +{triple}<GameIcon name="coin" size={28} />
         </button>
-      )}
+      ))}
       <div className="result-actions two">
-        <button className="btn home" onClick={onExit}><GameIcon name="home" size={26} /><FitText text={t('result.home')} /></button>
+        <button className="btn home" data-back onClick={onExit}><GameIcon name="home" size={26} /><FitText text={t('result.home')} /></button>
         <button className="btn again" onClick={onRestart}><GameIcon name="die" size={26} /><FitText text={t('result.again')} /></button>
       </div>
     </Slab>
@@ -150,6 +150,8 @@ interface LoseProps {
   bossPercent: number | null;
   nearMiss: boolean;
   canRevive: boolean;
+  /** Nơi khóa quảng cáo: hồi sinh miễn phí (vẫn 1 lần mỗi trận). */
+  freeRevive: boolean;
   reducedMotion: boolean;
   onRevive: () => void;
   onRestart: () => void;
@@ -157,7 +159,7 @@ interface LoseProps {
   onExit: () => void;
 }
 
-export function LoseModal({ settlement, eventReward, wave, reason, bossPercent, nearMiss, canRevive, reducedMotion, onRevive, onRestart, onCards, onExit }: LoseProps) {
+export function LoseModal({ settlement, eventReward, wave, reason, bossPercent, nearMiss, canRevive, freeRevive, reducedMotion, onRevive, onRestart, onCards, onExit }: LoseProps) {
   const tips: [MessageKey, 'cards' | 'anvil' | 'up'][] = [['result.tipCards', 'cards'], ['result.tipRecipe', 'anvil'], ['result.tipMove', 'up']];
   const [tip, tipIcon] = tips[wave % tips.length]!;
   const crown = <div className="crown badge-crown"><GameIcon name={nearMiss ? 'shield' : 'crackdie'} size={76} /></div>;
@@ -177,11 +179,11 @@ export function LoseModal({ settlement, eventReward, wave, reason, bossPercent, 
       <p className="tip-line"><GameIcon name={tipIcon} size={22} /><span>{t(tip)}</span></p>
       {canRevive && (
         <button className="btn wide revive" onClick={onRevive}>
-          <GameIcon name="shield" size={30} /><span>{t('battle.revive')}</span><GameIcon name="video" size={28} />
+          <GameIcon name="shield" size={30} /><span>{t('battle.revive')}</span>{!freeRevive && <GameIcon name="video" size={28} />}
         </button>
       )}
       <div className="result-actions three">
-        <button className="btn home" onClick={onExit}><GameIcon name="home" size={24} /><FitText text={t('result.home')} /></button>
+        <button className="btn home" data-back onClick={onExit}><GameIcon name="home" size={24} /><FitText text={t('result.home')} /></button>
         <button className="btn teal" onClick={onCards}><GameIcon name="cards" size={24} /><FitText text={t('result.cards')} /></button>
         <button className="btn again" onClick={onRestart}><GameIcon name="die" size={24} /><FitText text={t('result.again')} /></button>
       </div>
@@ -215,7 +217,7 @@ export function PauseModal({ speed, allowed, sound, reducedMotion, onSpeed, onSo
         </button>
         <SpeedPicker speed={speed} allowed={allowed} onSpeed={onSpeed} />
       </div>
-      <button className="btn wide again resume" onClick={onResume}><GameIcon name="play" size={26} />{t('battle.resume')}</button>
+      <button className="btn wide again resume" data-back onClick={onResume}><GameIcon name="play" size={26} />{t('battle.resume')}</button>
       <div className="result-actions two">
         <button className="btn home" onClick={onExit}><GameIcon name="home" size={24} /><FitText text={t('result.home')} /></button>
         <button className="btn teal" onClick={onRestart}><GameIcon name="die" size={24} /><FitText text={t('result.again')} /></button>

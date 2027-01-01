@@ -26,6 +26,8 @@ export interface LastMatch {
 export interface Settings {
   sound: boolean;
   music: boolean;
+  /** Nút loa: tắt nhanh tất cả, không đổi hai công tắc riêng. */
+  muted: boolean;
   vibration: boolean;
   speed: 1 | 2 | 3;
   reducedMotion: boolean;
@@ -67,7 +69,7 @@ export function defaultSave(): SaveData {
     cards: {},
     ...emptyShop(),
     seenIntro: false,
-    settings: { sound: true, music: true, vibration: true, speed: 1, reducedMotion: false, languageOverride: null },
+    settings: { sound: true, music: true, muted: false, vibration: true, speed: 1, reducedMotion: false, languageOverride: null },
     bestWave: 0,
     totalClears: 0,
     // Quà mồi: 1 Chìa Đá và 2 Vé Quay.
@@ -246,6 +248,7 @@ export function migrate(raw: unknown): SaveData {
     settings: {
       sound: flag(settings.sound, true),
       music: flag(settings.music, true),
+      muted: flag(settings.muted, false),
       vibration: flag(settings.vibration, true),
       speed: speed === 2 || speed === 3 ? speed : 1,
       reducedMotion: flag(settings.reducedMotion, false),

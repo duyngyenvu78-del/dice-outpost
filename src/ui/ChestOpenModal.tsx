@@ -1,6 +1,6 @@
 // Màn mở rương: rung lắc → bung nắp → lật lần lượt từng thẻ thưởng.
 import { useEffect, useRef, useState } from 'react';
-import { playSealCrack, playShake } from '../audio/sfxUi.ts';
+import { playSealCrack, playShake } from '../audio/sfx.ts';
 import type { LootItem } from './loot.ts';
 import { useRewardFx, type LootHold } from './RewardFxProvider.tsx';
 import { Chest, type ChestArt } from '../art/Chest.tsx';
@@ -95,7 +95,7 @@ export function ChestOpenModal({ tier, title, save, onOpen, onClose }: Props) {
               {Boolean(bundle.spins) && <li className="flip" style={delay(shards.length + 3)}><SpinIcon size={46} /><b>+{bundle.spins}</b><small>{t('res.spins')}</small></li>}
               {KEY_TIERS.map((key) => (bundle.keys?.[key] ? <li key={key} className="flip" style={delay(shards.length + 4)}><KeyIcon tier={key} size={46} /><b>+{bundle.keys[key]}</b><small>{t(`key.${key}`)}</small></li> : null))}
             </ul>
-            <button className="btn gold wide take" onClick={(e) => take(e.currentTarget)}>{t('chest.takeAll')}</button>
+            <button className="btn gold wide take" data-back onClick={(e) => take(e.currentTarget)}>{t('chest.takeAll')}</button>
           </>
         )}
       </div>

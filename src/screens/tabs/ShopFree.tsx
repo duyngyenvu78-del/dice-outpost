@@ -1,4 +1,5 @@
-// Bản không bán bằng tiền thật: Tiếp Tế Quảng Cáo, Tăng Tốc Phiên, nhánh trả phí mở bằng Đá Phép.
+// Tiếp Tế, Tăng Tốc Phiên (quảng cáo; nơi khóa quảng cáo thì phát miễn phí / chỉ bán bằng Đá) và mở nhánh bằng Đá.
+import { adapter } from '../../adapters/platform.ts';
 import { KeyIcon } from '../../art/MetaIcons.tsx';
 import { GameIcon } from '../../components/Icon.tsx';
 import {
@@ -16,9 +17,10 @@ const ICON: Record<SupplyId, React.ReactNode> = {
 
 export function AdSupply({ save, today, now, earn, rewarded }: ShopProps) {
   const wait = supplyWait(save, now);
+  const free = adapter.capabilities.freeRewards;
   return (
     <section className="frame offer supply">
-      <h2><GameIcon name="video" size={26} />{t('dailyAdSupply')}</h2>
+      <h2><GameIcon name={free ? 'gift' : 'video'} size={26} />{t(free ? 'supply.free' : 'dailyAdSupply')}</h2>
       {wait > 0 && <span className="left">{t('supply.wait', { time: formatCountdown(wait) })}</span>}
       <ul className="supply-list">
         {SUPPLY_IDS.map((id) => {
@@ -31,7 +33,7 @@ export function AdSupply({ save, today, now, earn, rewarded }: ShopProps) {
                 const source = e.currentTarget;
                 void rewarded(`supply_${id}`).then((ok) => { if (ok) earn(source, (s) => claimSupply(s, id, today, Date.now())); });
               }}>
-                <GameIcon name="video" size={18} />{t('watchAd')}
+                {free ? t('shop.claim') : <><GameIcon name="video" size={18} />{t('watchAd')}</>}
               </button>
             </li>
           );
@@ -50,14 +52,14 @@ export function SpeedBoost({ save, now, run, rewarded }: ShopProps) {
       {active > 0 && <span className="left">{t('boost.active', { n: active, time: formatCountdown(boostLeft(save, now)) })}</span>}
       {([2, 3] as const).map((speed) => (
         <div className="boost-row" key={speed}>
-          <button className="btn gold" data-boost={speed} disabled={speed < active} onClick={() => {
+          {!adapter.capabilities.freeRewards && <button className="btn gold" data-boost={speed} disabled={speed < active} onClick={() => {
             void rewarded('speed_boost').then((ok) => { if (ok) run((s) => startBoost(s, speed, Date.now(), true)); });
           }}>
             <GameIcon name="video" size={18} />{t('watchAdBoost', { n: speed })}
-          </button>
+          </button>}
           <button className="btn teal" data-boost-gems={speed} disabled={speed < active || save.gems < BOOST_GEMS[speed]}
             onClick={() => { run((s) => startBoost(s, speed, Date.now(), false)); }}>
-            <GameIcon name="stone" size={16} />{BOOST_GEMS[speed]}
+            {adapter.capabilities.freeRewards && `×${speed} · `}<GameIcon name="stone" size={16} />{BOOST_GEMS[speed]}
           </button>
         </div>
       ))}

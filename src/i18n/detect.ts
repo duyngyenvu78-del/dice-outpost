@@ -59,8 +59,8 @@ export function resolveLocale(s: LocaleSources): Locale {
 }
 
 async function fetchCountry(timeoutMs = 900): Promise<string> {
-  // Bản portal là file tĩnh (itch.io...): không có Edge Function, gọi vào chỉ tổ in 404 ra console.
-  if (import.meta.env.VITE_PLATFORM === 'portal') return '';
+  // Bản portal và android là file tĩnh (itch.io, WebView): không có Edge Function, gọi vào chỉ tổ in 404.
+  if (import.meta.env.VITE_PLATFORM !== 'preview') return '';
   try {
     const response = await fetch('/api/geo', { signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) return '';

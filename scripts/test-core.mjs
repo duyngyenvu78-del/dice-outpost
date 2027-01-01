@@ -14,6 +14,8 @@ import { defaultSave, isReadOnlySession, loadSave, migrate, writeSave, SAVE_KEY 
 import { UNITS } from '../src/game/units.ts';
 import { ENEMIES } from '../src/game/waves.ts';
 import geo from '../api/geo.ts';
+import { sampleCombat } from '../src/audio/battleSfx.ts';
+import { LOOP_STEPS, notesAt } from '../src/audio/bgm.ts';
 import { resolveLocale } from '../src/i18n/detect.ts';
 import { LOCALES } from '../src/i18n/index.ts';
 import * as meta from '../src/game/meta.ts';
@@ -24,8 +26,8 @@ import * as relics from '../src/game/relics.ts';
 import * as events from '../src/game/events.ts';
 import { WEB_SKUS, createWebPreviewAdapter } from '../src/adapters/webPreview.ts';
 import { createHtml5PortalAdapter } from '../src/adapters/html5Portal.ts';
-import { createAndroidPlayAdapter } from '../src/adapters/androidPlay.ts';
-import { applyPaid, applyRestore, watchAd } from '../src/ui/purchase.ts';
+import { createAndroidPlayAdapter } from '../src/adapters/android.ts';
+import { applyPaid, applyRestore, watchAd, INTERSTITIAL_COOLDOWN_MS, betweenMatches } from '../src/ui/purchase.ts';
 import * as f2p from '../src/game/f2p.ts';
 import * as stages from '../src/game/stages.ts';
 import * as bazaar from '../src/game/bazaar.ts';
@@ -424,7 +426,7 @@ test('storage: mặc định sạch, migration an toàn với dữ liệu hỏng
   assert.equal(old.coins, 50);
   assert.deepEqual(old.skins, ['a']);
   assert.equal(old.bestWave, 12);
-  assert.deepEqual(old.settings, { sound: false, music: true, vibration: true, speed: 3, reducedMotion: false, languageOverride: null });
+  assert.deepEqual(old.settings, { sound: false, music: true, muted: false, vibration: true, speed: 3, reducedMotion: false, languageOverride: null });
   assert.equal(old.version, '0.1.0');
   assert.equal(old.schema, 9);
 });
@@ -1467,7 +1469,7 @@ test('portal: purchase LUÔN fail-closed với mọi SKU, không có giá, khôn
 });
 
 test('portal: không SDK / SDK lỗi / xem dở thì không có thưởng; đủ SDK mới có', async () => {
-  const ask = (host) => createHtml5PortalAdapter(host).showRewarded('supply_gems');
+  const ask = (host) => createHtml5PortalAdapter(host, { ads: true }).showRewarded('supply_gems');
   assert.deepEqual(await ask({}), { ok: false, rewarded: false, reason: 'ad_unavailable' });
   const crazy = (requestAd) => ({ CrazyGames: { SDK: { ad: { requestAd } } } });
   assert.equal((await ask(crazy((_t, c) => c.adError('no fill')))).rewarded, false);
@@ -1478,13 +1480,21 @@ test('portal: không SDK / SDK lỗi / xem dở thì không có thưởng; đủ
   assert.equal((await ask({ PokiSDK: { rewardedBreak: async () => true } })).rewarded, true);
 });
 
-test('android: chưa có bridge thì mọi SKU ok:false, không giá, không quảng cáo', async () => {
+test('portal: quảng cáo ngoài bị khóa dù SDK cổng có mặt', async () => {
+  let calls = 0;
+  const adapter = createHtml5PortalAdapter({ CrazyGames: { SDK: { ad: { requestAd: () => { calls += 1; } } } } });
+  assert.equal((await adapter.showRewarded('supply_gems')).rewarded, false);
+  await adapter.showInterstitial('between_matches');
+  assert.deepEqual([calls, adapter.isAdsAvailable(), adapter.capabilities.freeRewards], [0, false, true]);
+});
+
+test('android: chưa có bridge vẫn bày hàng, nhưng mọi SKU ok:false và không quảng cáo', async () => {
   const adapter = createAndroidPlayAdapter(() => undefined);
-  assert.equal(adapter.capabilities.iap, false);
+  assert.deepEqual([adapter.capabilities.iap, adapter.isBillingAvailable(), adapter.isAdsAvailable()], [true, false, false]);
   for (const sku of ALL_SKUS) {
     const result = await adapter.purchase(sku);
     assert.deepEqual([result.ok, result.reason], [false, 'store_unavailable'], sku);
-    assert.equal(adapter.getProductPrice(sku), null);
+    assert.ok(adapter.getProductPrice(sku)?.label, sku);
   }
   assert.equal((await adapter.showRewarded('revive')).rewarded, false);
   assert.deepEqual(await adapter.restorePurchases(), []);
@@ -1501,7 +1511,7 @@ test('android: bridge hủy hoặc ném lỗi vẫn đóng; bridge xác nhận m
   assert.equal(save.gems, 240);
 });
 
-test('cửa chặn: iap === false thì không cộng gì, kể cả khi bịa kết quả ok:true từ code', () => {
+test('cửa chặn: chưa nối cửa hàng thì không cộng gì, kể cả khi bịa kết quả ok:true từ code', () => {
   for (const adapter of [createHtml5PortalAdapter({}), createAndroidPlayAdapter(() => undefined)]) {
     for (const sku of ALL_SKUS) {
       const save = rich();
@@ -1625,7 +1635,6 @@ test('portal & android: mọi SKU mới vẫn fail-closed, không giá, không h
       assert.ok(WEB_SKUS.includes(sku), sku);
       const result = await adapter.purchase(sku);
       assert.equal(result.ok, false, sku);
-      assert.equal(adapter.getProductPrice(sku), null, sku);
       const save = Object.assign(defaultSave(), { bestWave: 50 });
       assert.equal(applyPaid(adapter, { ok: true, sku, simulated: true }, save, T, { choice: 'silver_gambit' }), false, sku);
       assert.deepEqual([save.gems, save.purchases], [0, []], sku);
@@ -1905,4 +1914,44 @@ test('i18n Bot AI: đủ 12 locale, không còn gọi là Đồng Đội', () =>
   assert.ok(!LOCALE_IDS.includes('ru'));
   for (const locale of LOCALE_IDS) for (const key of keys) assert.ok(dict[locale][key]?.trim(), `${locale} ${key}`);
   assert.doesNotMatch(Object.values(dict.vi).join('\n'), /Đồng Đội/);
+});
+
+test('âm trận: so sánh state ra đúng hit / kill / coin, trận mới không kêu', () => {
+  const state = game();
+  state.enemies = [{ uid: 1, hp: 10, dead: false }, { uid: 2, hp: 10, dead: false }];
+  const first = sampleCombat(state, null);
+  assert.deepEqual(first.cues, { hit: false, kill: false, coin: false });
+  state.enemies[0].hp = 4;
+  state.enemies.pop();
+  state.sides.player.coins += 5;
+  assert.deepEqual(sampleCombat(state, first.sample).cues, { hit: true, kill: true, coin: true });
+  assert.deepEqual(sampleCombat(game(2), first.sample).cues, { hit: false, kill: false, coin: false });
+});
+
+test('nhạc nền: chỉ sóng mềm, nốt ngũ cung, lặp kín vòng, Trận dày hơn Sảnh', () => {
+  const count = { lobby: 0, battle: 0 };
+  for (const scene of ['lobby', 'battle']) {
+    for (let step = 0; step < LOOP_STEPS; step++) {
+      for (const note of notesAt(scene, step)) {
+        count[scene] += 1;
+        assert.ok(['sine', 'triangle'].includes(note.type));
+        assert.ok([0, 2, 4, 7, 9].includes(note.midi % 12), `nốt ${note.midi}`);
+      }
+    }
+    assert.deepEqual(notesAt(scene, LOOP_STEPS), notesAt(scene, 0));
+  }
+  assert.ok(count.battle > count.lobby);
+});
+
+test('quảng cáo xen kẽ: chỉ giữa trận, cách nhau 3 phút, người Bỏ QC và bản không có quảng cáo thì bỏ qua', () => {
+  const shown = [];
+  const adapter = createAndroidPlayAdapter(() => ({ showRewarded: async () => ({ rewarded: true }), showInterstitial: async (p) => { shown.push(p); } }));
+  const later = Date.now() + INTERSTITIAL_COOLDOWN_MS;
+  assert.equal(betweenMatches(adapter, true, later), false);
+  assert.equal(betweenMatches(createAndroidPlayAdapter(() => undefined), false, later), false);
+  assert.equal(betweenMatches(createHtml5PortalAdapter({}), false, later), false);
+  assert.equal(betweenMatches(adapter, false, later), true);
+  assert.equal(betweenMatches(adapter, false, later + 1000), false);
+  assert.equal(betweenMatches(adapter, false, later + INTERSTITIAL_COOLDOWN_MS), true);
+  assert.deepEqual(shown, ['between_matches', 'between_matches']);
 });

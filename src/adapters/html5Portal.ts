@@ -1,5 +1,7 @@
 // Bản đăng cổng HTML5 (mặc định của `npm run build`): KHÔNG bán bằng tiền thật, quảng cáo chỉ qua SDK của cổng.
-// Fail-closed: thiếu SDK hoặc SDK lỗi thì không có thưởng. Cách gắn SDK: PLATFORM_MODES.md.
+// Quảng cáo ngoài đang KHÓA (`ads: false`) cho itch.io và CrazyGames Basic Launch: SDK có sẵn cũng không gọi.
+// Khi cổng cho chạy quảng cáo, bật `PORTAL_ADS`. Fail-closed: thiếu SDK hoặc SDK lỗi thì không có thưởng.
+import { onVisibility } from './lifecycle.ts';
 import { countryHint } from './locale.ts';
 import type { AdPlacement, PlatformAdapter, RewardedResult } from './types.ts';
 
@@ -12,6 +14,8 @@ interface PortalHost {
   CrazyGames?: { SDK?: { ad?: { requestAd?: (type: 'rewarded' | 'midgame', callbacks: CrazyAdCallbacks) => void } } };
   PokiSDK?: { rewardedBreak?: () => Promise<boolean>; commercialBreak?: () => Promise<unknown> };
 }
+
+export const PORTAL_ADS = false;
 
 /** SDK im lặng quá lâu thì coi như không có quảng cáo. */
 const AD_TIMEOUT_MS = 180_000;
@@ -40,18 +44,27 @@ function play(host: PortalHost, rewarded: boolean): Promise<RewardedResult> {
   });
 }
 
-export function createHtml5PortalAdapter(host: PortalHost = typeof window === 'undefined' ? {} : (window as PortalHost)): PlatformAdapter {
+export function createHtml5PortalAdapter(
+  host: PortalHost = typeof window === 'undefined' ? {} : (window as PortalHost), { ads = PORTAL_ADS }: { ads?: boolean } = {},
+): PlatformAdapter {
+  const available = () => ads && Boolean(host.CrazyGames?.SDK?.ad?.requestAd || host.PokiSDK?.rewardedBreak);
   return {
     mode: 'portal',
     capabilities: {
       iap: false,
       isMockIap: false,
-      get rewardedAds() { return Boolean(host.CrazyGames?.SDK?.ad?.requestAd || host.PokiSDK?.rewardedBreak); },
+      get rewardedAds() { return available(); },
+      freeRewards: !ads,
       isMockAds: false,
       cloudSave: false,
     },
-    showRewarded: (_placement: AdPlacement) => play(host, true),
-    showInterstitial: (_placement: AdPlacement) => play(host, false),
+    isAdsAvailable: available,
+    isBillingAvailable: () => false,
+    onAppPause: (handler) => onVisibility(true, handler),
+    onAppResume: (handler) => onVisibility(false, handler),
+    onBackButton: () => () => {},
+    showRewarded: (_placement: AdPlacement) => (ads ? play(host, true) : Promise.resolve(UNAVAILABLE)),
+    showInterstitial: (_placement: AdPlacement) => (ads ? play(host, false) : Promise.resolve(UNAVAILABLE)),
     async purchase(sku: string) {
       return { ok: false, sku, simulated: false, reason: 'iap_disabled' };
     },

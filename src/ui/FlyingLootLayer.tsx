@@ -1,6 +1,6 @@
 // Lớp hạt bay theo đường cong Bézier từ thẻ quà về TopBar. Chỉ animate transform + opacity (WAAPI), tự dọn DOM.
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { playLootDing } from '../audio/sfxUi.ts';
+import { playLootDing } from '../audio/sfx.ts';
 import { LootIcon } from './LootIcon.tsx';
 import { hudTarget, particleCount, split, type HudTarget, type LootItem } from './loot.ts';
 import type { HudStore } from './hudStore.ts';
