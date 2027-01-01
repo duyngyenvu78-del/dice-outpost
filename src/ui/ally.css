@@ -1,0 +1,47 @@
+/* Bot AI: pill + popover chọn trước trận, nhãn + lệnh nhanh trong trận, thẻ hướng dẫn (Celestial Citadel). */
+.ally-pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 32px; padding: 0 4px; border: 6px solid transparent; border-image: var(--bv-navy) 8 fill / 8px; background: none; color: #ffe9a8; font-size: 12px; font-weight: 900; line-height: 1.2; white-space: nowrap; }
+.ally-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ally-pill i { flex: none; font-style: normal; }
+.bot-badge { flex: none; }
+
+.ally-portal { position: fixed; inset: 0; z-index: 70; }
+.ally-picker { gap: 7px; }
+.ally-card { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 4px; border: 8px solid transparent; border-image: var(--bv-tile) 8 fill / 8px; background: none; color: #122244; text-align: left; }
+.ally-card.on { border-image-source: var(--bv-sapphire); color: #f8f4eb; }
+.ally-card .art { flex: none; display: grid; place-items: center; width: 46px; height: 46px; }
+.ally-card .txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.ally-card b { font-size: 14px; font-weight: 900; }
+.ally-card small { font-size: 11.5px; font-weight: 700; line-height: 1.3; }
+.ally-card i { flex: none; width: 14px; font-style: normal; font-weight: 900; color: #ffe08a; }
+.ally-note { font-size: 11.5px; font-weight: 700; line-height: 1.35; text-align: center; color: #4d5b7c; }
+
+.bot-tag { position: absolute; z-index: 3; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 4px; max-width: 62%; min-height: 26px; padding: 0 6px 0 3px; border: 1px solid #7fb2ff; background: linear-gradient(#22467a, #10233f); box-shadow: 0 0 0 1px #07101f, 0 2px 6px rgb(0 0 0 / 0.5); color: #ffe9a8; font-size: 11.5px; font-weight: 900; white-space: nowrap; clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); }
+.bot-tag span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bot-tag em { flex: none; font-style: normal; }
+.bot-dot { flex: none; width: 8px; height: 8px; rotate: 45deg; }
+.bot-dot.economy { background: #6ff0e0; box-shadow: 0 0 6px #6ff0e0; }
+.bot-dot.push { background: #ff6b7d; box-shadow: 0 0 6px #ff6b7d; }
+.bot-pop { position: absolute; z-index: 5; left: 6px; width: min(330px, calc(100% - 12px)); display: grid; gap: 5px; padding: 3px 5px 5px; border: 8px solid transparent; border-image: var(--bv-sapphire) 16 fill / 13px; color: #f8f4eb; font-size: 12px; font-weight: 700; line-height: 1.35; filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.5)); }
+.bot-pop .bot-kind { padding-top: 4px; border-top: 1px solid rgb(244 199 83 / 0.5); color: #cfe2ff; }
+.bot-kind b { color: #ffe9a8; }
+.bot-orders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.bot-order { display: grid; align-content: center; min-height: 48px; padding: 0 2px; border: 7px solid transparent; border-image: var(--bv-tile) 8 fill / 8px; background: none; color: #122244; line-height: 1.2; }
+.bot-order b { font-size: 13px; font-weight: 900; }
+.bot-order small { font-size: 10.5px; font-weight: 700; }
+.bot-order.economy.on { border-image-source: var(--bv-cyan); color: #fff; text-shadow: 0 1px 2px #06364a; }
+.bot-order.push.on { border-image-source: var(--bv-ruby); color: #fff; text-shadow: 0 1px 2px #4a0715; }
+.bot-order:disabled { filter: saturate(0.3); }
+.bot-auto { font-size: 10.5px; color: #a9bfe6; text-align: center; }
+
+.coop-tip { position: absolute; z-index: 2; left: 50%; translate: -50% -50%; width: min(330px, calc(100% - 16px)); display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 8px; border: 1px solid #f4c753; background: #0b152a; box-shadow: 0 0 0 1px #07101f, 0 6px 14px rgb(0 0 0 / 0.4); color: #f8f4eb; font-size: 11.5px; font-weight: 800; line-height: 1.3; pointer-events: none; }
+.coop-tip p { flex: 1; min-width: 0; }
+.coop-tip button { flex: none; max-width: 34%; min-height: 30px; padding: 0 4px; border: 5px solid transparent; border-image: var(--bv-gold) 8 fill / 7px; background: none; color: #3a2604; font-size: 11px; font-weight: 900; line-height: 1.15; pointer-events: auto; }
+
+/* Chỗ đặt pill ở Sảnh (mép dưới Đảo Nổi) và Bản Đồ (trên nút Xuất Trận). */
+.bot-slot { position: absolute; left: 8px; bottom: 6px; z-index: 1; max-width: calc(100% - 80px); display: flex; }
+.isle .bot-slot ~ .flash-chip { bottom: 42px; }
+.atlas .inspector .bot-row { display: flex; justify-content: center; margin-top: auto; }
+.atlas .inspector .bot-row + .cta-wrap { margin-top: 0; }
+
+.tip .bot-list { display: grid; gap: 4px; text-align: left; font-size: 12px; font-weight: 700; line-height: 1.35; list-style: none; }
+.tip .bot-list b { color: #0b6a78; }

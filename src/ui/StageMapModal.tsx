@@ -13,6 +13,8 @@ import { STAGE_COUNT, currentStage, stageStatus } from '../meta/progress.ts';
 import { STAGES } from '../render/palette.ts';
 import { drawEnemy, enemySprite } from '../render/unitArt.ts';
 import { IsleArt } from './atlasArt.tsx';
+import type { AiProfileId } from '../game/types.ts';
+import { AllyPill } from './AllyPicker.tsx';
 import { CtaButton } from './CtaButton.tsx';
 import { ShardIcon } from './Rewards.tsx';
 
@@ -49,7 +51,8 @@ const segment = (i: number): string => {
 };
 
 interface Props {
-  save: StageSave;
+  save: StageSave & { selectedAiProfile: AiProfileId };
+  onAiProfile: (id: AiProfileId) => void;
   /** Skin Pip đang mặc. */
   mascot: string;
   initialView?: AtlasView;
@@ -58,7 +61,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function StageMapModal({ save, mascot, initialView = 'orbit', onClaim, onSortie, onClose }: Props) {
+export function StageMapModal({ save, mascot, initialView = 'orbit', onClaim, onSortie, onClose, onAiProfile }: Props) {
   const current = currentStage(save.bestWave, save.totalClears);
   const [view, setView] = useState<AtlasView>(initialView);
   const [picked, setPicked] = useState(current);
@@ -80,7 +83,7 @@ export function StageMapModal({ save, mascot, initialView = 'orbit', onClaim, on
         {view === 'orbit' ? (
           <div className="atlas-body">
             <Orbit save={save} mascot={mascot} picked={picked} current={current} onPick={setPicked} />
-            <Inspector save={save} stage={picked} onClaim={onClaim} onSortie={onSortie} />
+            <Inspector save={save} stage={picked} onClaim={onClaim} onSortie={onSortie} onAiProfile={onAiProfile} />
           </div>
         ) : <Dossier save={save} onPick={pick} />}
       </section>
@@ -130,7 +133,7 @@ function Orbit({ save, mascot, picked, current, onPick }: { save: StageSave; mas
   );
 }
 
-function Inspector({ save, stage, onClaim, onSortie }: { save: StageSave; stage: number; onClaim: Props['onClaim']; onSortie: () => void }) {
+function Inspector({ save, stage, onClaim, onSortie, onAiProfile }: { save: Props['save']; stage: number; onClaim: Props['onClaim']; onSortie: () => void; onAiProfile: Props['onAiProfile'] }) {
   const [a, b] = stageWaves(stage);
   const theme = STAGES[stage - 1]!;
   const foes = BOSS_DOSSIER.filter((x) => x.stage === stage);
@@ -176,6 +179,7 @@ function Inspector({ save, stage, onClaim, onSortie }: { save: StageSave; stage:
           : ready ? <button className="btn gold claim-stage" onClick={(e) => onClaim(e.currentTarget, stage)}>{t('map.claim')}</button>
             : <span className="need-wave">{t('map.reach', { n: b })}</span>}
       </div>
+      <div className="bot-row"><AllyPill value={save.selectedAiProfile} onPick={onAiProfile} /></div>
       <div className="cta-wrap"><CtaButton className="sortie" onClick={onSortie}>{t('lobby.sortie')}</CtaButton></div>
       <p className="atlas-note">{t('map.note')}</p>
     </aside>

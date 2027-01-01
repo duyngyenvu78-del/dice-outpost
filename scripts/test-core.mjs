@@ -426,7 +426,7 @@ test('storage: mặc định sạch, migration an toàn với dữ liệu hỏng
   assert.equal(old.bestWave, 12);
   assert.deepEqual(old.settings, { sound: false, music: true, vibration: true, speed: 3, reducedMotion: false, languageOverride: null });
   assert.equal(old.version, '0.1.0');
-  assert.equal(old.schema, 8);
+  assert.equal(old.schema, 9);
 });
 
 test('storage: ?debug / ?play / ?seed không ghi đè save; save bản mới hơn được giữ', () => {
@@ -808,7 +808,7 @@ test('Thần Thoại & khung: mặc riêng từng Thần Thoại, dùng thử, p
 test('storage v5: save v4 giữ nguyên đồ đang mặc, thêm 2 ô mới; dữ liệu Thần Thoại sai bị loại', () => {
   const v4 = { schema: 4, gems: 7, skins: ['dice_cobalt', 'pip_sailor'], equippedDiceSkin: 'dice_cobalt', equippedMascotSkin: 'pip_sailor', collectorClaimed: [6, 14] };
   const old = migrate(v4);
-  assert.deepEqual([old.schema, old.gems, old.equippedDiceSkin, old.equippedMascotSkin, old.equippedFrameSkin], [8, 7, 'dice_cobalt', 'pip_sailor', 'frame_sandstone']);
+  assert.deepEqual([old.schema, old.gems, old.equippedDiceSkin, old.equippedMascotSkin, old.equippedFrameSkin], [9, 7, 'dice_cobalt', 'pip_sailor', 'frame_sandstone']);
   assert.deepEqual([old.equippedMythicSkin, old.collectorClaimed], [{}, [6, 14]]);
   const bad = migrate({ equippedMythicSkin: { myth_tempest_rook: 'myth_glacier_king_aurora', myth_glacier_king: 'dice_cobalt', x: 'myth_dice_sovereign_dragon' }, equippedFrameSkin: 'dice_ivory' });
   assert.deepEqual([bad.equippedMythicSkin, bad.equippedFrameSkin], [{}, 'frame_sandstone']);
@@ -1767,4 +1767,142 @@ test('Tài Nguyên, thành tựu, quà 3 nấc: đúng giá, đúng thứ tự, 
   assert.ok(f2p.claimGiftStep(save, 2, T, save.dailyGiftDay));
   assert.ok(f2p.claimGiftStep(save, 3, T, save.dailyGiftDay));
   assert.equal(f2p.claimGiftStep(save, 2, T, save.dailyGiftDay), false);
+});
+
+// ---------------------------------------------------------------- Bot AI phối hợp
+
+const PROFILES = ['balanced', 'miner', 'support'];
+const armies = (side) => side.board.reduce((n, c) => n + c.count, 0);
+
+test('storage v9: selectedAiProfile + seenCoopTip migrate an toàn; link test không ghi đè', () => {
+  assert.equal(defaultSave().selectedAiProfile, 'balanced');
+  assert.equal(defaultSave().seenCoopTip, false);
+  const old = migrate({ schema: 8, coins: 7 });
+  assert.deepEqual([old.schema, old.selectedAiProfile, old.seenCoopTip, old.coins], [9, 'balanced', false, 7]);
+  for (const bad of ['hacker', 3, null, {}]) assert.equal(migrate({ selectedAiProfile: bad }).selectedAiProfile, 'balanced');
+  assert.equal(migrate({ seenCoopTip: 'yes' }).seenCoopTip, false);
+  const kept = migrate({ selectedAiProfile: 'support', seenCoopTip: true });
+  assert.deepEqual([kept.selectedAiProfile, kept.seenCoopTip], ['support', true]);
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(kept))), kept);
+  const store = { map: new Map(), getItem(k) { return this.map.get(k) ?? null; }, setItem(k, v) { this.map.set(k, v); } };
+  for (const search of ['?play', '?mapDemo=1', '?wave=2', '?lang=en', '?country=TH']) assert.equal(writeSave(store, kept, search), false, search);
+  assert.equal(store.map.size, 0);
+});
+
+test('Bot AI không có quân / tài nguyên miễn phí: đối chiếu từng sự kiện với giá và mức cược thật', () => {
+  for (const profile of PROFILES) for (const directive of [null, 'economy', 'push']) {
+    const s = sim.createGame({ seed: 11, aiProfile: profile });
+    const ally = s.sides.ally;
+    for (let turn = 0; turn < 60; turn++) {
+      s.wave = 1 + (turn % 30);
+      s.aiDirective = directive;
+      ally.coins += 60;
+      ally.stones += turn % 2;
+      let { coins, stones, summonCount } = ally;
+      const before = armies(ally);
+      s.events = [];
+      aiThink(s, 'ally', AI_PROFILES[profile]);
+      let gained = 0;
+      let spentUnits = 0;
+      for (const e of s.events) {
+        if (e.side !== 'ally') continue;
+        if (e.type === 'summon') { coins -= sim.ECONOMY.summonBase + sim.ECONOMY.summonStep * summonCount++; gained++; }
+        else if (e.type === 'sell') { coins += e.coins; stones += e.stones; spentUnits++; }
+        else if (e.type === 'upgrade') {
+          const def = sim.UPGRADES[e.track];
+          if (def.currency === 'coins') coins -= def.cost(e.level - 1); else stones -= def.cost(e.level - 1);
+        } else if (e.type === 'gamble_hit') { stones -= sim.GAMBLE_TIERS[e.tier].stoneCost; gained++; }
+        else if (e.type === 'gamble_miss') {
+          stones -= sim.GAMBLE_TIERS[e.tier].stoneCost;
+          coins += e.coins;
+          if (e.unitId) gained++;
+        } else if (e.type === 'bounty_complete') { coins += e.coins; stones += e.stones; }
+        else if (e.type === 'merge' || e.type === 'forge_mythic') spentUnits += 2;
+      }
+      assert.deepEqual([ally.coins, ally.stones, ally.summonCount], [coins, stones, summonCount], `${profile}/${directive} lượt ${turn}`);
+      assert.equal(armies(ally), before + gained - spentUnits, `${profile}/${directive} quân lượt ${turn}`);
+      assertClean(s);
+    }
+  }
+  // Tỷ lệ trúng của Bot là tỷ lệ chung: ai.ts chỉ được gọi action, không tự ghi tài nguyên hay đặt quân.
+  const source = readFileSync(new URL('../src/game/ai.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /placeUnit|\.(coins|stones|pity|summonCount)\s*[-+]?=[^=]|board\[[^\]]+\]\s*=[^=]/);
+});
+
+test('Bot AI hãm nhịp: không dốc vốn giây 0, không cược trước wave 4, wave 4–8 tối đa 1 lượt/wave', () => {
+  for (const profile of PROFILES) for (let seed = 1; seed <= 12; seed++) {
+    const s = sim.createGame({ seed, aiProfile: profile });
+    for (let i = 0; i < 20; i++) sim.tick(s, 0.1);
+    assert.equal(s.sides.ally.stats.summons, 0, 'chưa triệu hồi trong 2s đầu');
+    const perWave = new Map();
+    while (s.status === 'playing' && s.wave <= 8) {
+      const wave = s.wave;
+      const calm = !s.boss && s.enemies.length < sim.CAP_WARNING;
+      let at = wave;
+      for (const e of sim.tick(s, 0.25)) {
+        if (e.type === 'wave_start') at = e.wave;
+        else if (calm && at <= 8 && (e.type === 'gamble_hit' || e.type === 'gamble_miss') && e.side === 'ally') perWave.set(at, (perWave.get(at) ?? 0) + 1);
+      }
+      if (s.wave <= 2) assert.ok(s.sides.ally.stats.summons <= 4 && armies(s.sides.ally) <= 6, `wave ${s.wave}: ${armies(s.sides.ally)} quân`);
+    }
+    for (const [wave, n] of perWave) assert.ok(wave >= 4 && n <= 1, `${profile} seed ${seed}: wave ${wave} cược ${n}`);
+  }
+  // Nguy cấp thì mở nhịp dù còn đầu trận.
+  const s = sim.createGame({ seed: 3 });
+  s.wave = 2;
+  s.sides.ally.stones = 3;
+  for (let i = 0; i < 80; i++) sim.spawnEnemy(s, 'sand_crawler');
+  aiThink(s, 'ally', AI_PROFILES.balanced);
+  assert.ok(s.sides.ally.stats.gambles >= 1);
+});
+
+test('setAiDirective: Tích Lũy giữ Xu & Thợ Đào, Dồn Lực xả vốn, emote phát đúng 1 lần', () => {
+  const setup = (directive) => {
+    const s = sim.createGame({ seed: 21 });
+    s.wave = 12;
+    Object.assign(s.sides.ally, { coins: 400, stones: 6 });
+    for (const [i, id] of [[0, 'copper_digger'], [1, 'copper_digger'], [2, 'copper_digger']]) {
+      s.sides.ally.board[i] = { unitId: id, count: 3, cooldown: 0, diceTimer: 0 };
+    }
+    s.events = [];
+    if (directive) assert.equal(sim.setAiDirective(s, directive), true);
+    return s;
+  };
+  const eco = setup('economy');
+  assert.deepEqual(eco.events, [{ type: 'ai_emote', emote: 'save_up' }]);
+  assert.equal(sim.setAiDirective(eco, 'economy'), false);
+  assert.equal(eco.events.length, 1);
+  aiThink(eco, 'ally', AI_PROFILES.balanced);
+  assert.ok(eco.sides.ally.coins >= 150, `giữ Xu: ${eco.sides.ally.coins}`);
+  assert.ok(countDiggers(eco) >= 5);
+
+  const push = setup('push');
+  assert.deepEqual(push.events, [{ type: 'ai_emote', emote: 'all_out' }]);
+  assert.ok(push.aiTimer <= 0.3);
+  aiThink(push, 'ally', AI_PROFILES.balanced);
+  assert.equal(push.sides.ally.stones, 0, 'dốc hết Đá');
+  assert.ok(push.sides.ally.coins < sim.summonCost(push.sides.ally) || sim.firstEmptyCell(push.sides.ally.board) < 0);
+
+  assert.equal(sim.setAiDirective(push, null), true);
+  assert.equal(push.aiDirective, null);
+  // Lệnh chỉ áp cho Bot AI, không đụng bàn của Bạn hay bot mô phỏng chạy bên player.
+  const mine = setup('push');
+  const stones = mine.sides.player.stones;
+  sim.tick(mine, 0.5);
+  assert.equal(mine.sides.player.stones, stones);
+  push.status = 'lost';
+  assert.equal(sim.setAiDirective(push, 'economy'), false);
+});
+
+function countDiggers(state) {
+  return state.sides.ally.board.reduce((n, c) => n + (c.unitId === 'copper_digger' ? c.count : 0), 0);
+}
+
+test('i18n Bot AI: đủ 12 locale, không còn gọi là Đồng Đội', () => {
+  const keys = ['ally.pill', 'ally.pickTitle', 'ally.balanced.desc', 'ally.miner.desc', 'ally.support.desc', 'ally.explain1', 'ally.explain2', 'ally.economy',
+    'ally.push', 'ally.economy.desc', 'ally.push.desc', 'ally.auto', 'ally.coopTip', 'emote.save_up', 'emote.all_out'];
+  assert.equal(LOCALE_IDS.length, 12);
+  assert.ok(!LOCALE_IDS.includes('ru'));
+  for (const locale of LOCALE_IDS) for (const key of keys) assert.ok(dict[locale][key]?.trim(), `${locale} ${key}`);
+  assert.doesNotMatch(Object.values(dict.vi).join('\n'), /Đồng Đội/);
 });

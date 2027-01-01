@@ -4,6 +4,7 @@ import { adapter } from '../adapters/platform.ts';
 import { adPaid, watchAd } from '../ui/purchase.ts';
 import type { Loadout, Perks } from '../game/shop.ts';
 import { ActionBar, Inspector, TopBar } from '../components/BattleHud.tsx';
+import { BotPanel, CoopTip } from '../components/BotPanel.tsx';
 import { GameIcon, UnitIcon } from '../components/Icon.tsx';
 import { Sheet } from '../components/Modals.tsx';
 import { LoseModal, PauseModal, WinModal } from '../components/ResultModals.tsx';
@@ -18,7 +19,7 @@ import { AI_PROFILES } from '../game/ai.ts';
 import { BOUNTIES, bountyValue } from '../game/bounties.ts';
 import { allRecipeProgress } from '../game/recipes.ts';
 import * as sim from '../game/sim.ts';
-import type { ActionResult, AiProfileId, GambleTierId, SimEvent, SimState, UpgradeTrack } from '../game/types.ts';
+import type { ActionResult, AiDirective, AiProfileId, GambleTierId, SimEvent, SimState, UpgradeTrack } from '../game/types.ts';
 import { getUnit } from '../game/units.ts';
 import { BattleRenderer, type RenderUi } from '../render/battleCanvas.ts';
 import { t } from '../i18n/index.ts';
@@ -68,16 +69,20 @@ interface BattleProps {
   /** Trao mốc sự kiện khi trận kết thúc; trả phần vừa nhận. */
   onEventGoals: (event: EventId, wave: number) => RewardBundle | null;
   onInsurance: () => void;
+  /** Tính cách Bot AI đã chọn ở Sảnh. */
+  aiProfile: AiProfileId;
+  seenCoopTip: boolean;
+  onCoopTipSeen: () => void;
 }
 
 type SheetId = 'recipes' | 'upgrades' | 'bounty' | 'log';
 interface Drag { pointer: number; from: number | null; startX: number; startY: number; moved: boolean }
 
-export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, onEvents, onSettle, onTriple, onExit, onKit, onInsurance, event, onEventGoals }: BattleProps) {
+export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, onEvents, onSettle, onTriple, onExit, onKit, onInsurance, event, onEventGoals, aiProfile, seenCoopTip, onCoopTipSeen }: BattleProps) {
   const reducedMotion = settings.reducedMotion;
   const [first] = useState(() => onKit(false));
   const kitRef = useRef(first);
-  const [initial] = useState(() => createMatch('balanced', settings.speed, cardLevels, first, event));
+  const [initial] = useState(() => createMatch(aiProfile, settings.speed, cardLevels, first, event));
   const [eventReward, setEventReward] = useState<RewardBundle | null>(null);
   const bossKills = useRef(0);
   const revived = useRef(false);
@@ -103,6 +108,10 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
   const [toast, setToast] = useState('');
   const [seenBounties, setSeenBounties] = useState(() => initial.state.sides.player.bounties.length);
   const [quickAnchor, setQuickAnchor] = useState({ right: 0, top: 0 });
+  const [botAnchor, setBotAnchor] = useState({ left: 0, top: 0 });
+  const [tipAnchor, setTipAnchor] = useState({ left: 0, top: 0 });
+  const [botOpen, setBotOpen] = useState(false);
+  const [coopTip, setCoopTip] = useState(!seenCoopTip);
 
   const state = stateRef.current;
   const me = state.sides.player;
@@ -181,6 +190,10 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
       // Nút RÈN nhanh bám góc trên bên phải bàn của Bạn.
       const p = renderer.toScreen(6.9, 5.52);
       setQuickAnchor({ right: field.clientWidth - p.x, top: p.y });
+      const tag = renderer.toScreen(-0.92, -0.34);
+      setBotAnchor({ left: Math.max(2, tag.x), top: Math.max(14, tag.y) });
+      const mid = renderer.toScreen(3, 4.5);
+      setTipAnchor({ left: mid.x, top: mid.y });
     };
     const observer = new ResizeObserver(resize);
     observer.observe(field);
@@ -214,6 +227,21 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
       observer.disconnect();
     };
   }, []);
+
+  function closeCoopTip() {
+    setCoopTip(false);
+    onCoopTipSeen();
+  }
+
+  // Qua wave 2 thì thẻ hướng dẫn tự biến mất.
+  useEffect(() => { if (coopTip && state.wave > 2) closeCoopTip(); }, [coopTip, state.wave]);
+
+  function order(directive: AiDirective | null) {
+    sim.setAiDirective(stateRef.current, directive);
+    publish(sim.drainEvents(stateRef.current));
+    setBotOpen(false);
+    repaint();
+  }
 
   function say(message: string) {
     setToast(message);
@@ -255,6 +283,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
     dragRef.current = { pointer: e.pointerId, from: occupied ? cell : null, startX: p.x, startY: p.y, moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
     setGambleOpen(false);
+    setBotOpen(false);
   }
 
   function onPointerMove(e: ReactPointerEvent) {
@@ -299,6 +328,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
     setFeed([]);
     setSheet(null);
     setGambleOpen(false);
+    setBotOpen(false);
     setSeenBounties(next.state.sides.player.bounties.length);
     publish(next.intro);
     repaint();
@@ -404,6 +434,9 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
               <UnitIcon id={ready[0].recipe.resultId} size={28} />{t('battle.forge')}
             </button>
           )}
+          <BotPanel profile={state.aiProfile} directive={state.aiDirective} open={botOpen} playing={playing} anchor={botAnchor}
+            onToggle={() => { setGambleOpen(false); setBotOpen((v) => !v); }} onDirective={order} />
+          {coopTip && playing && !botOpen && state.wave <= 2 && <CoopTip anchor={tipAnchor} onDone={closeCoopTip} />}
           {toast && <div className="toast" role="status">{toast}</div>}
         </div>
         <div className="strip">
@@ -422,7 +455,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
         </div>
         <ActionBar state={state} gambleOpen={gambleOpen} forgeReady={ready.length > 0}
           onSummon={() => { select(null); act((s) => sim.summon(s, 'player')); }}
-          onToggleGamble={() => { select(null); setGambleOpen((v) => !v); }}
+          onToggleGamble={() => { select(null); setBotOpen(false); setGambleOpen((v) => !v); }}
           onGamble={onGamble} onRecipes={() => openSheet('recipes')} dice={kit.loadout.dice}
           insurance={kit.perks.insurance > 0 ? me.insurance ?? 0 : null} />
       </div>

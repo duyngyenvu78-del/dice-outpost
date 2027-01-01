@@ -54,7 +54,7 @@ export class BattleRenderer {
   private seenShots = new WeakSet<Projectile>();
   private liveShots: Projectile[] = [];
   private enemyMemo = new Map<number, { x: number; y: number; stunned: boolean; coins: number }>();
-  private emote: { text: string; start: number } | null = null;
+  private emote: { text: string; start: number; order: boolean } | null = null;
   private banner: { text: string; start: number } | null = null;
   private shakeUntil = 0;
   private hitStopUntil = 0;
@@ -237,9 +237,13 @@ export class BattleRenderer {
           this.anim(e.side, e.from).slide = { dx: to.x - from.x, dy: to.y - from.y, start: now };
           break;
         }
-        case 'ai_emote':
-          this.emote = { text: t(`emote.${e.emote}`), start: now };
+        case 'ai_emote': {
+          const order = e.emote === 'save_up' || e.emote === 'all_out';
+          // Câu đáp lệnh của người chơi không bị emote khoe vận che mất.
+          if (!order && this.emote?.order && now - this.emote.start < 1.8) break;
+          this.emote = { text: t(`emote.${e.emote}`), start: now, order };
           break;
+        }
         case 'revive':
           this.enemyMemo.clear();
           fx.add({ kind: 'ring', x: 3, y: 4.5, start: now, dur: 0.9, color: '#9defff', radius: 5 });
@@ -277,10 +281,10 @@ export class BattleRenderer {
     const v = this.view;
     const theme = stageTheme(state.wave);
 
-    const key = `${this.skins.board}|${theme.name}|${state.aiProfile}|${v.width}x${v.height}@${v.dpr}`;
+    const key = `${this.skins.board}|${theme.name}|${v.width}x${v.height}@${v.dpr}`;
     if (!this.background || key !== this.backgroundKey) {
       this.backgroundKey = key;
-      this.background = buildBackground(v, theme, { ally: t('fx.allyBoard', { name: t(`ai.${state.aiProfile}`) }), player: t('fx.yourBoard') },
+      this.background = buildBackground(v, theme, { player: t('fx.yourBoard') },
         { ally: 'board_sandstone', player: this.skins.board });
     }
     this.trackShots(state, now);

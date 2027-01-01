@@ -1,3 +1,4 @@
+import '../../ui/ally.css';
 import { useState, type ReactNode } from 'react';
 import { GameIcon, UnitIcon } from '../../components/Icon.tsx';
 import { cardLevel } from '../../game/meta.ts';
@@ -43,6 +44,12 @@ function Tips() {
           <div className="felt art">{art}</div>
           <h2>{t(`tip.${key}.title` as MessageKey)}</h2>
           <p>{t(`tip.${key}.desc` as MessageKey)}</p>
+          {key === 'ally' && (
+            <ul className="bot-list">
+              {(['balanced', 'miner', 'support'] as const).map((id) => <li key={id}><b>{t(`ai.${id}`)}</b> · {t(`ally.${id}.desc`)}</li>)}
+              {(['economy', 'push'] as const).map((id) => <li key={id}><b>{t(`ally.${id}`)}</b> · {t(`ally.${id}.desc`)}</li>)}
+            </ul>
+          )}
         </li>
       ))}
     </ul>

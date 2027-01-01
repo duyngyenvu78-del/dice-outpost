@@ -174,7 +174,7 @@ export function paintBoardPatch(c: Ctx, stage: StageTheme, boardId: string, cols
   for (let i = 0; i < cols; i++) paintSlot(c, theme, board, 0.7 + i, 0.7, i + 1);
 }
 
-export function buildBackground(view: View, stage: StageTheme, labels: { ally: string; player: string }, skins?: { ally: string; player: string }): HTMLCanvasElement {
+export function buildBackground(view: View, stage: StageTheme, labels: { player: string }, skins?: { ally: string; player: string }): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(view.width * view.dpr));
   canvas.height = Math.max(1, Math.round(view.height * view.dpr));
@@ -202,12 +202,19 @@ export function buildBackground(view: View, stage: StageTheme, labels: { ally: s
   c.scale(view.scale, view.scale);
   plate(c, themes.ally, boards.ally, -0.93, -0.08, 7.86, 3.14);
   plate(c, themes.player, boards.player, -0.93, 5.94, 7.86, 3.14);
+  // Tách vai 2 bàn: của Bạn viền ngọc lục bảo – vàng sâm-panh, của Bot AI viền sapphire trầm.
+  outline(c, -0.93, 5.94, 7.86, 3.14, 0.32, '#f3dc9a', 0.085);
+  outline(c, -0.85, 6.02, 7.7, 2.98, 0.27, '#18b98a', 0.06);
+  outline(c, -0.93, -0.08, 7.86, 3.14, 0.32, '#24457e', 0.1);
+  outline(c, -0.85, 0, 7.7, 2.98, 0.27, '#4d74b8', 0.04);
   road(c, theme);
   island(c, themes.player);
   for (const side of ['ally', 'player'] as Side[]) {
     for (let i = 0; i < CELL_COUNT; i++) {
       const p = cellPosition(side, i);
       paintSlot(c, themes[side], boards[side], p.x, p.y, i + 1);
+      // Lòng ô của Bạn sáng hơn một nấc, ô của Bot AI phủ lam trầm.
+      round(c, p.x - 0.425, p.y - 0.435, 0.85, 0.86, 0.13, side === 'player' ? 'rgba(255,248,214,0.13)' : 'rgba(22,44,104,0.26)');
     }
   }
   // Cột đèn lồng hai bên mỗi bàn.
@@ -235,7 +242,7 @@ export function buildBackground(view: View, stage: StageTheme, labels: { ally: s
     c.fillStyle = '#fff3d6';
     c.fillText(text, x + size / 2, y + 0.5);
   };
-  label(labels.ally, px(-0.9), py(-0.34));
+  // Nhãn bàn Bot AI là nút HTML (BotPanel) đè lên đúng chỗ này.
   label(labels.player, px(-0.9), py(9.38));
   return canvas;
 }

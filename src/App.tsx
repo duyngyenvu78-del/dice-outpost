@@ -259,7 +259,8 @@ export default function App() {
             let got = null as ReturnType<typeof claimEventGoals>;
             update((s) => { got = claimEventGoals(s, localDay(new Date()), event, wave); });
             return got;
-          }} onTriple={triple} onKit={kit} onInsurance={() => update((s) => spendInsurance(s, localDay(new Date())))}
+          }} onTriple={triple} onKit={kit} aiProfile={save.selectedAiProfile} seenCoopTip={save.seenCoopTip}
+          onCoopTipSeen={() => update((s) => { s.seenCoopTip = true; })} onInsurance={() => update((s) => spendInsurance(s, localDay(new Date())))}
           onExit={(wave, tab) => {
             update((s) => { s.bestWave = Math.max(s.bestWave, wave); endTrial(s); });
             setLobbyTab(tab ?? 'home');

@@ -1,5 +1,5 @@
 // Engine simulation fixed-timestep. Lớp Render/Audio chỉ đọc SimState và SimEvent.
-import { AI_PROFILES, aiThink } from './ai.ts';
+import { AI_FIRST_THINK, AI_PROFILES, aiThink, aiThinkInterval } from './ai.ts';
 import { ECONOMY, emptyCell } from './actions.ts';
 import { finite, stepEnemies, stepProjectiles, stepUnits } from './combat.ts';
 import { CELL_COUNT, LANE_LENGTH, pathPoint } from './path.ts';
@@ -7,7 +7,7 @@ import { seedRng } from './rng.ts';
 import { EVENT_RULES, type EventId } from './events.ts';
 import { PULSE_AT, RELIC_SLOTS, getRelic, relicValue } from './relics.ts';
 import { WAVE_COUNT, WAVE_TUNING, getEnemy, getWave, leaderHp } from './waves.ts';
-import type { AiProfileId, Enemy, LoseReason, SideState, SimEvent, SimState } from './types.ts';
+import type { AiDirective, AiProfileId, Enemy, LoseReason, SideState, SimEvent, SimState } from './types.ts';
 
 export * from './actions.ts';
 export { MAX_PROJECTILES } from './combat.ts';
@@ -73,7 +73,9 @@ export function createGame(options: GameOptions): SimState {
     revivesUsed: 0,
     aiProfile: options.aiProfile ?? 'balanced',
     aiEnabled: options.aiEnabled ?? true,
-    aiTimer: 0.5,
+    aiTimer: AI_FIRST_THINK,
+    aiDirective: null,
+    aiGambleWave: 0,
   };
   if (options.playerCardLevels) state.sides.player.cardLevels = { ...options.playerCardLevels };
   if (options.insurance) state.sides.player.insurance = options.insurance;
@@ -232,7 +234,7 @@ function step(state: SimState, dt: number): void {
     state.aiTimer -= dt;
     if (state.aiTimer <= 0) {
       const profile = AI_PROFILES[state.aiProfile];
-      state.aiTimer += profile.thinkInterval;
+      state.aiTimer += aiThinkInterval(state, profile);
       aiThink(state, 'ally', profile);
     }
   }
@@ -255,6 +257,17 @@ export function tick(state: SimState, dt: number): SimEvent[] {
     }
   }
   return drainEvents(state);
+}
+
+/** Giao lệnh cho Bot AI (null = để Bot tự quyết). Đổi sang lệnh mới thì Bot thả 1 emote và làm ngay. */
+export function setAiDirective(state: SimState, directive: AiDirective | null): boolean {
+  if (state.status !== 'playing' || state.aiDirective === directive) return false;
+  state.aiDirective = directive;
+  if (directive) {
+    state.events.push({ type: 'ai_emote', emote: directive === 'push' ? 'all_out' : 'save_up' });
+    state.aiTimer = Math.min(state.aiTimer, 0.3);
+  }
+  return true;
 }
 
 export function setSpeed(state: SimState, speed: 1 | 2 | 3): void {

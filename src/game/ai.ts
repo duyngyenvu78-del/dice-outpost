@@ -1,26 +1,60 @@
-// Đồng Đội AI: chơi thật bằng đúng các action của người chơi, không gian lận tài nguyên.
+// Bot AI đồng đội: chơi thật bằng đúng các action của người chơi, không gian lận tài nguyên.
 import {
   UPGRADES, canMerge, firstEmptyCell, forgeMythic, gamble, merge, moveUnit, sell, summon, summonCost, upgrade, upgradeCost,
 } from './actions.ts';
 import { COLS, CELL_COUNT } from './path.ts';
 import { RECIPES, countUnit, recipeProgress } from './recipes.ts';
 import { getUnit } from './units.ts';
-import type { AiProfile, AiProfileId, BoardCell, RecipeDef, Side, SimState, UnitRarity } from './types.ts';
+import type { AiDirective, AiProfile, AiProfileId, BoardCell, RecipeDef, Side, SimState, UnitRarity } from './types.ts';
 
 export const AI_PROFILES: Record<AiProfileId, AiProfile> = {
   balanced: { id: 'balanced', name: 'Cân Bằng', thinkInterval: 2, diggerTarget: 3, supportBias: 1, upgradeBias: 1.6, stoneReserve: 2, mythicCopies: 1, forgeDeadline: 35 },
-  miner: { id: 'miner', name: 'Thợ Mỏ', thinkInterval: 2, diggerTarget: 6, supportBias: 0, upgradeBias: 1.4, stoneReserve: 2, mythicCopies: 1, forgeDeadline: 35 },
+  miner: { id: 'miner', name: 'Đào Xu', thinkInterval: 2, diggerTarget: 6, supportBias: 0, upgradeBias: 1.4, stoneReserve: 2, mythicCopies: 1, forgeDeadline: 35 },
   support: { id: 'support', name: 'Hỗ Trợ', thinkInterval: 2, diggerTarget: 2, supportBias: 3, upgradeBias: 1.6, stoneReserve: 2, mythicCopies: 1, forgeDeadline: 35 },
 };
 
 const RARITY_RANK: Record<UnitRarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
 const SUPPORT_IDS = new Set(['chime_scout', 'frost_prism', 'banner_drummer']);
 
+// ---- Hãm nhịp đầu trận (chỉ bên Bot AI; luật, giá và tỷ lệ y hệt người chơi) ----
+/** Giây chờ trước quyết định đầu tiên: không dốc vốn ngay giây 0. */
+export const AI_FIRST_THINK = 2.5;
+export const AI_EARLY_WAVES = 5;
+const EARLY_THINK_FACTOR = 1.75;
+/** Tổng số lượt triệu hồi tối đa Bot tự cho phép tới hết wave 1..5. */
+export const AI_EARLY_SUMMON_CAP: readonly number[] = [3, 4, 7, 10, 13];
+/** Trước wave này Bot không cược; tới hết `AI_PACED_GAMBLE_WAVE` cược tối đa 1 lượt/wave. */
+export const AI_FIRST_GAMBLE_WAVE = 4;
+export const AI_PACED_GAMBLE_WAVE = 8;
+/** Bằng CAP_WARNING của sim (không import ngược để tránh vòng). */
+const DANGER_ENEMIES = 75;
+/** Lệnh Tích Lũy: đủ Thợ Đào rồi thì giữ lại chừng này Xu. */
+const ECONOMY_BANK = 150;
+
+/** Đang đánh Boss hoặc quái sắp tràn: bỏ mọi giới hạn nhịp. */
+const inDanger = (state: SimState): boolean => state.boss !== null || state.enemies.length >= DANGER_ENEMIES;
+
+export function aiThinkInterval(state: SimState, profile: AiProfile): number {
+  if (state.aiDirective === 'push') return 1;
+  return state.wave <= AI_EARLY_WAVES && !inDanger(state) ? profile.thinkInterval * EARLY_THINK_FACTOR : profile.thinkInterval;
+}
+
+/** Tính cách đã chỉnh theo lệnh đang bật. */
+function planFor(state: SimState, profile: AiProfile, directive: AiDirective | null): AiProfile {
+  if (directive === 'economy') return { ...profile, diggerTarget: Math.max(5, profile.diggerTarget), upgradeBias: profile.upgradeBias * 0.7 };
+  if (directive === 'push') {
+    return { ...profile, diggerTarget: 2, upgradeBias: profile.upgradeBias * 1.3, stoneReserve: 0, mythicCopies: 4, forgeDeadline: state.wave };
+  }
+  return profile;
+}
+
 /** Công thức đang theo đuổi: chưa có Thần Thoại đó trên sân, tiến độ cao nhất trước. */
-function goals(board: readonly BoardCell[], copies: number): RecipeDef[] {
-  return RECIPES.filter((r) => countUnit(board, r.resultId) < copies)
+function goals(board: readonly BoardCell[], profile: AiProfile): RecipeDef[] {
+  // Hỗ Trợ nghiêng hẳn về Vua Băng (Thần Thoại khống chế).
+  const lean = (r: RecipeDef): number => (profile.id === 'support' && r.resultId === 'myth_glacier_king' ? 50 : 0);
+  return RECIPES.filter((r) => countUnit(board, r.resultId) < profile.mythicCopies)
     .map((r) => recipeProgress(board, r))
-    .sort((a, b) => b.percent - a.percent)
+    .sort((a, b) => b.percent + lean(b.recipe) - a.percent - lean(a.recipe))
     .slice(0, 2)
     .map((p) => p.recipe);
 }
@@ -42,7 +76,8 @@ function keepForPlan(state: SimState, sideId: Side, profile: AiProfile, unitId: 
   const board = state.sides[sideId].board;
   const remaining = countUnit(board, unitId) - removing;
   if (unitId === 'copper_digger' && state.wave <= 35) return remaining < profile.diggerTarget;
-  return remaining <= 0 && goals(board, profile.mythicCopies).some((r) => r.ingredients.includes(unitId));
+  if (profile.id === 'support' && SUPPORT_IDS.has(unitId)) return remaining < 2;
+  return remaining <= 0 && goals(board, profile).some((r) => r.ingredients.includes(unitId));
 }
 
 function tryMerge(state: SimState, sideId: Side, profile: AiProfile): void {
@@ -50,6 +85,8 @@ function tryMerge(state: SimState, sideId: Side, profile: AiProfile): void {
   for (let i = 0; i < CELL_COUNT; i++) {
     const cell = board[i] as BoardCell;
     if (!canMerge(cell)) continue;
+    // Đào Xu giữ nguyên dàn Thợ Đào dù bàn chật, không vội hợp nhất mất.
+    if (profile.id === 'miner' && cell.unitId === 'copper_digger' && state.wave <= 35 && countUnit(board, 'copper_digger') <= profile.diggerTarget) continue;
     const roomy = emptyCount(board) >= 3;
     if (roomy && keepForPlan(state, sideId, profile, cell.unitId!, cell.count)) continue;
     merge(state, sideId, i);
@@ -90,17 +127,53 @@ function tryUpgrade(state: SimState, sideId: Side, profile: AiProfile): void {
   else if (hasRarity(side.board, 'epic') && side.stones > profile.stoneReserve) upgrade(state, sideId, 'epic');
 }
 
-function tryGamble(state: SimState, sideId: Side, profile: AiProfile): void {
+function tryGamble(state: SimState, sideId: Side, profile: AiProfile, directive: AiDirective | null): void {
   const side = state.sides[sideId];
+  if (directive === 'push') {
+    // Dốc hết Đá: ưu tiên mức cược cao nhất còn đủ trả.
+    for (let i = 0; i < 12 && side.stones >= 1; i++) {
+      const tier = side.stones >= 2 && state.wave >= 8 ? 'all_in' : state.wave >= 4 ? 'risky' : 'safe';
+      if (!gamble(state, sideId, tier).ok) {
+        makeRoom(state, sideId, profile);
+        if (!gamble(state, sideId, tier).ok) return;
+      }
+    }
+    return;
+  }
+  const paced = sideId === 'ally' && !inDanger(state);
+  if (directive === 'economy') {
+    // Để dành Đá: chỉ cược an toàn phần dư, mỗi wave 1 lượt.
+    if (side.stones > 4 && state.wave >= AI_FIRST_GAMBLE_WAVE && state.aiGambleWave !== state.wave && gamble(state, sideId, 'safe').ok) {
+      state.aiGambleWave = state.wave;
+    }
+    return;
+  }
+  if (paced && (state.wave < AI_FIRST_GAMBLE_WAVE || (state.wave <= AI_PACED_GAMBLE_WAVE && state.aiGambleWave === state.wave))) return;
   const strong = hasRarity(side.board, 'legendary', 'mythic');
   // Có quân xịn thì để dành đá nâng cấp, chỉ cược phần dư.
   const reserve = strong && state.wave > 20 ? profile.stoneReserve + 3 : 0;
   const spare = side.stones - reserve;
   if (spare < 1) return;
   const overdue = side.stats.forged === 0 && state.wave >= profile.forgeDeadline - 12;
-  if (state.wave < 8) gamble(state, sideId, 'safe');
-  else if (state.wave < 18 || overdue) gamble(state, sideId, 'risky');
-  else if (spare >= 2) gamble(state, sideId, 'all_in');
+  const tier = state.wave < 8 ? 'safe' : state.wave < 18 || overdue ? 'risky' : spare >= 2 ? 'all_in' : null;
+  if (tier && gamble(state, sideId, tier).ok && sideId === 'ally') state.aiGambleWave = state.wave;
+}
+
+function trySummon(state: SimState, sideId: Side, profile: AiProfile, directive: AiDirective | null): void {
+  const side = state.sides[sideId];
+  const early = sideId === 'ally' && directive !== 'push' && state.wave <= AI_EARLY_WAVES && !inDanger(state);
+  const limit = directive === 'push' ? CELL_COUNT : early ? 1 : 4;
+  for (let i = 0; i < limit; i++) {
+    if (early && side.summonCount >= AI_EARLY_SUMMON_CAP[state.wave - 1]!) return;
+    if (directive === 'economy' && !inDanger(state) && countUnit(side.board, 'copper_digger') >= profile.diggerTarget &&
+        side.coins < summonCost(side) + ECONOMY_BANK) return;
+    if (directive === 'push' && firstEmptyCell(side.board) < 0) {
+      tryForge(state, sideId, profile.mythicCopies);
+      tryMerge(state, sideId, profile);
+      makeRoom(state, sideId, profile);
+    }
+    if (!summon(state, sideId).ok) return;
+  }
 }
 
 /** Giá trị đặt ở hàng sát đường: tầm ngắn và mạnh được ưu tiên ra trước. */
@@ -131,20 +204,25 @@ function tryArrange(state: SimState, sideId: Side): void {
   }
 }
 
-export function aiThink(state: SimState, sideId: Side, profile: AiProfile): void {
+export function aiThink(state: SimState, sideId: Side, base: AiProfile): void {
   if (state.status !== 'playing') return;
   const side = state.sides[sideId];
+  // Lệnh nhanh chỉ dành cho Bot AI.
+  const directive = sideId === 'ally' ? state.aiDirective : null;
+  const profile = planFor(state, base, directive);
   tryForge(state, sideId, profile.mythicCopies);
   tryMerge(state, sideId, profile);
   makeRoom(state, sideId, profile);
   tryUpgrade(state, sideId, profile);
-  for (let i = 0; i < 4 && side.coins >= summonCost(side) && firstEmptyCell(side.board) >= 0; i++) summon(state, sideId);
+  trySummon(state, sideId, profile, directive);
   // Bán 1 quân thừa sớm để nhận nhiệm vụ đầu tiên.
   if (side.stats.sold === 0 && side.summonCount >= 6) {
     const spare = side.board.findIndex((c) => c.unitId && c.count >= 2 && getUnit(c.unitId).rarity === 'common' && c.unitId !== 'copper_digger');
     if (spare >= 0) sell(state, sideId, spare);
   }
-  tryGamble(state, sideId, profile);
+  tryGamble(state, sideId, profile, directive);
+  // Dồn Lực: Xu an ủi / thưởng nhiệm vụ vừa về cũng đem triệu hồi luôn.
+  if (directive === 'push') trySummon(state, sideId, profile, directive);
   tryForge(state, sideId, profile.mythicCopies);
   tryArrange(state, sideId);
 }

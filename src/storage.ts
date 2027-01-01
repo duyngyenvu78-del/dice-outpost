@@ -2,11 +2,12 @@
 
 import { emptyShop, getSkin, mythicUnitOf, DEFAULT_SKINS, type ShopSave, type SingleSlot } from './game/shop.ts';
 import { CARD_MAX_LEVEL, emptyKeys, emptyQuests, type ChestTier, type LoginStreak, type QuestEntry, type QuestState } from './game/meta.ts';
+import type { AiProfileId } from './game/types.ts';
 import { RELIC_MAX_LEVEL, RELIC_SLOTS, getRelic } from './game/relics.ts';
 
 export const SAVE_KEY = 'dice-outpost/save';
 /** Số schema dùng để migration; `version` là phiên bản app hiển thị cho người chơi. */
-export const SAVE_SCHEMA = 8;
+export const SAVE_SCHEMA = 9;
 export const APP_VERSION = '0.1.0';
 const TEST_FLAGS = ['debug', 'play', 'seed', 'demoBoard', 'wave', 'entry', 'intro', 'mapDemo', 'chestDemo', 'lang', 'country',
   'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'winDemo', 'loseDemo', 'pauseDemo',
@@ -45,6 +46,10 @@ export interface SaveData extends ShopSave {
   lastMatchSummary: LastMatch | null;
   /** Ngày (YYYY-MM-DD, giờ máy) đã nhận quà miễn phí. */
   dailyGiftDay: string;
+  /** Tính cách Bot AI mang vào trận. */
+  selectedAiProfile: AiProfileId;
+  /** Đã xem thẻ hướng dẫn Co-op ở trận đầu. */
+  seenCoopTip: boolean;
 }
 
 /** Tập con của Web Storage để test được trên Node. */
@@ -69,6 +74,8 @@ export function defaultSave(): SaveData {
     keys: { ...emptyKeys(), stone: 1 },
     spins: 2,
     dailyGiftDay: '',
+    selectedAiProfile: 'balanced',
+    seenCoopTip: false,
     cardLevels: {},
     cardShards: {},
     loginStreak: { day: 0, lastClaimDate: '', cycle: 0 },
@@ -247,6 +254,8 @@ export function migrate(raw: unknown): SaveData {
     bestWave: count(raw.bestWave),
     totalClears: count(raw.totalClears),
     dailyGiftDay: text(raw.dailyGiftDay),
+    selectedAiProfile: raw.selectedAiProfile === 'miner' || raw.selectedAiProfile === 'support' ? raw.selectedAiProfile : 'balanced',
+    seenCoopTip: flag(raw.seenCoopTip, false),
     // Bản cũ lưu cấp thẻ ở `cards`.
     cardLevels: toCounts(raw.cardLevels ?? cards, CARD_MAX_LEVEL),
     cardShards: toCounts(raw.cardShards),

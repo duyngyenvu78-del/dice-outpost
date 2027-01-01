@@ -11,12 +11,18 @@ export function runMatch({ bot, profile, seed, equippedRelics, relicLevels, even
   let turn = 0;
   let nanSeen = false;
   let peak = 0;
+  let wave2 = null;
   while (state.status === 'playing' && state.time < MAX_SECONDS) {
     if (state.time >= nextThink) {
       player.think(state, ++turn);
       nextThink += player.interval;
     }
     tick(state, 0.25);
+    // Chụp bàn Bot AI đúng lúc wave 2 vừa kết thúc.
+    if (!wave2 && state.wave >= 3) {
+      const ally = state.sides.ally;
+      wave2 = { units: ally.board.reduce((n, c) => n + c.count, 0), gambles: ally.stats.gambles, summons: ally.stats.summons };
+    }
     peak = Math.max(peak, state.enemies.length);
     for (const s of Object.values(state.sides)) {
       if (!(s.coins >= 0 && s.stones >= 0)) nanSeen = true;
@@ -24,7 +30,7 @@ export function runMatch({ bot, profile, seed, equippedRelics, relicLevels, even
   }
   const won = state.status === 'won';
   return {
-    bot, profile, seed, won, nanSeen, peak,
+    bot, profile, seed, won, wave2, nanSeen, peak,
     wave: won ? WAVE_COUNT : state.wave,
     time: state.time,
     reason: state.loseReason,

@@ -13,6 +13,8 @@ import { AvatarFrame } from '../art/AvatarFrame.tsx';
 import { PipHead } from '../art/Pip.tsx';
 import { IsleScene } from '../art/IsleScene.tsx';
 import { BigDie } from '../art/BigDie.tsx';
+import { AllyPill } from '../ui/AllyPicker.tsx';
+import type { AiProfileId } from '../game/types.ts';
 import { GameIcon } from '../components/Icon.tsx';
 import {
   anyCardUpgradable, canClaimLogin, claimLogin, claimMilestone, claimQuest, hasQuestReward, openKey, upgradeCard,
@@ -293,6 +295,8 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
   const shownGems = useHudValue('gems', save.gems);
   const shownKeys = useHudValue('keys', keyCount(save));
 
+  const pickAlly = (id: AiProfileId) => update((s) => { s.selectedAiProfile = id; });
+
   return (
     <div className="lobby">
       <header className={`topstrip frame-${perks.level >= 6 || perks.charter ? 3 : collectorFrame(save)}${perks.noAds || perks.charter ? ' vip' : ''}`}>
@@ -349,6 +353,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
                 <GameIcon name="trophy" size={28} /><FitText text={t('lobby.fund')} />{anyFundClaimable(save) && <i className="dot" />}
               </button>
             </nav>
+            <div className="bot-slot"><AllyPill value={save.selectedAiProfile} onPick={pickAlly} /></div>
             {flash && (
               <button className="flash-chip" onClick={() => openShop('featured')}>
                 <GameIcon name="gift" size={20} /><span>{t('flash.title')}</span><b>{formatCountdown(save.flash.until - now)}</b>
@@ -386,7 +391,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
       {toast && <div className="lobby-toast" role="status">{toast}</div>}
       <BottomNav tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]} onTab={(next) => { setTab(next); setToast(''); if (next === 'shop' && (flash || vipDot)) setSection(flash ? 'featured' : 'perks'); }} />
 
-      {map && <StageMapModal save={save} mascot={loadout.mascot} initialView={mapView} onSortie={() => onSortie()} onClose={() => setMap(false)}
+      {map && <StageMapModal save={save} mascot={loadout.mascot} initialView={mapView} onSortie={() => onSortie()} onClose={() => setMap(false)} onAiProfile={pickAlly}
         onClaim={(source, n) => { earn(source, (s) => claimStage(s, n)); }} />}
       {recipeChest && (
         <ChestOpenModal tier="jade" title={t('gacha.recipe')} save={save} onClose={() => setRecipeChest(false)}

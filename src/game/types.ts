@@ -156,7 +156,10 @@ export interface AiProfile {
   forgeDeadline: number;
 }
 
-export type AiEmote = 'lucky_pull' | 'forged_mythic' | 'danger_cap' | 'boss_down';
+/** Lệnh nhanh người chơi giao cho Bot AI; vắng lệnh thì Bot tự quyết. */
+export type AiDirective = 'economy' | 'push';
+
+export type AiEmote = 'lucky_pull' | 'forged_mythic' | 'danger_cap' | 'boss_down' | 'save_up' | 'all_out';
 
 export type SimEvent =
   | { type: 'wave_start'; wave: number; stage: number }
@@ -279,6 +282,9 @@ export interface SimState {
   aiProfile: AiProfileId;
   aiEnabled: boolean;
   aiTimer: number;
+  aiDirective: AiDirective | null;
+  /** Wave gần nhất Bot AI đã cược (để giới hạn nhịp cược sớm). */
+  aiGambleWave: number;
   /** Trận Sự Kiện Tuần; vắng = trận thường. */
   event?: EventId;
 }

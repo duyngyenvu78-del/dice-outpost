@@ -107,6 +107,16 @@ async function main() {
     }
   }
 
+  console.log('\nBOT AI LÚC HẾT WAVE 2 (trung bình)   quân  triệu hồi  cược  (max quân)');
+  const early = [];
+  for (const profile of profiles) {
+    const rows = results.filter((r) => r.profile === profile && r.wave2).map((r) => r.wave2);
+    const avg = (key) => rows.reduce((s, r) => s + r[key], 0) / rows.length;
+    const max = Math.max(...rows.map((r) => r.units));
+    early.push({ units: avg('units'), gambles: avg('gambles') });
+    console.log(`${profile.padEnd(36)} ${avg('units').toFixed(2).padStart(5)}  ${avg('summons').toFixed(2).padStart(9)}  ${avg('gambles').toFixed(2).padStart(4)}  ${String(max).padStart(10)}`);
+  }
+
   const afk = results.filter((r) => r.bot === 'afk');
   const checks = [
     ['AFK thắng Wave 50 = 0%', total.afk.win === 0],
@@ -116,6 +126,7 @@ async function main() {
     ['Casual: thắng 20–50%', total.casual.win >= 0.2 && total.casual.win <= 0.5],
     ['Smart: thắng ≥75%', total.smart.win >= 0.75],
     ['Smart: TB tự rèn ≥1 Thần Thoại', total.smart.myMythics >= 1],
+    ['Bot AI hết Wave 2: ≤6 quân TB, 0 lượt cược', early.every((e) => e.units <= 6 && e.gambles === 0)],
     ['Không có Xu/Đá âm hoặc NaN', results.every((r) => !r.nanSeen)],
   ];
   console.log('');
