@@ -6,6 +6,7 @@ import { STAGE_COUNT, stageStatus } from '../meta/progress.ts';
 import { STAGES } from '../render/palette.ts';
 import { enemySprite } from '../render/unitArt.ts';
 import { Dialog } from './Dialog.tsx';
+import { CtaButton } from './CtaButton.tsx';
 
 const bossUrls = new Map<string, string>();
 function bossUrl(id: string): string {
@@ -53,7 +54,7 @@ export function StageMapModal({ bestWave, totalClears, focus, onSortie, onClose 
         })}
       </ol>
       <p className="note">{t('map.note')}</p>
-      <div className="cta-wrap"><button className="cta sortie" onClick={onSortie}>{t('lobby.sortie')}</button></div>
+      <div className="cta-wrap"><CtaButton className="sortie" onClick={onSortie}>{t('lobby.sortie')}</CtaButton></div>
     </Dialog>
   );
 }

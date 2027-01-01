@@ -43,6 +43,7 @@ import { ShopTab, type ShopSection } from './tabs/ShopTab.tsx';
 import { PassModal } from '../ui/PassModal.tsx';
 import { PurchaseModal } from '../ui/PurchaseModal.tsx';
 import { WardrobeModal, type WardrobeTab } from '../ui/WardrobeModal.tsx';
+import { CtaButton } from '../ui/CtaButton.tsx';
 
 interface Props {
   save: SaveData;
@@ -227,10 +228,10 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
 
           <div className="launch">
             <div className="cta-wrap">
-              <button className="cta sortie" onClick={() => onSortie()}>
+              <CtaButton className="sortie" onClick={() => onSortie()}>
                 <span className="die-glow"><BigDie size={40} skin={loadout.dice} /></span>
                 <span className="txt"><FitText text={t('lobby.sortie')} /><small><FitText text={t('lobby.best', { n: save.bestWave })} /></small></span>
-              </button>
+              </CtaButton>
             </div>
             <button className="side-card" onClick={() => setMap(stage)}>
               <span><GameIcon name="compass" size={30} /><FitText text={t('map.title')} /></span>

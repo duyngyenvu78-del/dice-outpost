@@ -4,6 +4,7 @@ import { BigDie } from '../art/BigDie.tsx';
 import { EntryGateArt } from '../art/EntryGateArt.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import { LOCALE_INFO, t, type Locale } from '../i18n/index.ts';
+import { CtaButton } from '../ui/CtaButton.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { FitText } from '../ui/FitText.tsx';
 import { LanguageGrid } from '../ui/LanguageGrid.tsx';
@@ -48,7 +49,7 @@ export function EntryGate({ locale, override, soundOn, onSound, onLanguage, onPl
         <ul className="pills">
           {(['entry.pill1', 'entry.pill2', 'entry.pill3'] as const).map((key) => <li key={key}><FitText text={t(key)} /></li>)}
         </ul>
-        <div className="cta-wrap"><button className="cta play" onClick={onPlay}><FitText text={t('entry.play')} /></button></div>
+        <div className="cta-wrap"><CtaButton className="play" onClick={onPlay}><FitText text={t('entry.play')} /></CtaButton></div>
       </footer>
       {picking && (
         <Dialog title={t('common.language')} onClose={() => setPicking(false)}>
