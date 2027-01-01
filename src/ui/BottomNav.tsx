@@ -17,9 +17,10 @@ const Tower = () => (
 
 const TABS: [Tab, IconName | null][] = [['shop', 'shop'], ['cards', 'cards'], ['home', null], ['forge', 'anvil'], ['codex', 'book']];
 
-export function BottomNav({ tab, dots = [], onTab }: { tab: Tab; dots?: Tab[]; onTab: (tab: Tab) => void }) {
+/** `top`: PC đặt dải tab giữa Top Header thay cho thanh đáy. */
+export function BottomNav({ tab, dots = [], top = false, onTab }: { tab: Tab; dots?: Tab[]; top?: boolean; onTab: (tab: Tab) => void }) {
   return (
-    <nav className="bottomnav">
+    <nav className={top ? 'topnav' : 'bottomnav'}>
       {TABS.map(([id, icon]) => (
         <button key={id} className={`tab${id === 'home' ? ' home' : ''}${id === tab ? ' on' : ''}`} aria-current={id === tab ? 'page' : undefined} onClick={() => onTab(id)}>
           <span className="emblem">{icon ? <GameIcon name={icon} size={28} /> : <Tower />}</span>

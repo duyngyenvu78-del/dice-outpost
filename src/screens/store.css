@@ -31,12 +31,12 @@ i.off { display: inline-block; padding: 0 5px; background: #b52a47; color: #fff;
 
 /* Quà hằng ngày 3 nấc */
 .gift-row ol { align-self: stretch; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; }
-.gift-row li { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 3px; border: 2px solid #cbb885; background: #fffaf0; }
+.gift-row li { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 3px; border: 2px solid #cbb885; background: var(--glass-2); }
 .gift-row li + li::before { content: ''; position: absolute; right: 100%; top: 50%; width: 14px; height: 3px; margin-right: 2px; background: #cbb885; }
 .gift-row li.done + li::before { background: #17b8a6; }
 .gift-row li.ready { border-color: #17b8a6; box-shadow: 0 0 9px #6ff2d8; }
-.gift-row li.done { background: #dff5ee; }
-.gift-row li > small { font-size: 10px; font-weight: 900; color: #4d5b7c; }
+.gift-row li.done { background: var(--glass-teal); }
+.gift-row li > small { font-size: 10px; font-weight: 900; color: var(--txt2); }
 .gift-row .reward { display: grid; justify-items: center; align-content: center; min-height: 40px; font-size: 13px; font-weight: 900; }
 .gift-row .reward > span { display: flex; align-items: center; gap: 2px; }
 .gift-row li .btn { align-self: stretch; margin-top: auto; min-height: 34px; padding: 0; font-size: 11px; gap: 2px; }
@@ -60,9 +60,9 @@ i.off { display: inline-block; padding: 0 5px; background: #b52a47; color: #fff;
 .chain-track b { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; background: #b9a176; color: #fff; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 .chain-track li.done b { background: #0b8a6b; }
 .chain-track li.now b { background: #c9982f; }
-.chain-track small { font-size: 10px; font-weight: 900; color: #b52a47; }
-.chain-step { align-self: stretch; display: grid; justify-items: center; gap: 3px; padding: 4px 6px; border: 1.5px solid #cbb885; background: #fffaf0; opacity: 0.72; }
-.chain-step.now { opacity: 1; border-color: #c9982f; background: linear-gradient(#fff8d2, #ffefb0); }
+.chain-track small { font-size: 10px; font-weight: 900; color: var(--warn); }
+.chain-step { align-self: stretch; display: grid; justify-items: center; gap: 3px; padding: 4px 6px; border: 1.5px solid #cbb885; background: var(--glass-2); opacity: 0.72; }
+.chain-step.now { opacity: 1; border-color: #c9982f; background: var(--glass-gold); }
 .chain-step h3 { font-size: 12px; font-weight: 900; }
 .chain-step .btn { max-width: 240px; align-self: stretch; justify-self: stretch; margin-inline: auto; width: 100%; }
 
@@ -78,7 +78,7 @@ i.off { display: inline-block; padding: 0 5px; background: #b52a47; color: #fff;
 .timed .prices { flex-wrap: wrap; justify-content: center; gap: 2px 8px; font-size: 12px; }
 .plus-row { align-self: stretch; display: flex; align-items: center; gap: 8px; padding-top: 5px; border-top: 2px solid #cbb885; font-size: 12px; }
 .plus-row > span:last-child { display: grid; min-width: 0; }
-.plus-row small { font-size: 10.5px; font-weight: 800; color: #4d5b7c; }
+.plus-row small { font-size: 10.5px; font-weight: 800; color: var(--txt2); }
 .btn .dot, .stage-tag .dot, .patron-toggle .dot { position: absolute; top: -3px; right: -3px; }
 .open-fund, .patron-toggle { position: relative; }
 
@@ -86,7 +86,7 @@ i.off { display: inline-block; padding: 0 5px; background: #b52a47; color: #fff;
 .act-list { display: grid; gap: 8px; list-style: none; }
 .act { position: relative; }
 .act.locked { opacity: 0.62; padding-block: 2px; }
-.act.locked small { font-size: 12px; font-weight: 900; color: #4d5b7c; }
+.act.locked small { font-size: 12px; font-weight: 900; color: var(--txt2); }
 .choices.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .choices.n4 > b { grid-column: 1 / -1; }
 
@@ -96,16 +96,16 @@ i.off { display: inline-block; padding: 0 5px; background: #b52a47; color: #fff;
 .chest-grid h2 { font-size: 12px; line-height: 1.2; text-align: center; min-height: 2.4em; }
 .chest-grid .odds { flex: none; align-self: stretch; font-size: 10px; margin-bottom: auto; }
 .chest-grid .odds li span { min-width: 0; overflow-wrap: anywhere; }
-.chest-grid .odds b { color: #0b6a78; }
+.chest-grid .odds b { color: var(--aqua); }
 .chest-grid .pity { align-self: stretch; }
 .chest-grid .bar.pity span { font-size: 9px; white-space: nowrap; }
 .chest-grid .btn { align-self: stretch; min-height: 36px; }
 .recipe-picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; align-self: stretch; }
-.recipe-picks button { min-width: 0; display: grid; place-items: center; padding: 1px 0; border: 2px solid transparent; background: #e4dac4; }
-.recipe-picks button.on { border-color: #b52a47; background: #fff0b8; }
+.recipe-picks button { min-width: 0; display: grid; place-items: center; padding: 1px 0; border: 2px solid transparent; background: var(--glass-2); }
+.recipe-picks button.on { border-color: #b52a47; background: var(--glass-gold); }
 .recipe-picks img { max-width: 100%; height: auto; }
 .recipe-need { display: flex; gap: 6px; }
-.recipe small { font-size: 10px; font-weight: 800; text-align: center; line-height: 1.2; color: #4d5b7c; }
+.recipe small { font-size: 10px; font-weight: 800; text-align: center; line-height: 1.2; color: var(--txt2); }
 .market-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .market-grid .offer-slot { position: relative; padding: 9px 2px 3px; }
 .market-grid .offer-slot small { font-size: 9px; }
@@ -117,7 +117,7 @@ i.off { display: inline-block; padding: 0 5px; background: #b52a47; color: #fff;
 .swap { min-width: 0; gap: 3px; padding-inline: 1px; }
 .swap-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .swap-row > span { display: flex; flex-direction: column; align-items: center; font-size: 12px; font-weight: 900; }
-.swap small { font-size: 10px; font-weight: 800; text-align: center; line-height: 1.2; color: #4d5b7c; }
+.swap small { font-size: 10px; font-weight: 800; text-align: center; line-height: 1.2; color: var(--txt2); }
 .swap small:first-of-type { min-height: 2.4em; }
 .swap .btn { margin-top: auto; min-height: 34px; }
 
@@ -141,7 +141,7 @@ i.off { display: inline-block; padding: 0 5px; background: #b52a47; color: #fff;
 .skin-grid .empty { grid-column: 1 / -1; }
 
 /* Quỹ 50 đợt: tiêu đề mốc phụ */
-.fund-list li h3 { grid-column: 1 / -1; order: -1; margin-top: 6px; font-size: 12px; font-weight: 900; text-align: center; color: var(--brown); text-transform: uppercase; }
+.fund-list li h3 { grid-column: 1 / -1; order: -1; margin-top: 6px; font-size: 12px; font-weight: 900; text-align: center; color: var(--txt2); text-transform: uppercase; }
 
 /* .offer là lưới canh giữa: những khối này cần trải hết bề ngang. */
 .offer > :is(ol, .btn.wide, .chain-track, .chain-step, .recipe-picks, .odds, .plus-row, .bar), .deal > .btn, .cell-card > .btn { justify-self: stretch; }

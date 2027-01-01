@@ -1,0 +1,121 @@
+/* Màn Chiến Đấu: kính men sapphire + viền vàng sâm-panh trên trời đêm. PC là một khung chỉ huy liền: Top Bar · 2 cánh + đài đấu · nút. */
+.screen .phone { background: transparent; box-shadow: none; border: 0; }
+/* Ánh ấm tỏa từ giữa và mây chiều xanh–tím: phủ cả màn nên không bị canvas cắt thành hình hộp. */
+.screen::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background:
+  radial-gradient(ellipse 42% 52% at 50% 46%, rgb(255 214 150 / 0.22), transparent 70%),
+  radial-gradient(ellipse 30% 13% at 24% 88%, rgb(128 150 225 / 0.3), transparent 70%),
+  radial-gradient(ellipse 34% 14% at 78% 92%, rgb(178 130 200 / 0.26), transparent 70%),
+  radial-gradient(ellipse 26% 11% at 70% 8%, rgb(128 150 225 / 0.22), transparent 70%); }
+
+.screen .btn { border: 7px solid transparent; border-image: var(--bv-tile) 8 fill / 8px; border-radius: 0; background: none; box-shadow: none; color: var(--txt); text-shadow: 0 1px 2px #07101f; filter: drop-shadow(0 3px 0 rgb(4 10 24 / 0.55)); }
+.screen .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: none; filter: none; }
+.screen .btn:disabled { border-image-source: var(--bv-muted); filter: none; }
+.screen .btn:is(.on, .teal, .merge, .craft) { background: none; border-image-source: var(--bv-cyan); box-shadow: none; color: #fff; }
+.screen .btn:is(.gold, .forge, .summon) { background: none; border-image-source: var(--bv-gold); box-shadow: none; color: #3a2604; text-shadow: none; }
+.screen .btn.gamble { background: none; border-image-source: var(--bv-amber); box-shadow: none; color: #ffe9c4; }
+.screen .btn.sell.armed { background: none; border-image-source: var(--bv-ruby); }
+.screen .btn small { color: inherit; }
+.screen .btn.upgrade small { color: var(--txt2); }
+.screen .btn.upgrade.poor em { color: var(--warn); }
+.screen .btn.summon.ready { background: none; box-shadow: none; filter: drop-shadow(0 0 10px rgb(255 205 70 / 0.8)); }
+.screen .btn.summon.poor { filter: saturate(0.4) brightness(0.8); }
+.screen .btn.big { min-height: 66px; padding-block: 4px 2px; }
+
+.screen .topbar { background: var(--glass); border-bottom: 1px solid var(--line); box-shadow: 0 2px 10px rgb(3 10 26 / 0.45); color: var(--txt); }
+.screen .wave small { color: var(--aqua); }
+.screen .wave span { color: var(--txt2); }
+.screen .pill { border: 1px solid var(--line); background: rgb(5 12 28 / 0.75); box-shadow: none; }
+.screen .bar { border: 1px solid var(--line); background: #07101f; box-shadow: none; }
+.screen .stage-pill { border: 1px solid var(--line); background: var(--glass-teal); }
+.screen .strip { background: var(--glass); border-top: 1px solid var(--line); box-shadow: none; }
+.screen .actionbar { background: var(--glass); border-top: 1px solid var(--line); box-shadow: none; }
+.screen .toast { background: var(--glass); border: 1px solid var(--line); }
+.screen .inspector { border-width: 2px; border-radius: 4px; color: var(--txt); box-shadow: 0 4px 12px rgb(3 10 26 / 0.5); }
+.screen .inspector .who small span { filter: brightness(1.6); }
+
+.screen .card { border-width: 1px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--rarity), 0 4px 10px rgb(3 10 26 / 0.5); color: var(--txt); }
+.screen .popover { background: var(--glass); border: 1px solid var(--champagne); border-radius: 6px; box-shadow: 0 10px 24px rgb(3 10 26 / 0.6); }
+
+/* Công thức · nâng cấp · nhiệm vụ · nhật ký (cánh PC và ngăn kéo) */
+.recipe, .bounty, .feed li { border: 1px solid var(--line); border-radius: 4px; box-shadow: none; color: var(--txt); }
+.recipe.ready { border-color: var(--champagne); box-shadow: 0 0 12px 1px rgb(244 199 83 / 0.55); }
+.bounty.done { border-color: rgb(111 240 224 / 0.55); }
+.feed li { border-left-width: 4px; }
+.feed .tone-rare { border-left-color: #14bfe0; } .feed .tone-epic { border-left-color: #a94dfa; } .feed .tone-legendary { border-left-color: #f7a50c; } .feed .tone-mythic { border-left-color: #ef5a6c; } .feed .tone-danger { border-left-color: #b9536a; }
+.recipe .chip { background: rgb(5 12 28 / 0.65); border-width: 1.5px; border-radius: 6px; box-shadow: inset 0 0 8px var(--rarity-deep); }
+.recipe .chip.dim { border: 1px dashed rgb(185 205 230 / 0.4); background: rgb(5 12 28 / 0.55); box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.5); }
+.recipe .chip.dim .icon { filter: grayscale(0.7) brightness(1.1); opacity: 0.32; }
+.recipe .medal { border-width: 2px; box-shadow: inset 0 0 12px rgb(239 44 66 / 0.35); }
+.feed-idle { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.feed-idle .idle-die { display: grid; filter: drop-shadow(0 0 10px rgb(111 240 224 / 0.6)); animation: idle-die 2.4s ease-in-out infinite alternate; }
+@keyframes idle-die { from { transform: translateY(2px) rotate(-12deg); } to { transform: translateY(-5px) rotate(12deg); } }
+.reduced .idle-die { animation: none; }
+
+@media (min-width: 1024px) {
+  .screen {
+    --side: clamp(244px, 23vw, 300px);
+    --mid: clamp(440px, calc((100dvh - 176px) * 0.8), 720px);
+    grid-template-columns: var(--side) minmax(0, var(--mid)) var(--side);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    justify-content: center; column-gap: 20px; row-gap: 8px; padding: 10px 12px;
+  }
+  .screen .phone { display: contents; }
+  .screen .devbar { position: absolute; z-index: 8; left: 0; bottom: 0; }
+
+  .screen .topbar { grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: auto minmax(150px, auto) minmax(0, 1fr) auto auto auto auto; align-items: center; gap: 14px; padding: 6px 16px; border: 1px solid var(--line); backdrop-filter: blur(8px); z-index: 5; }
+  .screen .topbar :is(.top-row, .meters) { display: contents; }
+  .screen .topbar > * > * { grid-row: 1; }
+  .screen .topbar .wave { grid-column: 1; }
+  .screen .topbar :is(.stage-pill, .bar.boss) { grid-column: 2; line-height: 26px; font-size: 13px; padding: 0 14px; }
+  .screen .topbar .bar.boss { height: 28px; min-width: 200px; }
+  .screen .topbar .bar.cap { grid-column: 3; height: 28px; margin-inline: 12px; }
+  .screen .topbar .bar span { font-size: 14px; line-height: 26px; }
+  .screen .topbar .coin { grid-column: 4; min-width: 96px; }
+  .screen .topbar .stone { grid-column: 5; min-width: 80px; }
+  .screen .topbar .speed { grid-column: 6; }
+  .screen .topbar .btn.mini:not(.speed) { grid-column: 7; }
+  .screen .speed-pop { top: calc(100% + 4px); }
+
+  .screen .field { grid-area: 2 / 2; }
+  .screen .strip { grid-area: 2 / 2; align-self: end; background: none; border: 0; }
+  .screen .actionbar { grid-area: 3 / 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 6px; border: 1px solid var(--line); backdrop-filter: blur(8px); }
+  .screen .actionbar .btn.craft { display: none; }
+  .screen .actionbar .btn.big { min-height: 66px; flex-direction: row; gap: 14px; font-size: 19px; margin: 0; }
+  .screen .actionbar .btn.big .icon { margin: 0; }
+  .screen .actionbar .btn.big > span > small { font-size: 12.5px; }
+
+  .screen .wing { min-height: 0; justify-content: flex-start; gap: 10px; padding: 0; grid-row: 2 / 4; }
+  .screen .wing:first-of-type { grid-column: 1; }
+  .screen .wing:last-of-type { grid-column: 3; }
+  .screen .panel { min-height: 0; display: flex; flex-direction: column; padding: 4px 4px 2px; backdrop-filter: blur(8px); color: var(--txt); filter: none; }
+  .screen .panel h2 { flex: none; margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--line); font-size: 14.5px; color: #ffe9a8; }
+  .screen .wing:first-of-type .panel:first-child { flex: 1; }
+  .screen .recipes { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .screen .recipe { flex: 1 0 auto; max-height: 150px; }
+  .screen .upgrades .btn.upgrade { margin: 0; }
+  .screen .wing:last-of-type .panel:first-child { flex: 62 1 0; }
+  .screen .wing:last-of-type .panel.grow { flex: 38 1 0; }
+  .screen .bounties { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+  .screen .bounty { flex: 1 0 auto; max-height: 92px; }
+}
+@media (min-width: 1024px) and (max-height: 760px) {
+  .screen { padding-block: 8px; }
+  .screen .actionbar .btn.big { min-height: 54px; }
+  .screen .recipes, .screen .upgrades { gap: 4px; }
+  .screen .recipe { padding-block: 1px; }
+  .screen .medal { width: 44px; height: 44px; }
+  .screen .medal .icon { width: 40px; height: 40px; }
+  .screen .chip { width: 27px; height: 27px; }
+  .screen .chip .icon { width: 24px; height: 24px; }
+  .screen .recipe .bar { height: 10px; }
+  .screen .bounty { padding-block: 1px 3px; }
+  .screen .bounty small { display: none; }
+}
+/* Chữ nút dài (SCHMIEDEN…) thu nhỏ và nằm gọn trong nút. */
+.screen .recipe .btn.forge { width: 66px; padding: 0; font-size: 11px; white-space: normal; overflow-wrap: anywhere; line-height: 1.1; }
+.screen:lang(de) .recipe .btn.forge { font-size: 9px; letter-spacing: -0.2px; }
+/* PC: bảng soi quân nổi trên bàn Bot AI (chỉ để xem), không che hàng ô của Bạn. */
+@media (min-width: 1024px) {
+  .screen .strip { align-self: start; }
+  .screen .strip .inspector { top: 30px; bottom: auto; background: var(--glass); }
+}

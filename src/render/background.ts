@@ -91,19 +91,20 @@ export function paintSlot(c: Ctx, theme: StageTheme, board: BoardStyle, x: numbe
   c.restore();
 }
 
-function road(c: Ctx, theme: StageTheme): void {
+function road(c: Ctx): void {
   const w = LANE.right - LANE.left;
   const h = LANE.bottom - LANE.top;
   const ring = (width: number, color: string, dy = 0) => outline(c, LANE.left, LANE.top + dy, w, h, 0.36, color, width);
-  ring(ROAD_WIDTH + 0.14, 'rgba(45,25,10,0.28)', 0.06);
-  ring(ROAD_WIDTH + 0.08, INK);
-  ring(ROAD_WIDTH + 0.02, '#c6d0d8');
-  ring(ROAD_WIDTH - 0.1, theme.roadDeep);
-  ring(ROAD_WIDTH - 0.17, theme.road);
+  ring(ROAD_WIDTH + 0.12, 'rgba(6,20,40,0.28)', 0.06);
+  ring(ROAD_WIDTH + 0.06, '#c9a456');
+  ring(ROAD_WIDTH, '#eef6fa');
+  ring(ROAD_WIDTH - 0.08, '#6f8fae');
+  ring(ROAD_WIDTH - 0.14, '#93afc8');
+  ring(0.06, 'rgba(160,245,255,0.28)');
   // Khe lát đá.
-  c.strokeStyle = 'rgba(70,45,20,0.28)';
-  c.lineWidth = 0.022;
-  const half = (ROAD_WIDTH - 0.18) / 2;
+  c.strokeStyle = 'rgba(20,45,80,0.22)';
+  c.lineWidth = 0.018;
+  const half = (ROAD_WIDTH - 0.16) / 2;
   for (let x = LANE.left + 0.7; x < LANE.right - 0.5; x += 0.7) {
     for (const y of [LANE.top, LANE.bottom]) {
       c.beginPath();
@@ -112,20 +113,20 @@ function road(c: Ctx, theme: StageTheme): void {
       c.stroke();
     }
   }
-  // Mũi tên khắc chìm theo chiều quái chạy (thuận kim đồng hồ trên màn hình).
+  // Mũi tên ánh sáng ngọc lam mảnh theo chiều quái chạy (thuận kim đồng hồ).
   const arrow = (x: number, y: number, angle: number) => {
     c.save();
     c.translate(x, y);
     c.rotate(angle);
-    for (const [dy, color] of [[0.022, shade(theme.road, 0.5)], [0, shade(theme.roadDeep, -0.15)]] as const) {
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    for (const [width, color] of [[0.1, 'rgba(70,235,240,0.28)'], [0.035, '#d9ffff']] as const) {
       c.beginPath();
-      c.moveTo(-0.08, -0.17 + dy);
-      c.lineTo(0.1, dy);
-      c.lineTo(-0.08, 0.17 + dy);
+      c.moveTo(-0.07, -0.14);
+      c.lineTo(0.08, 0);
+      c.lineTo(-0.07, 0.14);
       c.strokeStyle = color;
-      c.lineWidth = 0.085;
-      c.lineCap = 'round';
-      c.lineJoin = 'round';
+      c.lineWidth = width;
       c.stroke();
     }
     c.restore();
@@ -138,23 +139,68 @@ function road(c: Ctx, theme: StageTheme): void {
   arrow(LANE.left, 4.5, -Math.PI / 2);
 }
 
+/** Đảo giữa: kính sapphire viền vàng, ánh sắc thái của chặng. */
 function island(c: Ctx, theme: StageTheme): void {
   const x = LANE.left + ROAD_WIDTH / 2 + 0.12;
   const y = LANE.top + ROAD_WIDTH / 2 + 0.07;
   const w = LANE.right - LANE.left - ROAD_WIDTH - 0.24;
   const h = LANE.bottom - LANE.top - ROAD_WIDTH - 0.14;
-  round(c, x, y, w, h, 0.24, vertical(c, y, y + h, theme.slotDeep, theme.slot));
-  outline(c, x, y, w, h, 0.24, '#c6d0d8', 0.06);
-  outline(c, x - 0.035, y - 0.035, w + 0.07, h + 0.07, 0.27, INK, 0.025);
-  c.fillStyle = 'rgba(255,255,255,0.14)';
-  for (const dx of [0.55, w - 0.55]) {
+  round(c, x, y, w, h, 0.24, vertical(c, y, y + h, '#22467a', '#10213d'));
+  c.save();
+  c.globalAlpha = 0.22;
+  round(c, x, y, w, h, 0.24, theme.accent);
+  c.restore();
+  outline(c, x, y, w, h, 0.24, '#e5be63', 0.045);
+  outline(c, x + 0.08, y + 0.08, w - 0.16, h - 0.16, 0.18, 'rgba(244,199,83,0.35)', 0.018);
+  c.fillStyle = 'rgba(244,199,83,0.75)';
+  for (const dx of [0.35, w - 0.35]) {
     c.beginPath();
-    c.moveTo(x + dx, y + 0.14);
-    c.lineTo(x + dx + 0.24, y + h / 2);
-    c.lineTo(x + dx, y + h - 0.14);
-    c.lineTo(x + dx - 0.24, y + h / 2);
+    c.moveTo(x + dx, y + h / 2 - 0.2);
+    c.lineTo(x + dx + 0.12, y + h / 2);
+    c.lineTo(x + dx, y + h / 2 + 0.2);
+    c.lineTo(x + dx - 0.12, y + h / 2);
     c.fill();
   }
+}
+
+/** Đài pháo đài cẩm thạch sáng–xanh ngọc: viền đồng, vòng thiên văn chạm chìm, trụ đèn lồng. */
+function dais(c: Ctx): void {
+  const x = -0.99;
+  const y = -0.17;
+  const w = 7.98;
+  const h = 9.34;
+  round(c, x, y + 0.16, w, h, 0.55, 'rgba(3,10,26,0.45)');
+  round(c, x, y, w, h, 0.5, vertical(c, y, y + h, '#e9f6f4', '#8fbcc2'));
+  outline(c, x, y, w, h, 0.5, '#c9a456', 0.07);
+  outline(c, x + 0.07, y + 0.07, w - 0.14, h - 0.14, 0.44, 'rgba(255,255,255,0.8)', 0.022);
+  // Vân cẩm thạch và vòng la bàn thiên văn ở khoảng giữa 2 bàn.
+  c.strokeStyle = 'rgba(40,100,120,0.14)';
+  c.lineWidth = 0.02;
+  for (let i = 0; i < 26; i++) {
+    const sx = x + 0.2 + speck(i, 3) * (w - 1);
+    const sy = y + 0.2 + speck(i, 4) * (h - 0.6);
+    c.beginPath();
+    c.moveTo(sx, sy);
+    c.quadraticCurveTo(sx + 0.3, sy + 0.05 + speck(i, 5) * 0.2, sx + 0.7, sy + 0.1);
+    c.stroke();
+  }
+  c.strokeStyle = 'rgba(169,133,58,0.45)';
+  for (const r of [3.55, 3.75]) {
+    c.beginPath();
+    c.ellipse(3, 4.5, r, 1.62 * (r / 3.55), 0, 0, Math.PI * 2);
+    c.stroke();
+  }
+}
+
+function lantern(c: Ctx, x: number, y: number): void {
+  const g = c.createRadialGradient(x, y, 0, x, y, 0.42);
+  g.addColorStop(0, 'rgba(255,196,90,0.75)');
+  g.addColorStop(1, 'rgba(255,196,90,0)');
+  c.fillStyle = g;
+  c.fillRect(x - 0.42, y - 0.42, 0.84, 0.84);
+  round(c, x - 0.11, y - 0.18, 0.22, 0.4, 0.08, '#1a3357');
+  round(c, x - 0.06, y - 0.11, 0.12, 0.22, 0.05, vertical(c, y - 0.11, y + 0.11, '#fff3b8', '#ffad33'));
+  round(c, x - 0.14, y - 0.24, 0.28, 0.08, 0.03, '#e5be63');
 }
 
 export interface View {
@@ -183,32 +229,19 @@ export function buildBackground(view: View, stage: StageTheme, labels: { player:
 
   const boards = { ally: boardStyle(skins?.ally ?? ''), player: boardStyle(skins?.player ?? '') };
   const themes = { ally: { ...stage, ...boards.ally.theme }, player: { ...stage, ...boards.player.theme } };
-  const theme = stage;
-  c.fillStyle = vertical(c, 0, view.height, theme.ground, theme.groundDeep);
-  c.fillRect(0, 0, view.width, view.height);
-  // Lát đá sân ngoài.
-  const tile = view.scale * 0.9;
-  for (let row = 0; row * tile * 0.7 < view.height; row++) {
-    for (let col = -1; col * tile < view.width; col++) {
-      const x = col * tile + (row % 2) * tile * 0.5;
-      const y = row * tile * 0.7;
-      const k = speck(col + 50, row);
-      round(c, x + 1.5, y + 1.5, tile - 3, tile * 0.7 - 3, 6, k > 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(60,35,15,0.07)');
-    }
-  }
-
   c.save();
   c.translate(view.ox, view.oy);
   c.scale(view.scale, view.scale);
+  dais(c);
   plate(c, themes.ally, boards.ally, -0.93, -0.08, 7.86, 3.14);
   plate(c, themes.player, boards.player, -0.93, 5.94, 7.86, 3.14);
-  // Tách vai 2 bàn: của Bạn viền ngọc lục bảo – vàng sâm-panh, của Bot AI viền sapphire trầm.
+  // Tách vai 2 bàn: của Bạn viền ngọc lục bảo – vàng, của Bot AI viền lam đá dịu.
   outline(c, -0.93, 5.94, 7.86, 3.14, 0.32, '#f3dc9a', 0.085);
   outline(c, -0.85, 6.02, 7.7, 2.98, 0.27, '#18b98a', 0.06);
-  outline(c, -0.93, -0.08, 7.86, 3.14, 0.32, '#24457e', 0.1);
-  outline(c, -0.85, 0, 7.7, 2.98, 0.27, '#4d74b8', 0.04);
-  road(c, theme);
-  island(c, themes.player);
+  outline(c, -0.93, -0.08, 7.86, 3.14, 0.32, '#5d7fae', 0.085);
+  outline(c, -0.85, 0, 7.7, 2.98, 0.27, '#8aa6cc', 0.035);
+  road(c);
+  island(c, stage);
   for (const side of ['ally', 'player'] as Side[]) {
     for (let i = 0; i < CELL_COUNT; i++) {
       const p = cellPosition(side, i);
@@ -217,15 +250,9 @@ export function buildBackground(view: View, stage: StageTheme, labels: { player:
       round(c, p.x - 0.425, p.y - 0.435, 0.85, 0.86, 0.13, side === 'player' ? 'rgba(255,248,214,0.13)' : 'rgba(22,44,104,0.26)');
     }
   }
-  // Cột đèn lồng hai bên mỗi bàn.
-  for (const x of [-0.46, 6.46]) {
-    for (const y of [0.75, 2.25, 6.75, 8.25]) {
-      round(c, x - 0.16, y - 0.24, 0.32, 0.52, 0.1, theme.stoneDeep);
-      outline(c, x - 0.16, y - 0.24, 0.32, 0.52, 0.1, INK, 0.028);
-      round(c, x - 0.09, y - 0.15, 0.18, 0.27, 0.06, vertical(c, y - 0.15, y + 0.12, '#fff3b8', '#ffad33'));
-      round(c, x - 0.2, y - 0.31, 0.4, 0.1, 0.04, '#c6d0d8');
-      outline(c, x - 0.2, y - 0.31, 0.4, 0.1, 0.04, INK, 0.022);
-    }
+  // Trụ đèn lồng hai bên mỗi bàn.
+  for (const x of [-0.47, 6.47]) {
+    for (const y of [0.75, 2.25, 6.75, 8.25]) lantern(c, x, y);
   }
   c.restore();
 
@@ -237,9 +264,9 @@ export function buildBackground(view: View, stage: StageTheme, labels: { player:
   c.textBaseline = 'middle';
   const label = (text: string, x: number, y: number) => {
     const width = c.measureText(text).width + size;
-    round(c, x, y - size * 0.78, width, size * 1.56, size, 'rgba(40,25,18,0.78)');
-    outline(c, x, y - size * 0.78, width, size * 1.56, size, '#c6d0d8', 1);
-    c.fillStyle = '#fff3d6';
+    round(c, x, y - size * 0.78, width, size * 1.56, size * 0.4, 'rgba(16,33,61,0.94)');
+    outline(c, x, y - size * 0.78, width, size * 1.56, size * 0.4, '#e5be63', 1);
+    c.fillStyle = '#f8f4eb';
     c.fillText(text, x + size / 2, y + 0.5);
   };
   // Nhãn bàn Bot AI là nút HTML (BotPanel) đè lên đúng chỗ này.

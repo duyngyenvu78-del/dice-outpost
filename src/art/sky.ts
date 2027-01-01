@@ -211,11 +211,16 @@ export function paintBridge(c: Ctx, x0: number, y0: number, x1: number, y1: numb
   c.restore();
 }
 
-/** Tầng đá cẩm thạch: mặt bầu dục sứ ngà, thành viền vàng, đỉnh tại (x, y). Trả về y đáy. */
-export function paintTier(c: Ctx, x: number, y: number, rx: number, depth: number): number {
+/** Màu tầng đá: thành bên (4 điểm trái → phải) và mặt trên (trên → dưới). */
+const IVORY = { side: ['#b9ac92', '#f8f4eb', '#e8e0cf', '#9c8f7a'], top: ['#fffdf6', '#ddd2bb'] } as const;
+/** Cẩm thạch ngà phản chiếu trời: ánh xanh bên trái, ánh vàng bên phải. */
+export const SKY_MARBLE = { side: ['#566a92', '#c3d6d6', '#d9cfae', '#77709a'], top: ['#cfe0e4', '#a9bccb'] } as const;
+
+/** Tầng đá cẩm thạch: mặt bầu dục, thành viền vàng, đỉnh tại (x, y). Trả về y đáy. */
+export function paintTier(c: Ctx, x: number, y: number, rx: number, depth: number, stone: typeof IVORY | typeof SKY_MARBLE = IVORY): number {
   const ry = rx * 0.17;
   c.save();
-  c.fillStyle = gradient(c, x - rx, y, x + rx, y, [[0, '#b9ac92'], [0.3, '#f8f4eb'], [0.62, '#e8e0cf'], [1, '#9c8f7a']]);
+  c.fillStyle = gradient(c, x - rx, y, x + rx, y, [[0, stone.side[0]], [0.3, stone.side[1]], [0.62, stone.side[2]], [1, stone.side[3]]]);
   c.beginPath();
   c.moveTo(x - rx, y);
   c.lineTo(x - rx, y + depth);
@@ -229,7 +234,7 @@ export function paintTier(c: Ctx, x: number, y: number, rx: number, depth: numbe
   c.stroke();
   c.beginPath();
   c.ellipse(x, y, rx, ry, 0, 0, TAU);
-  c.fillStyle = gradient(c, x, y - ry, x, y + ry, [[0, '#fffdf6'], [1, '#ddd2bb']]);
+  c.fillStyle = gradient(c, x, y - ry, x, y + ry, [[0, stone.top[0]], [1, stone.top[1]]]);
   c.fill();
   c.strokeStyle = GOLD;
   c.stroke();
@@ -267,6 +272,15 @@ export function paintIsleRock(c: Ctx, x: number, y: number, rx: number, depth: n
   c.restore();
 }
 
+/** Bóng mềm dưới chân nhân vật. */
+export function paintShadow(c: Ctx, x: number, y: number, rx: number): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(1, 0.18);
+  glow(c, 0, 0, rx, '20 30 70', 0.62);
+  c.restore();
+}
+
 /** Vẽ một nhân vật có mặt đất y = 34 sao cho chân đặt tại (x, ground). */
 export function actor(c: Ctx, x: number, ground: number, scale: number, draw: () => void): void {
   c.save();
@@ -297,4 +311,66 @@ export function sparkle(c: Ctx, x: number, y: number, r: number, color = '#fff6c
   c.quadraticCurveTo(x, y, x - r, y);
   c.quadraticCurveTo(x, y, x, y - r);
   c.fill();
+}
+
+/** Dải mây phồng xanh–tím: nhiều cụm to nhỏ lệch nhau chồng dày, loãng dần về hai đầu nên không lộ cạnh hay nhịp lặp. */
+export function paintCloudBank(c: Ctx, cx: number, y: number, half: number, r: number, rgb: string, alpha: number, t: number): void {
+  const count = Math.max(8, Math.round((half * 2) / (r * 0.5)));
+  const noise = (i: number, k: number) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
+  for (let i = 0; i <= count; i++) {
+    const k = ((i + noise(i, 1) - 0.5) / count) * 2 - 1;
+    const x = cx + k * half + Math.sin(t * 0.25 + i * 1.7) * 6;
+    const size = r * (0.55 + noise(i, 2) * 0.75);
+    const top = y + (noise(i, 3) - 0.5) * r * 0.55;
+    const g = c.createRadialGradient(x, top - size * 0.3, 0, x, top, size);
+    const a = alpha * Math.max(0, 1 - k * k * 0.8) * 0.75;
+    g.addColorStop(0, `rgb(${rgb} / ${a})`);
+    g.addColorStop(0.45, `rgb(${rgb} / ${a * 0.7})`);
+    g.addColorStop(1, `rgb(${rgb} / 0)`);
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(x, top, size, 0, TAU);
+    c.fill();
+  }
+}
+
+/** Quầng đèn sân khấu: tia ấm xòe lên từ sau bệ. */
+export function paintSpotRays(c: Ctx, x: number, y: number, len: number, t: number): void {
+  c.save();
+  c.globalCompositeOperation = 'screen';
+  for (let i = 0; i < 9; i++) {
+    const a = -Math.PI / 2 + (i - 4) * 0.27 + Math.sin(t * 0.3 + i) * 0.025;
+    const spread = i % 2 ? 0.045 : 0.075;
+    const g = c.createRadialGradient(x, y, 0, x, y, len);
+    g.addColorStop(0, `rgb(255 214 140 / ${0.24 + Math.sin(t * 0.7 + i * 2) * 0.05})`);
+    g.addColorStop(1, 'rgb(255 214 140 / 0)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.arc(x, y, len, a - spread, a + spread);
+    c.fill();
+  }
+  c.restore();
+}
+
+/** Dải sáng ngọc lam mảnh nối Xúc Xắc về bệ. */
+export function paintTether(c: Ctx, x0: number, y0: number, x1: number, y1: number, t: number): void {
+  const mx = x0 + (x1 - x0) * 0.1;
+  const my = y0 + (y1 - y0) * 0.75;
+  c.save();
+  c.lineCap = 'round';
+  for (const [width, alpha] of [[9, 0.14], [3.5, 0.3], [1.2, 0.85]] as const) {
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, `rgb(150 255 240 / ${alpha})`);
+    g.addColorStop(1, 'rgb(34 211 238 / 0)');
+    c.strokeStyle = g;
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(x0, y0);
+    c.quadraticCurveTo(mx, my, x1, y1);
+    c.stroke();
+  }
+  const k = (t * 0.45) % 1;
+  sparkle(c, (1 - k) ** 2 * x0 + 2 * (1 - k) * k * mx + k * k * x1, (1 - k) ** 2 * y0 + 2 * (1 - k) * k * my + k * k * y1, 4 * (1 - k) + 1, '#d9fffa');
+  c.restore();
 }

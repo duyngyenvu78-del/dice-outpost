@@ -303,6 +303,11 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
   const nextBoss = BOSS_DOSSIER.find((b) => b.wave > save.bestWave) ?? BOSS_DOSSIER[BOSS_DOSSIER.length - 1]!;
 
   const pickAlly = (id: AiProfileId) => update((s) => { s.selectedAiProfile = id; });
+  const nav = (
+    <BottomNav top={wide} tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]}
+      onTab={(next) => { setTab(next); setToast(''); if (next === 'shop' && (flash || vipDot)) setSection(flash ? 'featured' : 'perks'); }} />
+  );
+  const bot = <div className="bot-slot"><AllyPill value={save.selectedAiProfile} onPick={pickAlly} /></div>;
 
   return (
     <div className="lobby">
@@ -312,7 +317,8 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
           {perks.level > 0 && <i className={`medal-lv lv${perks.level}`}>{perks.level}</i>}
           <small title={t('res.record')}>W{save.bestWave}</small>
         </button>
-        {wide && <div className="who"><b>{t('lobby.mascot')}</b><small>{t('lobby.best', { n: save.bestWave })}</small></div>}
+        {wide && <div className="who">{t('lobby.best', { n: save.bestWave })}</div>}
+        {wide && nav}
         <div className="vaults">
           {([
             ['coin', 'coins', 'res.coins', shownCoins, () => openShop('currency')],
@@ -372,7 +378,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
                 </button>
               )}
             </nav>
-            <div className="bot-slot"><AllyPill value={save.selectedAiProfile} onPick={pickAlly} /></div>
+            {!wide && bot}
             {flash && (
               <button className="flash-chip" onClick={() => openShop('featured')}>
                 <GameIcon name="gift" size={20} /><span>{t('flash.title')}</span><b>{formatCountdown(save.flash.until - now)}</b>
@@ -381,10 +387,11 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
           </div>
 
           <div className="launch">
+            {wide && bot}
             <div className="cta-wrap">
               <CtaButton className="sortie" onClick={() => onSortie()}>
                 <span className="die-glow"><BigDie size={40} skin={loadout.dice} /></span>
-                <span className="txt"><FitText text={t('lobby.sortie')} /><small><FitText text={t('lobby.best', { n: save.bestWave })} /></small></span>
+                <span className="txt"><FitText text={t('lobby.sortie')} />{!wide && <small><FitText text={t('lobby.best', { n: save.bestWave })} /></small>}</span>
               </CtaButton>
             </div>
             <button className="side-card" onClick={() => (wide ? setWardrobe('combo') : openMap())}>
@@ -408,7 +415,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
       {tab === 'codex' && <CodexTab save={save} onPick={setCard} />}
 
       {toast && <div className="lobby-toast" role="status">{toast}</div>}
-      <BottomNav tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]} onTab={(next) => { setTab(next); setToast(''); if (next === 'shop' && (flash || vipDot)) setSection(flash ? 'featured' : 'perks'); }} />
+      {!wide && nav}
 
       {map && <StageMapModal save={save} mascot={loadout.mascot} initialView={atlas} onSortie={() => onSortie()} onClose={() => setMap(false)} onAiProfile={pickAlly}
         onClaim={(source, n) => { earn(source, (s) => claimStage(s, n)); }} />}

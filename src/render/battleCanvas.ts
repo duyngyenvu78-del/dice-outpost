@@ -18,7 +18,7 @@ export interface RenderUi {
 }
 
 /** Khung nhìn theo đơn vị ô: x từ -1 đến 7, y từ -0.62 đến 9.66. */
-const WORLD = { x: -1, y: -0.62, w: 8, h: 10.28 };
+const WORLD = { x: -1.02, y: -0.55, w: 8.04, h: 10.15 };
 /** Bù khung sprite rộng hơn để nhân vật giữ nguyên cỡ trên sân. */
 const FIT = SPRITE_SPAN / 112;
 const ENEMY_SIZE = { normal: 0.7, elite: 0.82, miniboss: 0.93, boss: 1.34 } as const;
@@ -88,7 +88,7 @@ export class BattleRenderer {
 
   constructor(canvas: HTMLCanvasElement, reducedMotion = false) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false })!;
+    this.ctx = canvas.getContext('2d')!;
     this.setReducedMotion(reducedMotion);
     this.reset();
   }
@@ -290,6 +290,7 @@ export class BattleRenderer {
     this.trackShots(state, now);
 
     c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, this.canvas.width, this.canvas.height);
     c.drawImage(this.background, 0, 0);
     const shaking = now < this.shakeUntil ? (this.shakeUntil - now) * 14 : 0;
     const sx = shaking * Math.sin(now * 90);
@@ -356,7 +357,7 @@ export class BattleRenderer {
       for (let k = 0; k < 3; k++) {
         const p = pathPoint(head - k * 0.16);
         c.globalAlpha = 0.75 - k * 0.24;
-        c.fillStyle = '#fff4b8';
+        c.fillStyle = '#c9fdff';
         c.beginPath();
         c.arc(p.x, p.y, 0.055 - k * 0.012, 0, Math.PI * 2);
         c.fill();
@@ -390,7 +391,7 @@ export class BattleRenderer {
       t.textAlign = 'center';
       t.textBaseline = 'middle';
       t.lineJoin = 'round';
-      t.strokeStyle = INK;
+      t.strokeStyle = '#0b1730';
       t.lineWidth = Math.max(2, px * 0.22);
       t.strokeText(text, sprite.width / 2, sprite.height / 2);
       t.fillStyle = color;
@@ -788,8 +789,8 @@ export class BattleRenderer {
     c.beginPath();
     c.roundRect(-width / 2, -size, width, size * 2, size * 0.5);
     const g = c.createLinearGradient(0, -size, 0, size);
-    g.addColorStop(0, '#d8343f');
-    g.addColorStop(1, '#7c1320');
+    g.addColorStop(0, '#a8392f');
+    g.addColorStop(1, '#561a33');
     c.fillStyle = g;
     c.fill();
     c.strokeStyle = '#ffd76a';
@@ -824,12 +825,12 @@ export class BattleRenderer {
     c.moveTo(x + 2, y - size * 0.25);
     c.lineTo(x - size * 0.6, y);
     c.lineTo(x + 2, y + size * 0.25);
-    c.fillStyle = '#fff3d6';
+    c.fillStyle = '#10213d';
     c.fill();
-    c.strokeStyle = '#a5672f';
+    c.strokeStyle = '#e5be63';
     c.lineWidth = 2;
     c.stroke();
-    c.fillStyle = '#4a2a17';
+    c.fillStyle = '#f8f4eb';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(this.emote.text, x + width / 2, y + 0.5);

@@ -1,4 +1,5 @@
 // Bảng Công Thức, Nâng Cấp, Nhiệm Vụ, Nhật Ký. Dùng cho cả 2 cánh PC và ngăn kéo mobile.
+import { BigDie } from '../art/BigDie.tsx';
 import { BOUNTIES, bountyValue } from '../game/bounties.ts';
 import { allRecipeProgress, countUnit } from '../game/recipes.ts';
 import * as sim from '../game/sim.ts';
@@ -93,7 +94,14 @@ export function BountyList({ side }: { side: SideState }) {
 }
 
 export function FeedList({ feed }: { feed: FeedEntry[] }) {
-  if (feed.length === 0) return <p className="hint">{t('battle.noFeed')}</p>;
+  if (feed.length === 0) {
+    return (
+      <div className="feed-idle">
+        <span className="idle-die"><BigDie size={46} /></span>
+        <p className="hint">{t('battle.noFeed')}</p>
+      </div>
+    );
+  }
   return (
     <ul className="feed">
       {feed.map((line) => (

@@ -234,7 +234,7 @@ export interface BoardStyle {
 
 // Lòng ô luôn trầm để 5 màu bậc hiếm nổi rõ.
 const BOARDS: Record<string, BoardStyle> = {
-  board_sandstone: { theme: {}, metal: ['#f2f6f8', '#8b97a2', '#c6d0d8'], motif: 'facet' },
+  board_sandstone: { theme: { stone: '#dcedec', stoneDeep: '#86aab4', slot: '#278489', slotDeep: '#0c3a48' }, metal: ['#fff1c4', '#a9853a', '#e5be63'], motif: 'facet' },
   board_slate: { theme: { stone: '#8fa3b8', stoneDeep: '#52657c', slot: '#47627c', slotDeep: '#1f3245' }, metal: ['#ffffff', '#6f93b8', '#d6e8f8'], motif: 'slate' },
   board_jade: { theme: { stone: '#a9d8b4', stoneDeep: '#4f8f68', slot: '#3f7a5c', slotDeep: '#1c4533' }, metal: ['#fff3b8', '#b8862a', '#f0d070'], motif: 'leaf' },
   board_amber_hall: { theme: { stone: '#e8b876', stoneDeep: '#a5662c', slot: '#7a4c34', slotDeep: '#3f2418' }, metal: ['#ffd79a', '#8a4e1e', '#e09a52'], motif: 'gear' },

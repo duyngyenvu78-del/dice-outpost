@@ -12,7 +12,7 @@ export const APP_VERSION = '0.1.0';
 const TEST_FLAGS = ['debug', 'play', 'seed', 'demoBoard', 'wave', 'entry', 'intro', 'mapDemo', 'chestDemo', 'lang', 'country',
   'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'winDemo', 'loseDemo', 'pauseDemo',
   'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'loadout', 'artGallery',
-  'wheelDemo', 'vaultDemo', 'relicsDemo', 'fundDemo', 'eventDemo', 'fxDemo', 'mapTab'];
+  'wheelDemo', 'vaultDemo', 'relicsDemo', 'fundDemo', 'eventDemo', 'fxDemo', 'mapTab', 'splash'];
 
 export type { ChestTier };
 

@@ -18,7 +18,7 @@ interface Props {
   onPlay: () => void;
 }
 
-const Crown = () => (
+export const Crown = () => (
   <svg className="crown-mark" viewBox="0 0 80 40" aria-hidden>
     <path d="M10 34L5 9l18 11L40 3l17 17 18-11-5 25z" fill="#f4c753" stroke="#5a3d0c" strokeWidth="2.5" strokeLinejoin="round" />
     <path d="M12 34h56v5H12z" fill="#fff0bd" stroke="#5a3d0c" strokeWidth="2" />

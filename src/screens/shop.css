@@ -18,7 +18,7 @@
 .shop-head h1 { color: var(--ivory); font-size: 19px; font-weight: 900; text-transform: uppercase; text-shadow: 0 2px 0 var(--ink); }
 .keychip { position: absolute; right: 10px; display: flex; align-items: center; gap: 4px; padding: 1px 10px 1px 5px; border-radius: 14px; border: 2px solid var(--silver); background: #0f1d38; color: var(--ivory); font-size: 13px; }
 .shop-chips { flex: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; padding: 2px 6px 7px; border-bottom: 3px solid var(--silver); }
-.shop-chips button { position: relative; min-width: 0; display: grid; justify-items: center; gap: 1px; padding: 3px 1px 4px; border-radius: 11px; border: 2px solid var(--ink); background: linear-gradient(#fff6de, #e4ca92); box-shadow: inset 0 0 0 1px var(--silver), 0 3px 0 #0a1830; font-size: 10.5px; font-weight: 900; }
+.shop-chips button { position: relative; min-width: 0; display: grid; justify-items: center; gap: 1px; padding: 3px 1px 4px; border-radius: 11px; border: 2px solid var(--ink); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--silver), 0 3px 0 #0a1830; font-size: 10.5px; font-weight: 900; }
 .shop-chips button.on { background: linear-gradient(#6fe6d4, var(--teal) 55%, #14867d); color: #fff; text-shadow: 0 1px 2px #06403d; }
 .shop-chips .dot { top: -4px; right: -2px; }
 /* Đệm đáy đủ cao để dòng cuối không bị huy hiệu Trạm Gác che. */
@@ -27,22 +27,22 @@
 .offer > :is(.bar, .ticks, .badge-list, .gacha-stage, .pity-row) { justify-self: stretch; }
 .offer h2 { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .offer.owned { box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--gold), 0 0 12px rgb(255 200 70 / 0.55); }
-.hero-card { background: linear-gradient(150deg, #fff3ae, #ffe08a 35%, #fdf3da 60%, #e4ce9d); }
+.hero-card { background: var(--glass-2); }
 .ticks { align-self: stretch; display: grid; gap: 3px; }
 .ticks li { display: flex; gap: 7px; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
 .ticks li::before { content: '✓'; flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--teal); color: #fff; font-size: 11px; font-weight: 900; }
 .left { padding: 1px 14px; border-radius: 12px; background: #17323f; color: var(--ivory); font-size: 12px; font-weight: 800; }
 .badge-box .bar { align-self: stretch; }
-.badge-box > small { font-size: 11px; font-weight: 700; color: var(--brown); text-align: center; }
+.badge-box > small { font-size: 11px; font-weight: 700; color: var(--txt2); text-align: center; }
 .badge-list { align-self: stretch; display: grid; gap: 4px; list-style: none; }
-.badge-list li { display: flex; align-items: center; gap: 7px; padding: 3px 7px; border-radius: 10px; border: 2px solid var(--sand-deep); background: #fffaf0; font-size: 12px; font-weight: 700; line-height: 1.25; }
+.badge-list li { display: flex; align-items: center; gap: 7px; padding: 3px 7px; border-radius: 10px; border: 2px solid var(--sand-deep); background: var(--glass-2); font-size: 12px; font-weight: 700; line-height: 1.25; }
 .badge-list li > b { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #b9a176; color: #fff; font-size: 11px; }
 .badge-list li > span { flex: 1; min-width: 0; }
-.badge-list li > small { flex: none; font-size: 10px; font-weight: 900; color: var(--brown); }
-.badge-list li.on { border-color: var(--teal); background: linear-gradient(#f2fffb, #cdf3e8); }
+.badge-list li > small { flex: none; font-size: 10px; font-weight: 900; color: var(--txt2); }
+.badge-list li.on { border-color: var(--teal); background: var(--glass-gold); }
 .badge-list li.on > b { background: var(--teal); }
 .fair { font-size: 12px; }
-.note.sandbox { color: var(--red-deep); font-weight: 800; }
+.note.sandbox { color: var(--warn); font-weight: 800; }
 
 /* Rương & Chợ & Tiền Tệ */
 .gacha-stage { align-self: stretch; display: flex; align-items: center; gap: 8px; }
@@ -52,7 +52,7 @@
 .pity-row { align-self: stretch; display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: 6px; font-size: 11px; font-weight: 900; }
 .market-clock { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 800; }
 .market-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; list-style: none; }
-.offer-slot { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 4px; border-radius: 13px; border: 3px solid var(--silver); background: linear-gradient(#fffaf0, #f1dfb6); box-shadow: 0 0 0 2px var(--ink), 0 4px 0 1px #10242e; }
+.offer-slot { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 4px; border-radius: 13px; border: 3px solid var(--silver); background: var(--glass-2); box-shadow: 0 0 0 2px var(--ink), 0 4px 0 1px #10242e; }
 .offer-slot b { font-size: 15px; font-weight: 900; }
 .offer-slot small { min-height: 2.4em; display: grid; place-items: center; font-size: 10.5px; font-weight: 800; text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
 .offer-slot .btn { align-self: stretch; min-height: 32px; padding: 2px; }
@@ -75,7 +75,7 @@
 /* Sân khấu xem trước */
 .preview-stage { position: relative; flex: none; padding: 0; overflow: hidden; background: radial-gradient(circle at 45% 40%, #2f7078, #17323f 70%, #1a1f3c); }
 .preview-stage canvas { display: block; width: 100%; max-width: 380px; margin: 0 auto; aspect-ratio: 340 / 184; }
-.btn.open-wardrobe { color: var(--ink); position: absolute; top: 6px; right: 6px; min-height: 30px; padding: 2px 8px; font-size: 12px; }
+.btn.open-wardrobe { color: var(--txt); position: absolute; top: 6px; right: 6px; min-height: 30px; padding: 2px 8px; font-size: 12px; }
 
 /* Thanh lọc loại skin */
 .segments { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 12px; background: #17323f; box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.6); }
@@ -86,27 +86,27 @@
 
 /* Thẻ skin */
 .skin-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 8px; list-style: none; }
-.skin-card { --edge: #9aa5ae; --soft: #e9edf0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 4px 3px; border-radius: 13px; border: 3px solid var(--edge); background: linear-gradient(#fffaf0, var(--soft)); box-shadow: 0 0 0 2px var(--ink), 0 4px 0 1px #10242e; color: var(--ink); }
+.skin-card { --edge: #9aa5ae; --soft: #e9edf0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 4px 3px; border-radius: 13px; border: 3px solid var(--edge); background: var(--glass-2); box-shadow: 0 0 0 2px var(--ink), 0 4px 0 1px #10242e; color: var(--txt); }
 .skin-card.k-rare { --edge: #1fb8d8; --soft: #cdf4fb; }
 .skin-card.k-epic { --edge: #9b52e0; --soft: #ecdcff; }
 .skin-card.k-legendary { --edge: #e69a10; --soft: #ffebb0; }
 .skin-card.on { box-shadow: 0 0 0 2px var(--ink), 0 4px 0 1px #10242e, 0 0 11px 3px #6ff2d8; }
 .skin-card .thumb { height: 74px; width: 100%; display: grid; place-items: center; border: 0; border-radius: 10px; background: radial-gradient(circle at 50% 45%, #3c7c82, #17323f); }
 .skin-card > b { min-height: 2.4em; display: grid; place-items: center; font-size: 11.5px; font-weight: 900; text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
-.skin-card em { font-style: normal; font-size: 10px; font-weight: 900; color: var(--brown); }
-.skin-card small { font-size: 10px; font-weight: 800; color: var(--teal-deep); text-align: center; line-height: 1.15; }
+.skin-card em { font-style: normal; font-size: 10px; font-weight: 900; color: var(--txt2); }
+.skin-card small { font-size: 10px; font-weight: 800; color: var(--aqua); text-align: center; line-height: 1.15; }
 .skin-card .btn { align-self: stretch; min-height: 30px; padding: 2px 4px; font-size: 12px; }
-.skin-card .btn.trial { font-size: 11px; color: var(--ink); }
+.skin-card .btn.trial { font-size: 11px; color: var(--txt); }
 .skin-card > :is(.btn, .worn):first-of-type, .skin-card > .worn { margin-top: auto; }
-.worn { align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 30px; margin-bottom: 4px; padding: 0 4px; border-radius: 10px; border: 2px solid var(--teal-deep); background: #cdf3e8; color: var(--teal-deep); font-size: 12px; font-weight: 900; }
+.worn { align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 30px; margin-bottom: 4px; padding: 0 4px; border-radius: 10px; border: 2px solid var(--teal-deep); background: var(--glass-teal); color: var(--aqua); font-size: 12px; font-weight: 900; }
 .worn .fit { width: auto; flex: 0 1 auto; }
 
 /* Bộ Đồ */
 .combo-list { display: grid; gap: 12px; list-style: none; }
-.combo { display: grid; gap: 5px; padding: 8px 9px 5px; color: var(--ink); }
+.combo { display: grid; gap: 5px; padding: 8px 9px 5px; color: var(--txt); }
 .combo.on { box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--teal), 0 0 12px 2px #6ff2d8; }
 .combo header { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.combo header b { font-size: 14px; font-weight: 900; color: var(--teal-deep); text-align: center; }
+.combo header b { font-size: 14px; font-weight: 900; color: var(--aqua); text-align: center; }
 .off { padding: 0 7px; border-radius: 8px; background: var(--red); color: #fff; font-size: 11px; font-weight: 900; }
 .combo .items { display: flex; justify-content: center; align-items: center; gap: 6px; width: 100%; }
 .combo .items > span { position: relative; min-width: 0; display: grid; justify-items: center; place-items: center; }
@@ -132,14 +132,14 @@
 .pass-head { display: grid; gap: 3px; }
 .pass-head p { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; }
 .pass-head small { font-size: 10.5px; color: #cfeee8; font-weight: 700; }
-.pass-cols { display: grid; grid-template-columns: 1fr 34px 1fr; gap: 6px; text-align: center; font-size: 12px; font-weight: 900; color: var(--brown); }
+.pass-cols { display: grid; grid-template-columns: 1fr 34px 1fr; gap: 6px; text-align: center; font-size: 12px; font-weight: 900; color: var(--txt2); }
 .dialog.pass-modal > .pass-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 2px; list-style: none; }
 .pass-list li { flex: none; display: grid; grid-template-columns: 1fr 34px 1fr; gap: 6px; align-items: stretch; }
 .pass-list .num { align-self: center; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--ink); background: #b9a176; color: #fff; font-size: 12px; font-weight: 900; }
 .pass-list li.reached .num { background: var(--teal); }
-.pass-cell { position: relative; min-width: 0; min-height: 54px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 5px; padding: 3px; border-radius: 11px; border: 2px solid var(--sand-deep); background: #fffaf0; color: var(--ink); font-size: 13px; font-weight: 900; }
-.pass-cell.gold { border-color: var(--gold-deep); background: linear-gradient(#fff8d2, #ffe6a0); }
-.pass-cell small { font-size: 9.5px; font-weight: 800; color: var(--brown); line-height: 1.1; }
+.pass-cell { position: relative; min-width: 0; min-height: 54px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 5px; padding: 3px; border-radius: 11px; border: 2px solid var(--sand-deep); background: var(--glass-2); color: var(--txt); font-size: 13px; font-weight: 900; }
+.pass-cell.gold { border-color: var(--gold-deep); background: var(--glass-gold); }
+.pass-cell small { font-size: 9.5px; font-weight: 800; color: var(--txt2); line-height: 1.1; }
 .pass-cell.ready { border-color: var(--teal); box-shadow: 0 0 9px 2px #6ff2d8; }
 .pass-cell.claimed, .pass-cell.locked { filter: saturate(0.5) brightness(0.9); }
 .pass-cell .mark { position: absolute; top: -4px; right: -3px; display: grid; place-items: center; min-width: 17px; height: 17px; border-radius: 50%; background: var(--teal); color: #fff; font-style: normal; font-size: 11px; }
@@ -151,7 +151,7 @@
 
 /* Trong trận: chọn tốc độ & chip bảo hiểm */
 .speed-pop { position: absolute; right: 8px; top: 46px; z-index: 6; width: 216px; padding: 8px; border-radius: 14px; border: 3px solid var(--silver); background: linear-gradient(#1a3760, #10233f); box-shadow: 0 0 0 2px var(--ink), 0 10px 22px rgb(0 0 0 / 0.5); }
-.speeds .btn { color: var(--ink); gap: 3px; }
+.speeds .btn { color: var(--txt); gap: 3px; }
 .speeds .btn.on { color: #fff; }
 .speeds .btn.shut { filter: saturate(0.4) brightness(0.88); }
 .speed-hint { grid-column: 1 / -1; padding: 4px 6px; border-radius: 9px; background: #0f1d38; color: var(--ivory); font-size: 11.5px; font-weight: 800; text-align: center; line-height: 1.3; }
@@ -170,7 +170,7 @@
 .segments.scrolls button { flex: 1 0 auto; padding: 2px 9px; white-space: nowrap; }
 .profile-card { position: absolute; left: 6px; top: 6px; display: flex; align-items: center; gap: 5px; max-width: 58%; padding: 2px 9px 2px 3px; border-radius: 24px; border: 2px solid var(--silver); background: rgb(13 28 40 / 0.75); color: var(--ivory); font-size: 10.5px; font-weight: 900; }
 .profile-card > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.skin-card .lore { margin: 0; font-size: 9.5px; font-weight: 700; line-height: 1.2; text-align: center; color: #3d4a68; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.skin-card .lore { margin: 0; font-size: 9.5px; font-weight: 700; line-height: 1.2; text-align: center; color: var(--txt2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .skin-card .thumb { overflow: hidden; }
 .collector ul { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .combo .wear:disabled { opacity: 0.45; }
@@ -181,9 +181,9 @@
 
 /* Tiếp Tế Quảng Cáo · Tăng Tốc Phiên */
 .supply-list { align-self: stretch; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; list-style: none; }
-.supply-list li { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 3px; border-radius: 12px; border: 2px solid var(--sand-deep); background: #fffaf0; }
+.supply-list li { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 3px; border-radius: 12px; border: 2px solid var(--sand-deep); background: var(--glass-2); }
 .supply-list .reward { display: flex; align-items: center; gap: 2px; font-size: 15px; }
-.supply-list small { font-size: 10px; font-weight: 800; color: var(--brown); text-align: center; line-height: 1.2; }
+.supply-list small { font-size: 10px; font-weight: 800; color: var(--txt2); text-align: center; line-height: 1.2; }
 .supply-list .btn { align-self: stretch; margin-top: auto; flex-direction: column; padding: 3px 2px; gap: 1px; font-size: 11.5px; line-height: 1.15; }
 .note-line { font-size: 12px; font-weight: 700; text-align: center; }
 .boost-row { align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 6px; }

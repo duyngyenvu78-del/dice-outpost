@@ -10,6 +10,7 @@ import './screens/citadel.css';
 import './screens/atlas.css';
 import './screens/store.css';
 import './screens/desk.css';
+import './screens/battle.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

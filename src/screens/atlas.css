@@ -57,10 +57,10 @@
 
 /* Bảng Soi Chiến Thuật: cẩm thạch viền chỉ vàng, các thẻ ngà / sapphire tách lớp */
 /* .inspector còn là lớp của Cell Inspector trong trận (index.css): đè lại toàn bộ khung của nó. */
-.atlas .inspector { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 7px; padding: 8px 9px 0; border: 0; border-top: 2px solid #f4c753; border-radius: 0; box-shadow: none; color: #122244;
-  background: linear-gradient(118deg, transparent 0 38%, rgb(150 165 200 / 0.14) 39%, transparent 43% 68%, rgb(150 165 200 / 0.1) 70%, transparent 73%), linear-gradient(#e6e1d6, #cfcbc4); }
-.ins-card { flex: none; min-width: 0; border: 1px solid #b8912f; background: linear-gradient(#fdfaf2, #f1eada); box-shadow: inset 0 0 0 2px #fffdf6, inset 0 0 0 3px rgb(201 152 47 / 0.35), 0 2px 5px rgb(16 35 63 / 0.18); padding: 6px 8px; }
-.atlas .inspector .cap { display: block; font-size: 10.5px; font-weight: 900; color: #4d5b7c; text-transform: uppercase; }
+.atlas .inspector { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 7px; padding: 8px 9px 0; border: 0; border-top: 2px solid #f4c753; border-radius: 0; box-shadow: none; color: var(--txt);
+  background: var(--glass); }
+.ins-card { flex: none; min-width: 0; border: 1px solid var(--line); background: var(--glass); box-shadow: 0 2px 6px rgb(3 10 26 / 0.4); padding: 6px 8px; }
+.atlas .inspector .cap { display: block; font-size: 10.5px; font-weight: 900; color: var(--txt2); text-transform: uppercase; }
 .ins-head > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; padding-bottom: 4px; border-style: solid; border-width: 0 0 3px; border-image-slice: 1; }
 .atlas .inspector h3 { font-size: 14.5px; font-weight: 900; line-height: 1.2; }
 .atlas .inspector header small { padding: 1px 9px; border: 1px solid #f4c753; background: #10233f; font-size: 11px; font-weight: 900; color: #8ff5e2; white-space: nowrap; }
@@ -72,12 +72,12 @@
 .wave-track li.on i { background: #17b8a6; }
 .wave-track img { position: relative; width: 31px; height: 31px; max-width: none; margin-bottom: -8px; }
 .wave-track li.boss img { width: 40px; height: 40px; margin-bottom: -11px; }
-.wave-track small { margin-top: 5px; font-size: 9.5px; font-weight: 900; line-height: 10px; color: #4d5b7c; }
-.wave-track :is(.miniboss, .boss) small { color: #b52a47; }
+.wave-track small { margin-top: 5px; font-size: 9.5px; font-weight: 900; line-height: 10px; color: var(--txt2); }
+.wave-track :is(.miniboss, .boss) small { color: var(--warn); }
 .foe-pair { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .leader { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 6px; text-align: center; }
-.leader.boss { background: linear-gradient(#22467a, #10233f); box-shadow: inset 0 0 0 2px #10233f, inset 0 0 0 3px rgb(244 199 83 / 0.5), 0 2px 5px rgb(16 35 63 / 0.25); color: #f8f4eb; }
-.leader .foe-kind { font-size: 10.5px; font-weight: 900; color: #b52a47; text-transform: uppercase; }
+.leader.boss { background: linear-gradient(#4a2440, #26173a); border-color: var(--champagne); color: #f8f4eb; }
+.leader .foe-kind { font-size: 10.5px; font-weight: 900; color: var(--warn); text-transform: uppercase; }
 .leader.boss .foe-kind { color: #ffe08a; }
 .boss-stage { flex: 1 0 66px; align-self: stretch; container-type: size; display: grid; place-items: center; min-height: 66px; max-height: 150px; border: 1.5px solid #c9982f; overflow: hidden; }
 .boss-stage canvas { width: auto !important; height: 94cqh !important; }
@@ -86,34 +86,34 @@
 .leader .limit small { width: 100%; font-size: 9.5px; font-weight: 800; opacity: 0.8; }
 .leader .meter { flex: 1; height: 7px; background: #07101f; box-shadow: 0 0 0 1px #8a7434; }
 .leader .meter i { display: block; height: 100%; background: linear-gradient(#f2707f, #b52a47); }
-.leader p { font-size: 10.5px; font-weight: 700; line-height: 1.25; color: #0b6a78; }
+.leader p { font-size: 10.5px; font-weight: 700; line-height: 1.25; color: var(--aqua); }
 .leader.boss p { color: #8ff5e2; }
 .mobs, .atlas .inspector .stage-reward { flex: 0.3 0 auto; display: flex; flex-direction: column; justify-content: center; }
 .mobs ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 3px 0; list-style: none; }
 .mobs li { display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: 10px; font-weight: 800; text-align: center; line-height: 1.15; }
 .mobs img { width: 34px; height: 34px; }
-.mobs p { font-size: 11px; font-weight: 700; line-height: 1.3; text-align: center; color: #31426a; }
+.mobs p { font-size: 11px; font-weight: 700; line-height: 1.3; text-align: center; color: var(--txt); }
 .stage-reward { display: flex; flex-direction: column; gap: 5px; text-align: center; }
 .stage-reward.ready { border-color: #17b8a6; box-shadow: 0 0 10px 2px #6ff2d8; }
 .stage-reward .stage-loot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-evenly; gap: 4px 10px; font-size: 13.5px; font-weight: 900; }
 .stage-reward .stage-loot > span { display: flex; align-items: center; gap: 3px; }
 .reward-state { display: grid; justify-items: center; padding-top: 4px; border-top: 1px solid rgb(184 145 47 / 0.45); }
 .stage-reward .btn { min-width: 60%; min-height: 36px; font-size: 13px; font-weight: 900; }
-.stage-reward .done { font-size: 12px; font-weight: 900; color: #0b6a78; }
-.stage-reward .need-wave { font-size: 11.5px; font-weight: 800; color: #4d5b7c; line-height: 1.25; }
-.ins-launch { flex: none; position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: 4px; margin: 0 -9px; padding: 5px 9px calc(5px + env(safe-area-inset-bottom)); background: #d6d2ca; border-top: 1px solid #b8912f; }
+.stage-reward .done { font-size: 12px; font-weight: 900; color: var(--aqua); }
+.stage-reward .need-wave { font-size: 11.5px; font-weight: 800; color: var(--txt2); line-height: 1.25; }
+.ins-launch { flex: none; position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: 4px; margin: 0 -9px; padding: 5px 9px calc(5px + env(safe-area-inset-bottom)); background: #10213d; border-top: 1px solid var(--line); }
 .atlas .inspector .bot-row { display: flex; justify-content: center; margin: 0; }
 .atlas .inspector .cta-wrap { padding-bottom: 3px; }
 .atlas .inspector .cta.sortie { min-height: 50px; font-size: 20px; }
-.atlas-note { font-size: 10.5px; font-weight: 700; text-align: center; color: #4d5b7c; }
+.atlas-note { font-size: 10.5px; font-weight: 700; text-align: center; color: var(--txt2); }
 
 .dossier { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 10px; padding: 10px 10px calc(16px + env(safe-area-inset-bottom)); }
 .dossier h3 { margin-bottom: 6px; font-size: 13px; font-weight: 900; color: #ffe9a8; text-transform: uppercase; }
 .dossier ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; }
-.foe-card { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 5px 0; border: 2px solid #c9982f; background: linear-gradient(#f8f4eb, #e4dac4); color: #122244; text-align: center; }
+.foe-card { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 5px 0; border: 2px solid #c9982f; background: var(--glass); color: var(--txt); text-align: center; }
 .foe-card .portrait { align-self: stretch; display: grid; place-items: center; height: 94px; overflow: hidden; }
 .foe-card b { font-size: 12.5px; font-weight: 900; line-height: 1.2; }
-.foe-card small { display: flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 800; color: #4d5b7c; }
+.foe-card small { display: flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 800; color: var(--txt2); }
 .foe-card .hp { display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 900; }
 .foe-card .hp i { width: 8px; height: 10px; background: #cbb885; transform: skewX(-14deg); }
 .foe-card .hp i.on { background: #d8343f; }
