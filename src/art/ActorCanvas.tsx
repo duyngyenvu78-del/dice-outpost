@@ -2,6 +2,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import type { Ctx } from '../render/draw.ts';
 import { REST, poseAt, type Pose } from '../render/chibi.ts';
+import { calmFor, hiddenFor } from './motion.ts';
 
 const ticks = new Set<(seconds: number) => void>();
 let frame = 0;
@@ -47,7 +48,7 @@ export function ActorCanvas({ id, draw, view, width, height = (width * view[3]) 
 
   useEffect(() => {
     const canvas = ref.current!;
-    const ratio = Math.min(3, window.devicePixelRatio || 1);
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.max(1, Math.round(width * ratio));
     canvas.height = Math.max(1, Math.round(height * ratio));
     const c = canvas.getContext('2d')!;
@@ -66,14 +67,15 @@ export function ActorCanvas({ id, draw, view, width, height = (width * view[3]) 
       }
     };
     render(REST);
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches || canvas.closest('.reduced');
-    if (!animate || still) return;
+    if (!animate) return;
     // 30 khung/giây là đủ mượt cho nhịp thở và nhẹ máy.
     let last = 0;
     return subscribe((seconds) => {
-      if (seconds - last < 0.031) return;
+      if (seconds - last < 0.031 || hiddenFor(canvas)) return;
       last = seconds;
-      render(poseAt(seconds, seed));
+      const pose = poseAt(seconds, seed);
+      // Giảm chuyển động: đứng yên, chỉ chớp mắt.
+      render(calmFor(canvas) ? { ...REST, blink: pose.blink } : pose);
     });
   }, [id, width, height, vx, vy, vw, vh, animate, silhouette, seed]);
 

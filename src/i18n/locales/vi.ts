@@ -546,6 +546,7 @@ export default {
   'dock.instant': 'Mở tức thì',
   'lobby.fund': 'Quỹ',
   'lobby.event': 'Sự Kiện',
+  'lobby.more': 'Thêm',
   'res.spins': 'Vé Quay',
   'wheel.title': 'Bàn Quay Cổ Vật',
   'wheel.spin': 'QUAY',

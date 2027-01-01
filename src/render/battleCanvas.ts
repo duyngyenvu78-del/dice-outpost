@@ -104,7 +104,7 @@ export class BattleRenderer {
 
   resize(width: number, height: number, dpr: number): void {
     if (width < 2 || height < 2) return;
-    const ratio = Math.min(2.5, Math.max(1, dpr || 1));
+    const ratio = Math.min(2, Math.max(1, dpr || 1));
     const scale = Math.min(width / WORLD.w, height / WORLD.h);
     this.view = {
       width, height, dpr: ratio, scale,

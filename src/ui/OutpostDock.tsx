@@ -6,9 +6,32 @@ import { t } from '../i18n/index.ts';
 import type { SaveData } from '../storage.ts';
 import { FitText } from './FitText.tsx';
 
-export function OutpostDock({ save, onWheel, onPiggy, onVault }: { save: SaveData; onWheel: () => void; onPiggy: () => void; onVault: () => void }) {
+export function OutpostDock({ save, compact = false, onWheel, onPiggy, onVault }: { save: SaveData; compact?: boolean; onWheel: () => void; onPiggy: () => void; onVault: () => void }) {
   const fill = piggyFill(save);
   const keys = keyCount(save);
+  // Điện thoại dọc: 3 nút icon nổi ở mép trái, thay cho 3 thẻ lớn.
+  if (compact) {
+    return (
+      <nav className="rail tools">
+        <button className="tool wheel" onClick={onWheel} aria-label={t('dock.wheel')}>
+          <WheelStation />
+          {save.spins > 0 && <i className="badge">{save.spins}</i>}
+          <FitText text={t('dock.wheel')} />
+          <span className="bar" aria-hidden><i style={{ width: `${save.luck * 10}%` }} /></span>
+        </button>
+        <button className="tool piggy" onClick={onPiggy} aria-label={t('dock.piggy')}>
+          <PiggyStation fill={fill} />
+          <FitText text={fill >= 1 ? t('dock.full') : `${Math.floor(fill * 100)}%`} />
+          <span className="bar" aria-hidden><i style={{ width: `${fill * 100}%` }} /></span>
+        </button>
+        <button className="tool vault" onClick={onVault} aria-label={t('dock.vault')}>
+          <VaultStation lit={keys > 0} />
+          {keys > 0 && <i className="badge">{keys}</i>}
+          <FitText text={t('dock.vault')} />
+        </button>
+      </nav>
+    );
+  }
   return (
     <section className="dock">
       <button className={`station wheel${save.spins > 0 ? ' live' : ''}`} onClick={onWheel}>

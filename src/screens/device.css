@@ -113,3 +113,45 @@ button, [role="tab"], canvas { touch-action: manipulation; }
   .stage .dialog, .stage .sheet { width: min(100%, 520px); }
   .screen { grid-template-columns: minmax(0, min(100%, 620px)); }
 }
+
+/* ---------- Điện thoại dọc: Sảnh thoáng, đáy chỉ còn XUẤT TRẬN + Bottom Nav ---------- */
+@media (max-width: 600px) and (orientation: portrait) {
+  .lobby .topstrip { gap: 6px; padding-inline: 8px; padding-bottom: 7px; }
+  .lobby .topstrip .hexava { width: 42px; height: 42px; margin-bottom: 0; }
+  .lobby .topstrip .vaults { gap: 8px; }
+  .lobby .topstrip .vault-slot { gap: 2px; padding: 0 3px; font-size: 12.5px; }
+  .lobby .topstrip .vault-slot .icon { width: 18px; height: 18px; }
+  .lobby .topstrip .oct-btn { width: 34px; height: 36px; min-width: 34px; }
+
+  .lobby .home-page { padding-bottom: 0; }
+  .lobby .stage-tag { left: 8px; right: 8px; top: 8px; width: auto; min-height: 48px; }
+
+  /* Hai cột nút nổi bắt đầu ngay dưới thẻ chặng, đối xứng hai mép. */
+  .lobby .rail { top: 66px; bottom: auto; right: 5px; justify-content: flex-start; gap: 7px; padding: 0; }
+  .lobby .rail button { width: 52px; height: 52px; }
+  .lobby .rail .icon { width: 26px; height: 26px; }
+  .lobby .rail.tools { left: 5px; right: auto; }
+  .tool > svg { width: 30px; height: 30px; flex: none; }
+  .tool .badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; border: 1px solid #f0d58c; background: linear-gradient(#ff8b85, #e0455c); color: #fff; font-style: normal; font-size: 11px; line-height: 16px; text-align: center; }
+  .tool .bar { position: absolute; left: 4px; right: 4px; bottom: -1px; height: 3px; border-radius: 99px; overflow: hidden; background: rgb(150 200 255 / 0.22); }
+  .tool .bar i { display: block; height: 100%; background: #ffd76a; }
+  .tool.piggy .bar i { background: #6ff0e0; }
+
+  .lobby .launch { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 7px 8px 10px; }
+  .lobby .launch .bot-slot { position: static; max-width: 100%; }
+  .lobby .launch .cta-wrap { width: min(100%, 320px); }
+  .lobby .launch .cta.sortie { width: 100%; }
+  .lobby .flash-chip, .lobby .isle .bot-slot ~ .flash-chip { bottom: 8px; }
+
+  .more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .more-grid button { position: relative; min-width: 0; min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 2px; border: 3px solid transparent; border-image: var(--bv-navy) 8 fill / 8px; background: none; color: #f8f4eb; font-size: 12px; font-weight: 900; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+  .more-grid .dot { position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 50%; background: #e0455c; border: 1px solid #f0d58c; }
+}
+@media (max-width: 380px) and (orientation: portrait) {
+  .lobby .topstrip { gap: 4px; padding-inline: 5px; }
+  .lobby .topstrip .hexava { width: 38px; height: 38px; }
+  .lobby .topstrip .vaults { gap: 6px; }
+  .lobby .topstrip .oct-btn { width: 30px; min-width: 30px; }
+  .lobby .topstrip .vault-slot { padding: 0 1px; font-size: 11.5px; }
+  .lobby .topstrip .vault-slot .icon { width: 15px; height: 15px; }
+}

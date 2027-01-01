@@ -80,7 +80,10 @@
 .tilt-l { rotate: -18deg; } .tilt-r { rotate: 18deg; }
 .crest-plate { position: relative; width: 100%; padding: 3px 10px 2px; border: 10px solid transparent; border-image: var(--bv-gold) 8 fill / 10px; color: #132a52; font-size: 30px; font-weight: 900; line-height: 1.3; text-transform: uppercase; text-shadow: 0 1px 0 #fffbe6; filter: drop-shadow(0 5px 0 #6d4d10) drop-shadow(0 8px 14px rgb(0 0 0 / 0.4)); }
 .crest-band { position: relative; margin-top: 2px; padding: 2px 26px 3px; background: linear-gradient(#22467a, #10233f); color: #ffe9a8; font-size: 12.5px; font-weight: 900; letter-spacing: 4px; text-transform: uppercase; white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%); }
-.eg-stage { flex: 1; min-height: 0; }
+.eg-stage { flex: 1; min-height: 0; pointer-events: none; }
+.eg-hit { position: absolute; z-index: 2; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.tab, .rail button, .oct-btn, .side-card, .stage-tag { transition: scale 0.12s, translate 0.18s; }
+.tab:active, .rail button:active, .oct-btn:active, .side-card:active, .stage-tag:active { scale: 0.94; }
 .eg-foot { flex: none; display: grid; justify-items: center; gap: 9px; padding: 20px 14px calc(18px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(11 21 42 / 0.86) 26%, #0b152a); }
 .eg-foot > * { width: min(100%, 440px); }
 .eg-foot > .cta-wrap { margin-top: 7px; }

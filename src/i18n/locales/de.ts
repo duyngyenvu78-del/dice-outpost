@@ -345,6 +345,7 @@ export default {
   'dock.instant': 'Sofort',
   'lobby.fund': 'Fonds',
   'lobby.event': 'Event',
+  'lobby.more': 'Mehr',
   'res.spins': 'Drehtickets',
   'wheel.title': 'Reliquien-Glücksrad',
   'wheel.spin': 'DREHEN',

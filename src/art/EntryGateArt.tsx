@@ -1,12 +1,13 @@
 // Poster Key-Art của Bìa, 4 lớp: trời + thiên văn · pháo đài nổi · đội hình tam giác (Pip + 2 Thần Thoại) · 3 Xúc Xắc.
 // `stage` là vùng trống giữa logo và cụm nút: nhân vật chỉ đứng trong đó nên chữ không bao giờ đè mặt.
-import type { RefObject } from 'react';
-import { poseAt } from '../render/chibi.ts';
+import { useState, type RefObject } from 'react';
 import type { Ctx } from '../render/draw.ts';
 import { drawPip } from '../render/pipArt.ts';
 import { drawUnit } from '../render/unitArt.ts';
+import { t as translate } from '../i18n/index.ts';
+import { Liveliness } from './liveliness.ts';
 import {
-  actor, driftClouds, glow, paintAstrolabe, paintBridge, paintCitadel, paintDie, paintIsleRock, paintRays, paintSky, paintTier, sparkle,
+  actor, driftClouds, glow, paintAstrolabe, paintBridge, paintCitadel, paintDie, paintIsleRock, paintRays, paintShadow, paintSky, paintTier, sparkle,
 } from './sky.ts';
 import { useCanvasScene } from './useCanvasScene.ts';
 
@@ -63,7 +64,10 @@ function staff(c: Ctx, t: number): void {
 }
 
 export function EntryGateArt({ stage, label }: { stage: RefObject<HTMLDivElement | null>; label: string }) {
-  const ref = useCanvasScene((c, w, h, t) => {
+  // Thứ tự: Pháp sư Băng · Cú Thám Hiểm · Phù thủy Mặt Trời.
+  const [cast] = useState(() => [new Liveliness(2), new Liveliness(1), new Liveliness(3)] as const);
+  const [hits] = useState(() => [null, null, null] as (HTMLButtonElement | null)[]);
+  const ref = useCanvasScene((c, w, h, t, calm) => {
     const box = stage.current?.getBoundingClientRect();
     if (!box) return;
     const own = ref.current!.getBoundingClientRect();
@@ -75,6 +79,11 @@ export function EntryGateArt({ stage, label }: { stage: RefObject<HTMLDivElement
     const pipH = Math.min(sh * 0.58, sw * 0.46, 330);
     const mythH = Math.min(pipH * 0.8, sw * 0.32);
     const dx = Math.min(sw * 0.32, pipH * 1.3);
+    /** Vùng chạm phủ lên nhân vật có chân tại (x, y), cao `tall`. */
+    const place = (i: number, x: number, y: number, tall: number) => {
+      const el = hits[i];
+      if (el) Object.assign(el.style, { left: `${x - tall * 0.34}px`, top: `${y - tall * 0.95}px`, width: `${tall * 0.68}px`, height: `${tall * 0.95}px` });
+    };
     const wide = w > h;
 
     // Lớp 1: trời, thiên văn, tia nắng, mây xa.
@@ -110,7 +119,14 @@ export function EntryGateArt({ stage, label }: { stage: RefObject<HTMLDivElement
       glow(c, x, y - mythH * 0.5, mythH * 0.8, side < 0 ? '120 220 255' : '255 196 70', 0.62);
       paintIsleRock(c, x, y + 8, mythH * 0.42, mythH * 0.34);
       paintTier(c, x, y, mythH * 0.46, depth * 0.7);
-      actor(c, x, y + 2, mythH / 100, () => drawUnit(c, id, poseAt(t, side + 2)));
+      const who = side < 0 ? 0 : 2;
+      const life = cast[who];
+      const pose = life.pose(t, { x: own.left + x, y: own.top + y - mythH * 0.55 }, calm);
+      const lift = life.hop(calm) * mythH * 0.2 + (pose.breath + 1) * mythH * 0.014;
+      paintShadow(c, x, y, mythH * 0.52 * (1 - lift / mythH));
+      actor(c, x, y + 2 - lift, mythH / 100, () => drawUnit(c, id, pose, false));
+      life.sparkles(c, x, y - mythH * 0.6, mythH * 0.6);
+      place(who, x, y, mythH);
       if (side < 0) {
         // Tinh thể băng quay quanh Vua Băng.
         for (let i = 0; i < 4; i++) {
@@ -123,12 +139,16 @@ export function EntryGateArt({ stage, label }: { stage: RefObject<HTMLDivElement
     paintTier(c, cx, ground + depth * 2, rx, depth);
     paintTier(c, cx, ground + depth, rx * 0.76, depth);
     paintTier(c, cx, ground, rx * 0.52, depth);
-    actor(c, cx, ground + 2, pipH / 108, () => {
-      const pose = poseAt(t, 1);
+    const pose = cast[1].pose(t, { x: own.left + cx, y: own.top + ground - pipH * 0.62 }, calm);
+    const lift = cast[1].hop(calm) * pipH * 0.14 + (pose.breath + 1) * pipH * 0.009;
+    paintShadow(c, cx, ground, pipH * 0.46 * (1 - lift / pipH));
+    actor(c, cx, ground + 2 - lift, pipH / 108, () => {
       cape(c, pose.sway);
-      drawPip(c, 'pip_explorer', pose, { raised: true });
+      drawPip(c, 'pip_explorer', pose, { raised: true, shadow: false });
       staff(c, t);
     });
+    cast[1].sparkles(c, cx, ground - pipH * 0.62, pipH * 0.5);
+    place(1, cx, ground, pipH);
 
     // Dải sáng ngọc lam – vàng nối 3 Xúc Xắc quanh bệ.
     const size = Math.max(34, Math.min(pipH * 0.3, sw * 0.14));
@@ -165,5 +185,11 @@ export function EntryGateArt({ stage, label }: { stage: RefObject<HTMLDivElement
       if (k > 0) sparkle(c, cx + Math.sin(i * 2.4) * sw * 0.46, top + ((i * 53) % 97) / 100 * sh, 2 + k * 3.5);
     }
   });
-  return <canvas ref={ref} className="entry-art" role="img" aria-label={label} />;
+  const names = [translate('skin.myth_glacier_king'), label, translate('skin.myth_solar_alchemist')];
+  return (
+    <>
+      <canvas ref={ref} className="entry-art" role="img" aria-label={label} />
+      {names.map((name, i) => <button key={i} ref={(el) => { hits[i] = el; }} className="eg-hit" aria-label={name} onClick={() => cast[i]!.poke()} />)}
+    </>
+  );
 }

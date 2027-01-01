@@ -17,6 +17,10 @@ export interface Pose {
   /** -1..1: nhịp thở (squash-stretch). */
   breath: number;
   blink: boolean;
+  /** 0 mở .. 1 nhắm: mí khép dần (nhân vật "sống" ở Bìa / Sảnh). */
+  lid?: number;
+  /** Hướng liếc của đồng tử, mỗi trục -1..1. */
+  look?: readonly [number, number];
   /** -1..1: bước chân. */
   step: number;
   /** Giây, cho chi tiết xoay (vòng cổ ngữ, kim đồng hồ). */
@@ -258,17 +262,24 @@ export interface EyeOpt {
   ink?: string;
   /** Màu mí mắt khi nhíu (trùng màu da / lông). */
   lid?: string;
+  /** 0..1: mí đang khép (ép mắt theo chiều dọc, lộ da phía sau nên không cần trùng màu). */
+  shut?: number;
+  look?: readonly [number, number];
 }
 
 /** Mắt to bóng: tròng màu, con ngươi, 2 đốm catchlight; chớp mắt và lông mày theo tâm trạng. */
 export function drawGlossyEyes(c: Ctx, x: number, y: number, gap: number, r: number, opt: EyeOpt = {}): void {
-  const { iris = '#7a4a22', mood = 'bright', blink = false, sclera = '#fffdf7', ink: line = LINE, lid } = opt;
+  const { iris = '#7a4a22', mood = 'bright', blink = false, sclera = '#fffdf7', ink: line = LINE, lid, shut = 0, look = [0, 0] } = opt;
   for (const side of [-1, 1]) {
     const ex = x + side * gap;
-    if (blink || mood === 'joy') {
-      const up = mood === 'joy' && !blink ? -1 : 1;
+    if (blink || shut > 0.8 || mood === 'joy') {
+      const up = mood === 'joy' && !blink && shut <= 0.8 ? -1 : 1;
       ink(c, `M${ex - r} ${y}Q${ex} ${y + up * r * 0.9} ${ex + r} ${y}`, line, 1.9);
     } else {
+      c.save();
+      c.translate(0, y);
+      c.scale(1, 1 - shut);
+      c.translate(0, -y);
       const white = new Path2D();
       white.ellipse(ex, y, r, r * 1.14, 0, 0, Math.PI * 2);
       c.fillStyle = sclera;
@@ -276,8 +287,9 @@ export function drawGlossyEyes(c: Ctx, x: number, y: number, gap: number, r: num
       c.save();
       c.clip(white);
       const ir = r * 0.82;
-      const ix = ex - side * r * 0.08;
-      const iy = y + r * 0.14;
+      // Đồng tử liếc trong tròng trắng (đã clip nên không bao giờ lòi ra ngoài mắt).
+      const ix = ex - side * r * 0.08 + look[0] * r * 0.28;
+      const iy = y + r * 0.14 + look[1] * r * 0.18;
       const g = c.createLinearGradient(0, iy - ir, 0, iy + ir);
       g.addColorStop(0, darken(iris, 0.6));
       g.addColorStop(0.55, iris);
@@ -299,8 +311,9 @@ export function drawGlossyEyes(c: Ctx, x: number, y: number, gap: number, r: num
       c.stroke(white);
       // Mí trên đậm và 2 đốm sáng.
       if (mood !== 'cool') ink(c, `M${ex - r} ${y - r * 0.35}Q${ex} ${y - r * 1.55} ${ex + r} ${y - r * 0.35}`, line, 2);
-      dot(c, ex - r * 0.32, y - r * (mood === 'cool' ? 0.02 : 0.32), r * 0.34, '#fff');
-      dot(c, ex + r * 0.34, y + r * 0.52, r * 0.17, '#fff');
+      dot(c, ex - r * 0.32 + look[0] * r * 0.1, y - r * (mood === 'cool' ? 0.02 : 0.32), r * 0.34, '#fff');
+      dot(c, ex + r * 0.34 + look[0] * r * 0.1, y + r * 0.52, r * 0.17, '#fff');
+      c.restore();
     }
     if (mood === 'fierce' || mood === 'cool') {
       const tilt = mood === 'fierce' ? r * 0.75 : r * 0.28;
@@ -382,7 +395,7 @@ export function drawChibiBase(c: Ctx, o: ChibiBase): number {
 }
 
 export function face(c: Ctx, headY: number, o: Pick<ChibiBase, 'pose' | 'iris' | 'mood' | 'mouth' | 'cheeks' | 'skin'>): void {
-  drawGlossyEyes(c, 0, headY + 2.5, 9.2, 6, { iris: o.iris, mood: o.mood, blink: o.pose.blink, lid: darken(o.skin, 0.12) });
+  drawGlossyEyes(c, 0, headY + 2.5, 9.2, 6, { iris: o.iris, mood: o.mood, blink: o.pose.blink, shut: o.pose.lid, look: o.pose.look, lid: darken(o.skin, 0.12) });
   if (o.cheeks !== false) blush(c, 0, headY + 11, 15);
   mouth(c, 0, headY + 11.5, o.mouth ?? 'smile');
 }

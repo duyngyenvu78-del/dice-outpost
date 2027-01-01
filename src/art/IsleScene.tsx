@@ -1,9 +1,9 @@
 // Đảo cẩm thạch nổi ở Sảnh: Pip đang mặc skin, 2 đồng hành mạnh nhất, 2 Xúc Xắc đang chọn.
 // Chạm `data-slot="mascot"` / `data-slot="dice"` để mở Tủ Đồ đúng tab.
-import { useRef } from 'react';
-import { poseAt } from '../render/chibi.ts';
+import { useEffect, useRef, useState } from 'react';
 import { drawPip } from '../render/pipArt.ts';
 import { drawUnit } from '../render/unitArt.ts';
+import { Liveliness } from './liveliness.ts';
 import { actor, driftClouds, glow, paintAstrolabe, paintBridge, paintCitadel, paintCloudBank, paintDie, paintIsleRock, paintRays, paintShadow, paintSky, paintSpotRays, paintTether, paintTier, SKY_MARBLE, sparkle } from './sky.ts';
 import { useCanvasScene } from './useCanvasScene.ts';
 
@@ -14,13 +14,18 @@ interface Props {
   allies: readonly string[];
   /** PC: cảnh tràn toàn bề ngang Sảnh trên nền sao, không tô trời riêng; chừa dải đáy cho nút xuất trận. */
   bare?: boolean;
+  /** Điện thoại dọc: có cột nút ở cả 2 mép nên nhân vật đứng giữa khung. */
+  compact?: boolean;
   mascotLabel: string;
   diceLabel: string;
+  allyLabels: readonly string[];
   onPick: (slot: 'dice' | 'mascot') => void;
 }
 
 /** Bề rộng cột Quick-Action bên phải: đảo canh giữa phần còn lại. */
 const RAIL = 56;
+/** Điện thoại dọc: bề rộng mỗi cột nút ở 2 mép. */
+const EDGE = 58;
 /** PC: chiều cao hàng Bot AI · XUẤT TRẬN · Tủ Đồ nằm đè đáy cảnh. */
 const LAUNCH = 96;
 /** x, y theo chiều cao Pip; `reach` chặn theo bề ngang khung hẹp. */
@@ -29,17 +34,31 @@ const DICE_SPOTS = [
   { sign: 1, x: 1.18, y: 0.82, reach: 0.4, scale: 0.72, rot: 0.46, face: 5 },
 ] as const;
 
-export function IsleScene({ pip, dice: skin, allies, bare = false, mascotLabel, diceLabel, onPick }: Props) {
+/** Đặt nút chạm; chỉ ghi style khi vị trí đổi thật để không bắt trình duyệt tính lại bố cục mỗi khung. */
+function place(el: HTMLElement, x: number, y: number, w: number, h: number): void {
+  const key = [x, y, w, h].map(Math.round).join();
+  if (el.dataset.at === key) return;
+  el.dataset.at = key;
+  Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+}
+
+export function IsleScene({ pip, dice: skin, allies, bare = false, compact = false, mascotLabel, diceLabel, allyLabels, onPick }: Props) {
   const mascotHit = useRef<HTMLButtonElement>(null);
   const diceHits = [useRef<HTMLButtonElement>(null), useRef<HTMLButtonElement>(null)];
+  const allyHits = [useRef<HTMLButtonElement>(null), useRef<HTMLButtonElement>(null)];
   const nudge = useRef({ slot: '', at: 0 });
+  const opening = useRef(0);
+  const [cast] = useState(() => ({ pip: new Liveliness(1), allies: [new Liveliness(3), new Liveliness(5)] }));
+  useEffect(() => () => window.clearTimeout(opening.current), []);
 
-  const ref = useCanvasScene((c, w, full, t) => {
-    const side = bare ? 0 : RAIL;
+  const ref = useCanvasScene((c, w, full, t, calm) => {
+    const own = ref.current!.getBoundingClientRect();
+    const left = compact ? EDGE : 0;
+    const side = bare ? 0 : compact ? EDGE * 2 : RAIL;
     const h = bare ? full - LAUNCH : full;
-    const cx = (w - side) / 2;
+    const cx = left + (w - side) / 2;
     const ground = h * 0.76;
-    const pipH = bare ? Math.min(h * 0.43, Math.min(w, 1280) * 0.228, 370) : Math.min(h * 0.42, (w - side) * 0.52);
+    const pipH = bare ? Math.min(h * 0.43, Math.min(w, 1280) * 0.228, 370) : Math.min(h * 0.42, (w - side) * (compact ? 0.6 : 0.52));
     const rx = Math.min((w - side) * 0.46, pipH * 1.1);
     const float = Math.sin(t * 0.9) * 4;
     const jump = (slot: string) => {
@@ -83,7 +102,7 @@ export function IsleScene({ pip, dice: skin, allies, bare = false, mascotLabel, 
       const rest = ground - pipH * spot.y;
       return {
         ...spot,
-        x: cx + spot.sign * Math.min((w - side) * spot.reach, pipH * spot.x),
+        x: cx + spot.sign * Math.min((w - side) * (compact ? 0.33 : spot.reach), pipH * spot.x),
         rest,
         y: rest + Math.sin(t * 1.6 + i * 2.4) * 7 - jump('dice'),
         s: size * spot.scale,
@@ -107,18 +126,36 @@ export function IsleScene({ pip, dice: skin, allies, bare = false, mascotLabel, 
       c.stroke();
       sparkle(c, ex, ey, 3.5 + Math.sin(t * 2 + die.sign) * 1.5);
     }
+    // Ngôi sao nền lấp lánh lệch pha.
+    for (let i = 0; i < 14; i++) {
+      const k = Math.sin(t * 1.4 + i * 2.3);
+      if (k <= 0) continue;
+      c.globalAlpha = k * 0.8;
+      sparkle(c, left + ((i * 137) % 101) / 101 * (w - side), ((i * 71) % 89) / 89 * h * 0.55, 2 + (i % 3));
+    }
+    c.globalAlpha = 1;
     allies.slice(0, 2).forEach((id, i) => {
-      const side = i ? 1 : -1;
-      const x = cx + side * rx * 0.66;
+      const dir = i ? 1 : -1;
+      const x = cx + dir * rx * 0.66;
       const tall = pipH * 0.64;
+      const actorState = cast.allies[i]!;
+      const pose = actorState.pose(t, { x: own.left + x, y: own.top + y - tall * 0.55 }, calm);
+      const lift = actorState.hop(calm) * tall * 0.22 + (pose.breath + 1) * tall * 0.012;
       glow(c, x, y - tall * 0.6, tall * 0.7, i ? '255 196 70' : '120 220 255', 0.4);
-      paintShadow(c, x, y - depth * 0.1, tall * 0.5);
-      actor(c, x, y - depth * 0.1, tall / 100, () => drawUnit(c, id, poseAt(t, i + 3)));
+      // Bóng co lại khi nhân vật nhấc lên.
+      paintShadow(c, x, y - depth * 0.1, tall * 0.5 * (1 - lift / tall));
+      actor(c, x, y - depth * 0.1 - lift, tall / 100, () => drawUnit(c, id, pose, false));
+      actorState.sparkles(c, x, y - tall * 0.6, tall * 0.6);
+      const hit = allyHits[i]!.current;
+      if (hit) place(hit, x - tall * 0.3, y - tall * 0.9, tall * 0.6, tall * 0.9);
     });
     glow(c, cx, y - pipH * 0.5, pipH * 0.8, '255 232 160', 0.45);
     paintTier(c, cx, y - depth * 0.35, rx * 0.4, depth * 0.85, SKY_MARBLE);
-    paintShadow(c, cx, y - depth * 0.2, pipH * 0.42);
-    actor(c, cx, y - depth * 0.2 - jump('mascot'), pipH / 108, () => drawPip(c, pip, poseAt(t, 1)));
+    const pose = cast.pip.pose(t, { x: own.left + cx, y: own.top + y - pipH * 0.6 }, calm);
+    const lift = cast.pip.hop(calm) * pipH * 0.16 + (pose.breath + 1) * pipH * 0.008;
+    paintShadow(c, cx, y - depth * 0.2, pipH * 0.42 * (1 - lift / pipH));
+    actor(c, cx, y - depth * 0.2 - lift - jump('mascot'), pipH / 108, () => drawPip(c, pip, pose, { shadow: false }));
+    cast.pip.sparkles(c, cx, y - pipH * 0.62, pipH * 0.5);
 
     // Sương mây mềm ôm quanh đáy bệ.
     paintCloudBank(c, cx, y + depth * 2.3, rx * 1.15, pipH * 0.1, '186 220 240', 0.55, t * 0.8);
@@ -129,21 +166,25 @@ export function IsleScene({ pip, dice: skin, allies, bare = false, mascotLabel, 
       const hit = diceHits[i]!.current;
       // Vùng chạm giữ tối thiểu 44px cho viên nhỏ.
       const box = Math.max(44, die.s * 1.4);
-      if (hit) Object.assign(hit.style, { left: `${die.x - box / 2}px`, top: `${die.rest - box / 2}px`, width: `${box}px`, height: `${box}px` });
+      if (hit) place(hit, die.x - box / 2, die.rest - box / 2, box, box);
     });
     const hit = mascotHit.current;
-    if (hit) Object.assign(hit.style, { left: `${cx - pipH * 0.36}px`, top: `${ground - pipH}px`, width: `${pipH * 0.72}px`, height: `${pipH}px` });
+    if (hit) place(hit, cx - pipH * 0.36, ground - pipH, pipH * 0.72, pipH);
   });
 
   const pick = (slot: 'dice' | 'mascot') => {
     nudge.current = { slot, at: performance.now() };
-    window.setTimeout(() => onPick(slot), 220);
+    if (slot === 'mascot') cast.pip.poke();
+    // Chờ nhân vật kịp vui rồi mới mở Tủ Đồ; bấm dồn chỉ mở 1 lần.
+    window.clearTimeout(opening.current);
+    opening.current = window.setTimeout(() => onPick(slot), slot === 'mascot' ? 450 : 220);
   };
 
   return (
     <div className="isle-scene">
       <canvas ref={ref} />
       <button ref={mascotHit} className="hit" data-slot="mascot" aria-label={mascotLabel} onClick={() => pick('mascot')} />
+      {allyHits.map((hit, i) => <button key={`ally${i}`} ref={hit} className="hit" aria-label={allyLabels[i]} onClick={() => cast.allies[i]!.poke()} />)}
       {diceHits.map((hit, i) => <button key={i} ref={hit} className="hit" data-slot="dice" aria-label={diceLabel} onClick={() => pick('dice')} />)}
     </div>
   );

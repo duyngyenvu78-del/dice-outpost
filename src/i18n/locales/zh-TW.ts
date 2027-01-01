@@ -345,6 +345,7 @@ export default {
   'dock.instant': '立即開啟',
   'lobby.fund': '基金',
   'lobby.event': '活動',
+  'lobby.more': '更多',
   'res.spins': '轉盤券',
   'wheel.title': '遺物幸運轉盤',
   'wheel.spin': '旋轉',

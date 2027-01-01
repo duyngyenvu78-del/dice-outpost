@@ -345,6 +345,7 @@ export default {
   'dock.instant': 'Immédiat',
   'lobby.fund': 'Fonds',
   'lobby.event': 'Événement',
+  'lobby.more': 'Plus',
   'res.spins': 'Tickets de roue',
   'wheel.title': 'Roue des reliques',
   'wheel.spin': 'TOURNER',

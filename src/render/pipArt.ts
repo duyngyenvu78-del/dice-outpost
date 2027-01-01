@@ -509,7 +509,7 @@ export function drawPip(c: Ctx, skinId: string, pose: Pose = REST, opt: { raised
   c.fillStyle = k.belly;
   c.fill(new Path2D(`M0 ${y - 7}C6 ${y - 18} 25 ${y - 15} 24 ${y + 2}C24 ${y + 16} 10 ${y + 20} 0 ${y + 20}C-10 ${y + 20} -24 ${y + 16} -24 ${y + 2}C-25 ${y - 15} -6 ${y - 18} 0 ${y - 7}Z`));
   ink(c, `M-4 ${y - 20}q4 5 0 9M3 ${y - 19}q3 3 2 6`, lighten(k.body, 0.4), 1.4);
-  drawGlossyEyes(c, 0, y + 1, 11, 7.8, { iris: k.iris, blink: pose.blink });
+  drawGlossyEyes(c, 0, y + 1, 11, 7.8, { iris: k.iris, blink: pose.blink, shut: pose.lid, look: pose.look });
   blush(c, 0, y + 11.5, 18, 4);
   // Mỏ vàng bo tròn.
   curve(c, `M-5.500 ${y + 8}Q0 ${y + 5} 5.500 ${y + 8}Q4 ${y + 13} 0 ${y + 16}Q-4 ${y + 13} -5.500 ${y + 8}Z`, [-5.5, y + 6, 11, 10], '#ffb62e', { line: 1.6 });

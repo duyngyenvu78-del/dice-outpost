@@ -345,6 +345,7 @@ export default {
   'dock.instant': 'Buka instan',
   'lobby.fund': 'Dana',
   'lobby.event': 'Event',
+  'lobby.more': 'Lainnya',
   'res.spins': 'Tiket Putar',
   'wheel.title': 'Roda Hoki Relik',
   'wheel.spin': 'PUTAR',

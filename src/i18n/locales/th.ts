@@ -345,6 +345,7 @@ export default {
   'dock.instant': 'เปิดทันที',
   'lobby.fund': 'กองทุน',
   'lobby.event': 'กิจกรรม',
+  'lobby.more': 'เพิ่มเติม',
   'res.spins': 'ตั๋วหมุน',
   'wheel.title': 'วงล้อโชคโบราณวัตถุ',
   'wheel.spin': 'หมุน',

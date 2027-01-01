@@ -40,6 +40,9 @@ function miniDie(c: Ctx, x: number, y: number, s: number, face: number, rot = 0)
   c.restore();
 }
 
+/** Nhịp phụ kiện khép kín đúng vòng 2.6 giây của sprite bàn cờ. */
+const BEAT = (Math.PI * 2) / 2.6;
+
 /** Áo choàng sau lưng, gợn theo nhịp. */
 function cape(c: Ctx, p: Pose, color: string, hem: string, wide = 38): void {
   const w = p.sway * 4;
@@ -486,9 +489,9 @@ const king = (s: KingStyle): Art => (c, p) => {
   pill(c, -23, y - 19, 46, 8, 4, '#ffd45a');
   orb(c, 0, y - 15, 4.4, 4.4, s.iris, { line: 1.2 });
   limb(c, 31, 34, 34, -12, 5, '#bcdcf2', LINE_COOL);
-  halo(c, 35, -26, 18, s.glow, 0.85);
+  halo(c, 35, -26, 18 + Math.sin(p.time * BEAT) * 3, s.glow, 0.85);
   drawRoundedPoly(c, [35, -44, 46, -27, 35, -10, 24, -27], 3, s.ice, { ink: LINE_COOL });
-  twinkle(c, 32, -31, 6);
+  twinkle(c, 32, -31, 6 + Math.sin(p.time * BEAT * 2) * 2.5);
   orb(c, 31, 12, 5.5, 5.5, '#f6d4c2');
   for (let i = 0; i < 4; i++) {
     const a = p.time + i * 1.6;
@@ -500,7 +503,7 @@ interface AlchemyStyle { aura: string; ray: string; disc: string; cape: string; 
 const alchemist = (s: AlchemyStyle): Art => (c, p) => {
   runeRing(c, p, s.aura);
   // Vành nhật thực phía sau.
-  halo(c, 0, -20, 54, s.aura, 0.8);
+  halo(c, 0, -20, 54 + Math.sin(p.time * BEAT) * 3, s.aura, 0.8);
   c.save();
   c.translate(0, -20);
   c.rotate(p.time * 0.25);
@@ -522,8 +525,15 @@ const alchemist = (s: AlchemyStyle): Art => (c, p) => {
     pill(c, 23, -18, 12, 7, 2, '#9a6536');
     orb(c, 29, 14, 15, 15, '#cdefff', { ink: LINE_COOL });
     curve(c, 'M17 14Q29 8 41 14Q40 27 29 27Q18 27 17 14Z', [17, 9, 24, 18], s.brew, { line: 0 });
-    halo(c, 29, 18, 17, s.brew, 0.7);
+    halo(c, 29, 18, 17 + Math.sin(p.time * BEAT * 2) * 2.5, s.brew, 0.7);
     twinkle(c, 23, 8, 4.5);
+    // Bọt khí nổi lên khỏi miệng bình.
+    for (let i = 0; i < 3; i++) {
+      const k = (p.time / 1.3 + i / 3) % 1;
+      c.globalAlpha = Math.sin(k * Math.PI);
+      dot(c, 29 + Math.sin(k * 7 + i * 2) * 3, -19 - k * 17, 1.4 + (i % 2), lighten(s.brew, 0.35));
+    }
+    c.globalAlpha = 1;
   });
   orb(c, -30, -2 - p.sway * 3, 6, 6, '#7ff0d8', { line: 1.6, ink: LINE_COOL });
   orb(c, -37, 13 + p.sway * 3, 4, 4, '#ffd45a', { line: 1.4 });

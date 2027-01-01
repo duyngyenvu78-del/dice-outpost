@@ -345,6 +345,7 @@ export default {
   'dock.instant': 'Na hora',
   'lobby.fund': 'Fundo',
   'lobby.event': 'Evento',
+  'lobby.more': 'Mais',
   'res.spins': 'Bilhetes de giro',
   'wheel.title': 'Roleta de Relíquias',
   'wheel.spin': 'GIRAR',

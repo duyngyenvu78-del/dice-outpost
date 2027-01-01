@@ -1,16 +1,19 @@
-// PC / màn ngang (>= 1024px): Sảnh đổi sang bố cục 3 khu.
+// Bố cục Sảnh theo cỡ màn: PC 3 khu (>= 1024px), điện thoại dọc gọn (<= 600px).
 import { useEffect, useState } from 'react';
 
-const query = () => window.matchMedia('(min-width: 1024px)');
-
-export function useWide(): boolean {
-  const [wide, setWide] = useState(() => query().matches);
+function useMedia(text: string): boolean {
+  const [on, setOn] = useState(() => window.matchMedia(text).matches);
   useEffect(() => {
-    const media = query();
-    const change = () => setWide(media.matches);
+    const media = window.matchMedia(text);
+    const change = () => setOn(media.matches);
     media.addEventListener('change', change);
     change();
     return () => media.removeEventListener('change', change);
-  }, []);
-  return wide;
+  }, [text]);
+  return on;
 }
+
+export const useWide = (): boolean => useMedia('(min-width: 1024px)');
+
+/** Điện thoại cầm dọc: Sảnh dùng 2 cột nút nổi, đáy chỉ còn XUẤT TRẬN và Bottom Nav. */
+export const useCompact = (): boolean => useMedia('(max-width: 600px) and (orientation: portrait)');

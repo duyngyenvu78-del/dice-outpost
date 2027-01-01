@@ -345,6 +345,7 @@ export default {
   'dock.instant': 'すぐ開封',
   'lobby.fund': '基金',
   'lobby.event': 'イベント',
+  'lobby.more': 'その他',
   'res.spins': '回転チケット',
   'wheel.title': '古代遺物の輪',
   'wheel.spin': '回す',

@@ -43,7 +43,7 @@ import { LoginRewardModal } from '../ui/LoginRewardModal.tsx';
 import { OutpostDock } from '../ui/OutpostDock.tsx';
 import { QuestsModal } from '../ui/QuestsModal.tsx';
 import { StageMapModal, foeUrl, type AtlasView } from '../ui/StageMapModal.tsx';
-import { useWide } from '../ui/useWide.ts';
+import { useCompact, useWide } from '../ui/useWide.ts';
 import { VaultModal } from '../ui/VaultModal.tsx';
 import { WheelModal } from '../ui/WheelModal.tsx';
 import { CardsTab } from './tabs/CardsTab.tsx';
@@ -94,6 +94,9 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
   /** Tab của Bản Đồ khi mở từ nút Hồ Sơ Boss (PC). */
   const [atlas, setAtlas] = useState<AtlasView | undefined>(mapView);
   const wide = useWide();
+  const compact = useCompact();
+  /** Ngăn "Thêm" trên điện thoại dọc. */
+  const [more, setMore] = useState(false);
   const openMap = (view: AtlasView = 'orbit') => { setAtlas(view); setMap(true); };
   /** Công thức chọn cho Rương Định Hướng. */
   const [recipe, setRecipe] = useState(RECIPES[0]!.id);
@@ -123,6 +126,8 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
   const fx = useRewardFx();
   const paying = useRef(false);
   const demoRan = useRef(false);
+
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   // Đồng hồ chỉ chạy khi có thứ đang đếm ngược.
   useEffect(() => {
@@ -307,6 +312,12 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
 
   const nextBoss = BOSS_DOSSIER.find((b) => b.wave > save.bestWave) ?? BOSS_DOSSIER[BOSS_DOSSIER.length - 1]!;
 
+  const dockActions = {
+    onWheel: () => setPopup('wheel'),
+    onPiggy: () => { setVaultFocus('piggy'); setPopup('vault'); },
+    onVault: () => { setVaultFocus('keys'); setPopup('vault'); },
+  };
+
   const pickAlly = (id: AiProfileId) => update((s) => { s.selectedAiProfile = id; });
   const nav = (
     <BottomNav tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]}
@@ -320,7 +331,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
         <button className="hexava" data-hud-target="avatar" onClick={() => setWardrobe('mascot')} aria-label={t('wardrobe.title')}>
           <span className="hexin"><AvatarFrame id={loadout.frame} size={38}><PipHead size={30} skin={loadout.mascot} animate={!reduced} /></AvatarFrame></span>
           {perks.level > 0 && <i className={`medal-lv lv${perks.level}`}>{perks.level}</i>}
-          <small title={t('res.record')}>W{save.bestWave}</small>
+          {!compact && <small title={t('res.record')}>W{save.bestWave}</small>}
         </button>
         {wide && <div className="who">{t('lobby.best', { n: save.bestWave })}</div>}
         {wide && <div className="brand"><FitText text={t('app.title')} /></div>}
@@ -344,7 +355,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
       {tab === 'home' && (
         <div className="home-page">
           <div className="isle">
-            <IsleScene pip={loadout.mascot} dice={loadout.dice} allies={allies} bare={wide} mascotLabel={t('lobby.mascot')} diceLabel={t('wardrobe.title')} onPick={setWardrobe} />
+            <IsleScene pip={loadout.mascot} dice={loadout.dice} allies={allies} bare={wide} compact={compact} mascotLabel={t('lobby.mascot')} diceLabel={t('wardrobe.title')} allyLabels={allies.map((id) => t(`skin.${id}` as MessageKey))} onPick={setWardrobe} />
             <button className="stage-tag" onClick={() => openMap()}>
               {anyStageClaimable(save) && <i className="dot" />}
               <GameIcon name="compass" size={30} />
@@ -372,19 +383,28 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
               <button className="event-entry" onClick={() => setPopup('event')}>
                 <GameIcon name={eventFor(today) === 'boss_rush' ? 'skull' : eventFor(today) === 'golden_fair' ? 'coin' : 'die'} size={28} /><FitText text={t('lobby.event')} />
               </button>
-              <button className="wardrobe-entry" onClick={() => setWardrobe('combo')}>
-                <GameIcon name="wardrobe" size={28} /><FitText text={t('wardrobe.title')} />
-              </button>
-              <button className="fund-entry" onClick={() => setPopup('fund')}>
-                <GameIcon name="trophy" size={28} /><FitText text={t('lobby.fund')} />{anyFundClaimable(save) && <i className="dot" />}
-              </button>
+              {compact ? (
+                <button className="more-entry" aria-haspopup="dialog" onClick={() => setMore(true)}>
+                  <GameIcon name="gift" size={28} /><FitText text={t('lobby.more')} />{anyFundClaimable(save) && <i className="dot" />}
+                </button>
+              ) : (
+                <>
+                  <button className="wardrobe-entry" onClick={() => setWardrobe('combo')}>
+                    <GameIcon name="wardrobe" size={28} /><FitText text={t('wardrobe.title')} />
+                  </button>
+                  <button className="fund-entry" onClick={() => setPopup('fund')}>
+                    <GameIcon name="trophy" size={28} /><FitText text={t('lobby.fund')} />{anyFundClaimable(save) && <i className="dot" />}
+                  </button>
+                </>
+              )}
               {wide && (
                 <button className="dossier-entry" onClick={() => openMap('bosses')}>
                   <GameIcon name="skull" size={28} /><FitText text={t('map.bosses')} />
                 </button>
               )}
             </nav>
-            {!wide && bot}
+            {compact && <OutpostDock compact save={save} {...dockActions} />}
+            {!wide && !compact && bot}
             {flash && (
               <button className="flash-chip" onClick={() => openShop('featured')}>
                 <GameIcon name="gift" size={20} /><span>{t('flash.title')}</span><b>{formatCountdown(save.flash.until - now)}</b>
@@ -393,20 +413,21 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
           </div>
 
           <div className="launch">
-            {wide && bot}
+            {(wide || compact) && bot}
             <div className="cta-wrap">
               <CtaButton className="sortie" onClick={() => onSortie()}>
                 <span className="die-glow"><BigDie size={40} skin={loadout.dice} /></span>
                 <span className="txt"><FitText text={t('lobby.sortie')} />{!wide && <small><FitText text={t('lobby.best', { n: save.bestWave })} /></small>}</span>
               </CtaButton>
             </div>
-            <button className="side-card" onClick={() => (wide ? setWardrobe('combo') : openMap())}>
-              <span><GameIcon name={wide ? 'wardrobe' : 'compass'} size={30} /><FitText text={t(wide ? 'wardrobe.title' : 'map.title')} /></span>
-            </button>
+            {!compact && (
+              <button className="side-card" onClick={() => (wide ? setWardrobe('combo') : openMap())}>
+                <span><GameIcon name={wide ? 'wardrobe' : 'compass'} size={30} /><FitText text={t(wide ? 'wardrobe.title' : 'map.title')} /></span>
+              </button>
+            )}
           </div>
 
-          <OutpostDock save={save} onWheel={() => setPopup('wheel')}
-            onPiggy={() => { setVaultFocus('piggy'); setPopup('vault'); }} onVault={() => { setVaultFocus('keys'); setPopup('vault'); }} />
+          {!compact && <OutpostDock save={save} {...dockActions} />}
         </div>
       )}
       {tab === 'shop' && (
@@ -419,6 +440,22 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
       {tab === 'cards' && <CardsTab save={save} onPick={setCard} view={cardView} onView={setCardView} run={run} say={say} />}
       {tab === 'forge' && <ForgeTab save={save} onPick={setCard} />}
       {tab === 'codex' && <CodexTab save={save} onPick={setCard} />}
+
+      {more && compact && (
+        <Dialog title={t('lobby.more')} onClose={() => setMore(false)} className="more-drawer">
+          <div className="more-grid">
+            <button className="wardrobe-entry" onClick={() => { setMore(false); setWardrobe('combo'); }}>
+              <GameIcon name="wardrobe" size={36} /><span>{t('wardrobe.title')}</span>
+            </button>
+            <button className="fund-entry" onClick={() => { setMore(false); setPopup('fund'); }}>
+              <GameIcon name="trophy" size={36} /><span>{t('lobby.fund')}</span>{anyFundClaimable(save) && <i className="dot" />}
+            </button>
+            <button className="dossier-entry" onClick={() => { setMore(false); openMap('bosses'); }}>
+              <GameIcon name="skull" size={36} /><span>{t('map.bosses')}</span>
+            </button>
+          </div>
+        </Dialog>
+      )}
 
       {toast && <div className="lobby-toast" role="status">{toast}</div>}
       {nav}

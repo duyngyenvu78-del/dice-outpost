@@ -68,7 +68,8 @@
 .collector ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; list-style: none; }
 .collector button { width: 100%; min-height: 50px; display: grid; justify-items: center; align-content: start; padding: 2px 0; border: 2px solid transparent; border-radius: 8px; background: rgb(255 255 255 / 0.08); color: var(--ivory); font-size: 10px; font-weight: 800; }
 .collector button span { display: flex; align-items: center; gap: 1px; min-height: 13px; }
-.collector button.ready { border-color: var(--gold); background: rgb(255 200 70 / 0.3); animation: breathe-glow 1s ease-in-out infinite alternate; }
+.collector button.ready { border-color: var(--gold); background: rgb(255 200 70 / 0.3); position: relative; }
+.collector button.ready::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 13px 4px #6ff2d8; animation: breathe-glow 1s ease-in-out infinite alternate; }
 .collector button.claimed { background: rgb(40 200 160 / 0.3); }
 .collector > small { font-size: 10.5px; font-weight: 700; color: #cfeee8; text-align: center; }
 

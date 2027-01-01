@@ -242,6 +242,8 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
     onCoopTipSeen();
   }
 
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
   // Qua wave 2 thì thẻ hướng dẫn tự biến mất.
   useEffect(() => { if (coopTip && state.wave > 2) closeCoopTip(); }, [coopTip, state.wave]);
 

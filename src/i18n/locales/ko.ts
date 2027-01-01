@@ -345,6 +345,7 @@ export default {
   'dock.instant': '즉시 개봉',
   'lobby.fund': '기금',
   'lobby.event': '이벤트',
+  'lobby.more': '더보기',
   'res.spins': '회전 티켓',
   'wheel.title': '유물 행운 룰렛',
   'wheel.spin': '돌리기',

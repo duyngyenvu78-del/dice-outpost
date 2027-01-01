@@ -345,6 +345,7 @@ export default {
   'dock.instant': 'Instant open',
   'lobby.fund': 'Fund',
   'lobby.event': 'Event',
+  'lobby.more': 'More',
   'res.spins': 'Spin Tickets',
   'wheel.title': 'Lucky Relic Wheel',
   'wheel.spin': 'SPIN',

@@ -32,7 +32,7 @@ export function SkinPreviewStage({ loadout, reduced, focus = [], children }: { l
 
   useEffect(() => {
     const canvas = ref.current!;
-    const ratio = Math.min(2.5, window.devicePixelRatio || 1);
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = W * ratio;
     canvas.height = H * ratio;
     const c = canvas.getContext('2d')!;
