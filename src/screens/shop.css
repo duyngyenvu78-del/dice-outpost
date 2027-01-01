@@ -22,7 +22,7 @@
 .shop-chips button.on { background: linear-gradient(#6fe6d4, var(--teal) 55%, #14867d); color: #fff; text-shadow: 0 1px 2px #06403d; }
 .shop-chips .dot { top: -4px; right: -2px; }
 /* Đệm đáy đủ cao để dòng cuối không bị huy hiệu Trạm Gác che. */
-.page.shop-page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.page.shop-page { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .offer .btn .price, .wide .price { margin-left: 8px; }
 .offer > :is(.bar, .ticks, .badge-list, .gacha-stage, .pity-row) { justify-self: stretch; }
 .offer h2 { display: flex; align-items: center; justify-content: center; gap: 6px; }

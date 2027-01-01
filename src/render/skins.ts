@@ -56,7 +56,7 @@ export function paintShapes(c: Ctx, shapes: readonly Shape[]): void {
 
 // ---------------------------------------------------------------- Xúc Xắc (khung 100×100)
 
-interface DieStyle {
+export interface DieStyle {
   top: [string, string];
   front: [string, string];
   side: [string, string];
@@ -193,6 +193,11 @@ const PIP_GRID: Record<number, [number, number][]> = {
   1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
   5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
 };
+
+/** Màu và hoạ tiết của một skin, cho nét vẽ Xúc Xắc cỡ lớn. */
+export function dieStyle(id: string): DieStyle {
+  return DICE[id] ?? DICE.dice_ivory!;
+}
 
 /** Xúc xắc 3 mặt nổi khối; `face` là số chấm ở mặt trước. */
 export function dieShapes(id: string, face = 5): Shape[] {

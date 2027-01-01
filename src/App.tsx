@@ -247,7 +247,7 @@ export default function App() {
     <RewardFxProvider sound={save.settings.sound} reducedMotion={save.settings.reducedMotion}>{content}</RewardFxProvider>
   );
   if (screen === 'splash' || !locale) {
-    return withFx(<div className={shellClass}><div className="stage wide"><SplashScreen hold={params.has('splash')} ready={locale !== null} reducedMotion={save.settings.reducedMotion} onDone={leaveSplash} /></div></div>);
+    return withFx(<div className={shellClass}><div className="stage wide"><SplashScreen dice={activeLoadout(save, localDay(new Date())).dice} hold={params.has('splash')} ready={locale !== null} reducedMotion={save.settings.reducedMotion} onDone={leaveSplash} /></div></div>);
   }
 
   if (screen === 'battle') {

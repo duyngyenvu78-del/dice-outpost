@@ -1,8 +1,8 @@
-// Canvas phủ kín khung cha, nét theo devicePixelRatio, vẽ ~30 khung/giây (đứng yên khi giảm chuyển động).
+// Canvas phủ kín khung cha, nét theo devicePixelRatio, mặc định vẽ ~30 khung/giây (đứng yên khi giảm chuyển động).
 import { useEffect, useRef } from 'react';
 import type { Ctx } from '../render/draw.ts';
 
-export function useCanvasScene(draw: (c: Ctx, w: number, h: number, t: number) => void) {
+export function useCanvasScene(draw: (c: Ctx, w: number, h: number, t: number) => void, minGap = 32) {
   const ref = useRef<HTMLCanvasElement>(null);
   const paint = useRef(draw);
   paint.current = draw;
@@ -29,7 +29,7 @@ export function useCanvasScene(draw: (c: Ctx, w: number, h: number, t: number) =
     };
     const loop = (ms: number) => {
       frame = requestAnimationFrame(loop);
-      if (ms - last < 32) return;
+      if (ms - last < minGap) return;
       last = ms;
       t = ms / 1000;
       render();
