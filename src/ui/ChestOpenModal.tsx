@@ -1,0 +1,71 @@
+// Màn mở rương: rung lắc → bung nắp → lật lần lượt từng thẻ thưởng.
+import { useState } from 'react';
+import { Chest } from '../art/Chest.tsx';
+import { GameIcon } from '../components/Icon.tsx';
+import { cardLevel, upgradeCardCost, type ChestTier, type RewardBundle } from '../game/meta.ts';
+import { getUnit } from '../game/units.ts';
+import { t } from '../i18n/index.ts';
+import type { SaveData } from '../storage.ts';
+import { ShardIcon, unitName } from './Rewards.tsx';
+
+interface Props {
+  tier: ChestTier;
+  save: SaveData;
+  /** Mở rương và ghi thưởng ngay (đóng ngang cũng không mất quà). */
+  onOpen: () => RewardBundle | null;
+  onClose: () => void;
+}
+
+const FLIP_STEP = 0.18;
+
+export function ChestOpenModal({ tier, save, onOpen, onClose }: Props) {
+  const [bundle, setBundle] = useState<RewardBundle | null>(null);
+
+  function burst() {
+    const got = onOpen();
+    if (got) setBundle(got);
+    else onClose();
+  }
+
+  const shards = bundle ? Object.entries(bundle.shards) : [];
+  const delay = (i: number) => ({ animationDelay: `${0.25 + i * FLIP_STEP}s` });
+  return (
+    <div className={`veil chest-open${bundle ? ' opened' : ''}`} role="dialog" aria-modal="true" aria-label={t(`chest.${tier}`)}>
+      <div className="open-box">
+        <h2>{t(`chest.${tier}`)}</h2>
+        <button className="burst" onClick={bundle ? undefined : burst} aria-label={t('chest.tapOpen')} disabled={bundle !== null}>
+          <i className="rays" />
+          <Chest tier={tier} size={bundle ? 130 : 180} open={bundle !== null} />
+        </button>
+        {!bundle && <p className="tap-hint">{t('chest.tapOpen')}</p>}
+        {bundle && (
+          <>
+            <ul className="flips">
+              <li className="flip" style={delay(0)}><GameIcon name="coin" size={46} /><b>+{bundle.coins}</b><small>{t('res.coins')}</small></li>
+              <li className="flip" style={delay(1)}><GameIcon name="stone" size={46} /><b>+{bundle.gems}</b><small>{t('res.stones')}</small></li>
+              {shards.map(([id, n], i) => {
+                // `save` đã cộng quà: thanh chạy từ số cũ lên số mới.
+                const after = save.cardShards[id] ?? 0;
+                const need = upgradeCardCost(id, cardLevel(save, id))?.shards ?? null;
+                const pct = (v: number) => `${need ? Math.min(100, (v / need) * 100) : 100}%`;
+                return (
+                  <li key={id} className={`flip r-${getUnit(id).rarity}`} style={delay(i + 2)}>
+                    <ShardIcon id={id} size={46} />
+                    <b>+{n}</b>
+                    <small>{unitName(id)}</small>
+                    <span className="shardbar grow" style={{ ['--from' as string]: pct(after - n) }}>
+                      <i style={{ width: pct(after), animationDelay: `${0.6 + (i + 2) * FLIP_STEP}s` }} />
+                      <span>{need ? `${after}/${need}` : t('battle.max')}</span>
+                    </span>
+                    {need !== null && after >= need && <strong>{t('card.ready')}</strong>}
+                  </li>
+                );
+              })}
+            </ul>
+            <button className="btn gold wide take" onClick={onClose}>{t('chest.takeAll')}</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

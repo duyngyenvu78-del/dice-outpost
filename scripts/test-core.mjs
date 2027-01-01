@@ -14,7 +14,7 @@ import { ENEMIES } from '../src/game/waves.ts';
 import geo from '../api/geo.ts';
 import { resolveLocale } from '../src/i18n/detect.ts';
 import { LOCALES } from '../src/i18n/index.ts';
-import { awardChest, formatCountdown, openChest, startUnlock } from '../src/meta/chests.ts';
+import * as meta from '../src/game/meta.ts';
 import { UNIT_ROLE, claimGift, currentStage, exchangeGems, stageStatus } from '../src/meta/progress.ts';
 
 const game = (seed = 1) => sim.createGame({ seed, aiEnabled: false });
@@ -412,7 +412,7 @@ test('storage: mặc định sạch, migration an toàn với dữ liệu hỏng
   assert.equal(old.bestWave, 12);
   assert.deepEqual(old.settings, { sound: false, music: true, vibration: true, speed: 3, reducedMotion: false, languageOverride: null });
   assert.equal(old.version, '0.1.0');
-  assert.equal(old.schema, 2);
+  assert.equal(old.schema, 3);
 });
 
 test('storage: ?debug / ?play / ?seed không ghi đè save; save bản mới hơn được giữ', () => {
@@ -507,20 +507,236 @@ test('storage: save cũ nhận rương quà, giữ dữ liệu; link test sảnh
   }
 });
 
-test('rương: mở quà, đếm giờ từng cái một, thưởng theo wave', () => {
-  const save = defaultSave();
-  assert.deepEqual(openChest(save, 0, 0), { coins: 60, gems: 2 });
-  assert.equal(openChest(save, 0, 0), null);
-  assert.equal(save.coins, 60);
-  assert.equal(awardChest(save, 9, false), null);
-  assert.equal(awardChest(save, 10, false), 'stone');
-  assert.equal(awardChest(save, 50, true), 'royal');
-  assert.equal(startUnlock(save, 0, 1000), true);
-  assert.equal(startUnlock(save, 1, 1000), false);
-  assert.equal(openChest(save, 0, 1000), null);
-  assert.equal(startUnlock(save, 1, 1000 + 15 * 60_000), true);
-  assert.ok(openChest(save, 0, 1000 + 15 * 60_000));
-  assert.equal(formatCountdown((42 * 60 + 18) * 1000), '42:18');
+// ---- Lõi Meta (src/game/meta.ts) ----
+
+const fresh = () => ({ ...defaultSave(), chests: [null, null, null] });
+const rich = () => {
+  const save = fresh();
+  save.coins = 10_000_000;
+  save.gems = 100_000;
+  for (const u of UNITS) save.cardShards[u.id] = 100_000;
+  return save;
+};
+const DAY = '2027-01-01'; // thứ Sáu
+
+test('thẻ bài: đủ 15 cấp, chi phí tăng dần, DPS +5% / +4.5% mỗi cấp', () => {
+  for (const unit of UNITS) {
+    const save = rich();
+    let last = { coins: 0, shards: 0 };
+    for (let level = 1; level < 15; level++) {
+      const cost = meta.upgradeCardCost(unit.id, level);
+      assert.ok(cost.coins > last.coins && cost.shards >= last.shards, `${unit.id} lv${level}`);
+      last = cost;
+      const before = [save.coins, save.cardShards[unit.id]];
+      assert.ok(meta.upgradeCard(save, unit.id, DAY));
+      assert.deepEqual([before[0] - save.coins, before[1] - save.cardShards[unit.id]], [cost.coins, cost.shards]);
+    }
+    assert.equal(save.cardLevels[unit.id], 15);
+    assert.equal(meta.upgradeCardCost(unit.id, 15), null);
+    assert.equal(meta.upgradeCard(save, unit.id, DAY), false);
+    const rate = unit.rarity === 'mythic' ? 0.045 : 0.05;
+    assert.ok(Math.abs(meta.cardDps(unit.id, 15) / meta.cardDps(unit.id, 1) - (1 + 14 * rate)) < 1e-9);
+  }
+});
+
+test('thẻ bài: Thần Thoại nâng được bằng Đá + Xu, thẻ thường thì không', () => {
+  const save = fresh();
+  save.coins = 1000;
+  save.gems = 50;
+  assert.equal(meta.upgradeCard(save, 'pebble_sling', DAY, 'gems'), false);
+  assert.equal(meta.upgradeCard(save, 'myth_tempest_rook', DAY), false);
+  assert.ok(meta.upgradeCard(save, 'myth_tempest_rook', DAY, 'gems'));
+  assert.deepEqual([save.gems, save.cardLevels.myth_tempest_rook], [43, 2]);
+});
+
+test('sim nhận playerCardLevels: tăng đúng sát thương, chỉ bên Bạn; không truyền thì y hệt bản gốc', () => {
+  const shot = (levels) => {
+    const s = sim.createGame({ seed: 4, aiEnabled: false, playerCardLevels: levels });
+    s.spawnQueue = [];
+    sim.spawnEnemy(s, 'sand_crawler').dist = 2;
+    for (const side of [s.sides.player, s.sides.ally]) side.board[2] = { unitId: 'chronos_owl', count: 1, cooldown: 0, diceTimer: 0 };
+    sim.tick(s, 0.05);
+    return { s, mine: s.projectiles.find((p) => p.side === 'player').damage, ally: s.projectiles.find((p) => p.side === 'ally').damage };
+  };
+  const base = shot(undefined);
+  const leveled = shot({ chronos_owl: 11 });
+  assert.equal(base.mine, 360);
+  assert.equal(leveled.mine, 360 * 1.5);
+  assert.equal(leveled.ally, 360);
+  assert.equal(base.s.sides.player.cardLevels, undefined);
+
+  const play = (levels) => {
+    const s = sim.createGame({ seed: 12, playerCardLevels: levels });
+    for (let i = 0; i < 800; i++) {
+      if (i % 10 === 0) sim.summon(s, 'player');
+      sim.tick(s, 0.25);
+    }
+    return [s.wave, s.rngState, s.sides.player.coins, s.enemies.length];
+  };
+  assert.deepEqual(play({}), play(undefined));
+});
+
+test('rương: locked → unlocking → ready → mở; tua nhanh, mở ngay bằng Đá', () => {
+  const save = fresh();
+  save.chests = [{ tier: 'royal', state: 'locked', unlockAt: 0 }, { tier: 'stone', state: 'locked', unlockAt: 0 }, null];
+  const t0 = 1_000_000;
+  assert.equal(meta.openChest(save, 0, t0, DAY, mulberry32(1)), null);
+  assert.equal(meta.instantUnlockCostGems(save.chests[0], t0), 18);
+  assert.equal(meta.instantUnlockCostGems(save.chests[1], t0), 2);
+  assert.ok(meta.startUnlock(save, 0, t0));
+  assert.equal(meta.startUnlock(save, 1, t0), false);
+  assert.ok(meta.speedUpUnlock(save, 0, 2 * 3600_000, t0));
+  assert.equal(save.chests[0].unlockAt, t0 + 3600_000);
+  assert.equal(meta.instantUnlockCostGems(save.chests[0], t0), 6);
+  assert.equal(meta.chestState(save.chests[0], t0 + 3600_000), 'ready');
+  const bundle = meta.openChest(save, 0, t0 + 3600_000, DAY, mulberry32(2));
+  assert.equal(save.chests[0], null);
+  assert.equal(save.coins, bundle.coins);
+  assert.deepEqual(save.cardShards, bundle.shards);
+  assert.equal(save.quests.weekly.w_chest.value, 1);
+  assert.equal(meta.instantUnlock(save, 1, t0), save.gems >= 2);
+  assert.equal(meta.formatCountdown((42 * 60 + 18) * 1000), '42:18');
+});
+
+test('rương: ruột xác định theo PRNG, đa dạng đơn vị, Hoàng Gia chắc có Huyền Thoại và Thần Thoại', () => {
+  for (const tier of ['stone', 'jade', 'royal']) {
+    for (let seed = 1; seed <= 200; seed++) {
+      const bundle = meta.rollChestRewards(tier, mulberry32(seed));
+      assert.deepEqual(bundle, meta.rollChestRewards(tier, mulberry32(seed)));
+      const ids = Object.keys(bundle.shards);
+      assert.equal(ids.length, meta.CHESTS[tier].packs.length, `${tier} ${seed}`);
+      const rarities = ids.map(rarityOf);
+      if (tier === 'royal') assert.ok(rarities.includes('legendary') && rarities.includes('mythic'));
+      const [lo, hi] = meta.CHESTS[tier].coins;
+      assert.ok(bundle.coins >= lo && bundle.coins <= hi);
+    }
+  }
+});
+
+test('rương cuối trận: mốc wave 10 / 25 / thắng, kho đầy báo rõ', () => {
+  const save = fresh();
+  assert.deepEqual(meta.awardChest(save, 9, false), { addedSlot: null, chest: null, trayFull: false });
+  assert.equal(meta.awardChest(save, 10, false).chest, 'stone');
+  assert.equal(meta.awardChest(save, 24, false).chest, 'stone');
+  assert.deepEqual(meta.awardChest(save, 25, false), { addedSlot: 2, chest: 'jade', trayFull: false });
+  assert.deepEqual(meta.awardChest(save, 50, true), { addedSlot: null, chest: 'royal', trayFull: true });
+});
+
+test('đăng nhập 7 ngày: nhận đúng mốc, chặn lặp, quay vòng, kho đầy không mất rương', () => {
+  const save = fresh();
+  const day = (n) => `2027-01-${String(n).padStart(2, '0')}`;
+  const claims = [];
+  for (let n = 1; n <= 7; n++) {
+    claims.push(meta.claimLogin(save, day(n), mulberry32(n)));
+    assert.equal(meta.claimLogin(save, day(n), mulberry32(n)), null);
+    assert.equal(meta.claimLogin(save, day(n - 1), mulberry32(n)), null, 'vặn lùi đồng hồ');
+  }
+  assert.deepEqual(claims.map((c) => c.day), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(claims[0].bundle.coins, 150);
+  assert.equal(claims[1].bundle.gems, 5);
+  assert.equal(Object.values(claims[2].bundle.shards).reduce((a, b) => a + b), 15);
+  assert.equal(claims[3].award.chest, 'jade');
+  assert.deepEqual([claims[4].bundle.coins, claims[4].bundle.gems], [300, 10]);
+  assert.equal(Object.values(claims[5].bundle.shards).reduce((a, b) => a + b), 8);
+  assert.equal(claims[6].award.chest, 'royal');
+  assert.equal(claims[6].bundle.gems, 20);
+  assert.equal(meta.loginClaimedDays(save.loginStreak, day(8)), 0);
+  assert.equal(meta.claimLogin(save, day(8), mulberry32(8)).day, 1);
+  assert.equal(save.loginStreak.cycle, 1);
+
+  const full = fresh();
+  full.chests = full.chests.map(() => ({ tier: 'stone', state: 'locked', unlockAt: 0 }));
+  full.loginStreak.day = 3;
+  const claim = meta.claimLogin(full, DAY, mulberry32(3));
+  assert.equal(claim.openedChest, 'jade');
+  assert.ok(claim.bundle.coins >= 160 && Object.keys(claim.bundle.shards).length === 4);
+});
+
+test('nhiệm vụ: đếm từ SimEvent của Bạn, nhận 1 lần, mốc năng động 30/60/100, sang ngày/tuần mới', () => {
+  const save = fresh();
+  const events = [
+    ...Array.from({ length: 30 }, () => ({ type: 'summon', side: 'player' })),
+    { type: 'summon', side: 'ally' },
+    ...Array.from({ length: 5 }, () => ({ type: 'merge', side: 'player' })),
+    { type: 'forge_mythic', side: 'ally' },
+    { type: 'gamble_hit', side: 'player' },
+    { type: 'boss_clear', mini: false },
+    { type: 'boss_clear', mini: true },
+    { type: 'wave_start', wave: 22 },
+    { type: 'match_lose', wave: 22 },
+  ];
+  const delta = meta.questDelta(events);
+  assert.deepEqual(delta, { summons: 30, merges: 5, gambles: 1, bosses: 1, wave: 22, matches: 1 });
+  assert.equal(meta.questDelta(events, false).matches, undefined);
+  meta.bumpQuests(save, DAY, delta);
+  assert.equal(save.quests.daily.d_summon.value, 25);
+  assert.equal(save.quests.weekly.w_wave.value, 22);
+  assert.equal(meta.claimMilestone(save, 30, DAY, mulberry32(1)), null);
+  assert.ok(meta.claimQuest(save, 'daily', 'd_play', DAY, mulberry32(1)));
+  assert.equal(meta.claimQuest(save, 'daily', 'd_play', DAY, mulberry32(1)), null);
+  assert.equal(meta.claimQuest(save, 'daily', 'd_card', DAY, mulberry32(1)), null);
+  meta.bumpQuests(save, DAY, { cardOrChest: 1 });
+  for (const id of ['d_summon', 'd_merge', 'd_wave', 'd_card']) assert.ok(meta.claimQuest(save, 'daily', id, DAY, mulberry32(2)), id);
+  assert.equal(save.quests.dailyPoints, 100);
+  assert.ok(meta.hasQuestReward(save, DAY));
+  for (const points of [30, 60, 100]) {
+    assert.ok(meta.claimMilestone(save, points, DAY, mulberry32(points)));
+    assert.equal(meta.claimMilestone(save, points, DAY, mulberry32(points)), null);
+  }
+
+  assert.equal(meta.weekKey('2027-01-01'), '2026-12-28');
+  assert.equal(meta.weekKey('2027-01-03'), '2026-12-28');
+  assert.equal(meta.weekKey('2027-01-04'), '2027-01-04');
+  const sunday = meta.questsFor(save.quests, '2027-01-03');
+  assert.deepEqual([sunday.dailyPoints, sunday.daily, sunday.weekly.w_wave.value], [0, {}, 22]);
+  assert.deepEqual(meta.questsFor(save.quests, '2027-01-04').weekly, {});
+  assert.equal(meta.questsFor(save.quests, '2026-12-31'), save.quests);
+});
+
+test('thưởng cuối trận: sao, xu, và sau hồi sinh chỉ bù phần chênh', () => {
+  const result = { wave: 50, won: true, time: 900, forged: 3, bossKills: 5, revived: false };
+  const rewards = meta.calcMatchRewards(result, mulberry32(7));
+  assert.deepEqual([rewards.stars, rewards.chestDrop, rewards.baseCoins, rewards.bonusCoins], [3, 'royal', 300, 355]);
+  assert.equal(meta.calcMatchRewards({ ...result, revived: true }, mulberry32(7)).stars, 2);
+  assert.equal(meta.calcMatchRewards({ ...result, revived: true, time: 2000 }, mulberry32(7)).stars, 1);
+  assert.equal(meta.calcMatchRewards({ ...result, won: false }, mulberry32(7)).stars, 0);
+
+  const save = fresh();
+  const lost = meta.calcMatchRewards({ ...result, wave: 30, won: false, bossKills: 2 }, mulberry32(7));
+  const first = meta.settleMatch(save, lost);
+  assert.equal(save.chests[0].tier, 'jade');
+  const second = meta.settleMatch(save, rewards, first);
+  assert.equal(save.coins, rewards.baseCoins + rewards.bonusCoins);
+  assert.equal(save.gems, rewards.gems);
+  assert.deepEqual(save.cardShards, rewards.shards);
+  assert.equal(save.chests[0].tier, 'royal');
+  assert.equal(save.chests[1], null);
+  assert.equal(meta.tripleCoins(save, second), 2 * (rewards.baseCoins + rewards.bonusCoins));
+  assert.equal(meta.tripleCoins(save, second), 0);
+  assert.equal(save.coins, 3 * (rewards.baseCoins + rewards.bonusCoins));
+
+  assert.ok(meta.isNearMiss(40, 'boss_timeout', 80));
+  assert.ok(meta.isNearMiss(20, 'overrun', 25));
+  assert.ok(meta.isNearMiss(45, 'overrun', null));
+  assert.equal(meta.isNearMiss(30, 'overrun', 60), false);
+});
+
+test('storage v3: save cũ giữ nguyên, cards cũ thành cấp thẻ; link test meta không ghi', () => {
+  const old = migrate({ schema: 2, coins: 88, gems: 4, bestWave: 31, totalClears: 2, seenIntro: true, cards: { pebble_sling: 4, bad: -1 },
+    chests: [{ tier: 'jade', state: 'unlocking', unlockAt: 99 }, null, null], dailyGiftDay: DAY });
+  assert.deepEqual([old.coins, old.gems, old.bestWave, old.totalClears, old.seenIntro, old.dailyGiftDay], [88, 4, 31, 2, true, DAY]);
+  assert.deepEqual(old.cardLevels, { pebble_sling: 4 });
+  assert.deepEqual(old.chests[0], { tier: 'jade', state: 'unlocking', unlockAt: 99 });
+  assert.deepEqual(old.loginStreak, { day: 0, lastClaimDate: '', cycle: 0 });
+  assert.deepEqual(old.quests, meta.emptyQuests());
+  assert.equal(old.lastMatchSummary, null);
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(old))), old);
+  assert.deepEqual(migrate({ cardLevels: { pebble_sling: 99 } }).cardLevels, { pebble_sling: 15 });
+  for (const flag of ['cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'winDemo', 'loseDemo', 'pauseDemo']) {
+    const store = memoryStore();
+    assert.equal(writeSave(store, defaultSave(), `?${flag}=1`), false, flag);
+    assert.equal(store.map.size, 0);
+  }
 });
 
 test('chặng, quà ngày, đổi Đá', () => {

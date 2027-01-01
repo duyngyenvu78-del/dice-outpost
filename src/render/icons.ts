@@ -3,7 +3,8 @@ import { DICE_RED, INK, IVORY } from './palette.ts';
 import { ball, box, gloss, oval, poly, rod, star, stroke, type Ctx } from './draw.ts';
 
 export type IconName = 'die' | 'coin' | 'stone' | 'scroll' | 'book' | 'anvil' | 'pause' | 'play' | 'trophy' | 'broken' | 'up'
-  | 'shop' | 'cards' | 'gear' | 'compass' | 'sound' | 'mute' | 'gift' | 'skull' | 'calendar' | 'clock';
+  | 'shop' | 'cards' | 'gear' | 'compass' | 'sound' | 'mute' | 'gift' | 'skull' | 'calendar' | 'clock'
+  | 'shard' | 'home' | 'video' | 'lock' | 'shield' | 'check' | 'star' | 'crackdie';
 
 const PIPS: Record<number, [number, number][]> = {
   1: [[0, 0]],
@@ -153,6 +154,55 @@ const ICONS: Record<IconName, (c: Ctx) => void> = {
     box(c, -29, -26, 58, 18, 8, '#d8343f');
     for (const x of [-15, 15]) box(c, x - 4, -35, 8, 17, 4, '#c3ced8', 2.5);
     star(c, 0, 11, 15, 7, 5, '#ffc93c');
+  },
+  shard: (c) => {
+    poly(c, [-14, -34, 26, -22, 16, 32, -24, 22], '#fff6e2');
+    poly(c, [-14, -34, 26, -22, 4, -2], '#b6efff', 2.6);
+    poly(c, [4, -2, 26, -22, 16, 32], '#1fd0ee', 2.6);
+    star(c, -4, 6, 13, 6, 4, '#ffc93c');
+    gloss(c, -10, -18, 6, 3);
+  },
+  home: (c) => {
+    box(c, -24, -4, 48, 36, 5, '#f3e4bd');
+    box(c, -8, 10, 16, 22, 4, '#1f8f8a', 2.5);
+    poly(c, [-36, 0, 0, -33, 36, 0, 24, 2, 0, -18, -24, 2], '#d8343f');
+    gloss(c, -14, 6, 5, 7);
+  },
+  video: (c) => {
+    box(c, -34, -20, 50, 42, 9, '#3a4a58');
+    poly(c, [16, -6, 34, -18, 34, 20, 16, 8], '#c3ced8');
+    poly(c, [-18, -10, 4, 1, -18, 12], '#ffe07a', 2.5);
+    gloss(c, -22, -12, 8, 3);
+  },
+  lock: (c) => {
+    stroke(c, INK, 14, () => { c.arc(0, -8, 16, Math.PI, 0); c.moveTo(16, -8); c.lineTo(16, 4); c.moveTo(-16, -8); c.lineTo(-16, 4); });
+    stroke(c, '#d5dde4', 7, () => { c.arc(0, -8, 16, Math.PI, 0); c.moveTo(16, -8); c.lineTo(16, 4); c.moveTo(-16, -8); c.lineTo(-16, 4); });
+    box(c, -28, -2, 56, 36, 8, '#d8343f');
+    ball(c, 0, 12, 7, '#fff1b0', 2.5);
+    box(c, -3, 14, 6, 12, 2, '#fff1b0', 2);
+    gloss(c, -18, 6, 6, 3);
+  },
+  shield: (c) => {
+    poly(c, [0, -36, 30, -24, 26, 12, 0, 36, -26, 12, -30, -24], '#dfe7ee');
+    poly(c, [0, -27, 21, -18, 18, 8, 0, 26, -18, 8, -21, -18], '#3fb8e8', 2.5);
+    star(c, 0, -3, 14, 6, 6, '#fff', 2);
+    gloss(c, -14, -20, 6, 4);
+  },
+  check: (c) => {
+    poly(c, [-24, -26, 24, -26, 34, 0, 0, 34, -34, 0], '#22c58b');
+    stroke(c, INK, 13, () => { c.moveTo(-15, -4); c.lineTo(-3, 9); c.lineTo(17, -13); });
+    stroke(c, '#fff', 7, () => { c.moveTo(-15, -4); c.lineTo(-3, 9); c.lineTo(17, -13); });
+    gloss(c, -16, -19, 7, 3);
+  },
+  star: (c) => {
+    star(c, 0, 2, 37, 18, 5, '#ffc93c', 3.6);
+    star(c, 0, 2, 20, 10, 5, '#ffe47a', 0);
+    gloss(c, -9, -8, 6, 4);
+  },
+  crackdie: (c) => {
+    drawDie(c, 5);
+    stroke(c, INK, 7, () => { c.moveTo(6, -30); c.lineTo(-8, -10); c.lineTo(6, 2); c.lineTo(-10, 27); });
+    stroke(c, '#fff', 2, () => { c.moveTo(6, -30); c.lineTo(-8, -10); c.lineTo(6, 2); c.lineTo(-10, 27); });
   },
   clock: (c) => {
     ball(c, 0, 2, 31, '#dfe7ee');

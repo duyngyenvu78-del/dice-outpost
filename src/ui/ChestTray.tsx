@@ -3,20 +3,20 @@ import { useState } from 'react';
 import { Chest } from '../art/Chest.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import { t } from '../i18n/index.ts';
-import { CHESTS, chestState, formatCountdown } from '../meta/chests.ts';
+import { CHESTS, chestState, formatCountdown } from '../game/meta.ts';
 import type { Chest as ChestData, ChestTier } from '../storage.ts';
+import { DURATION_KEY } from './ChestModal.tsx';
 
-const DURATION = { stone: 'chest.15m', jade: 'chest.1h', royal: 'chest.3h' } as const;
 
 interface Props {
   chests: (ChestData | null)[];
   now: number;
-  onOpen: (index: number) => void;
-  onStart: (index: number) => void;
+  /** Chạm rương bất kỳ: lớp trên tự chọn màn chi tiết hay màn mở. */
+  onPick: (index: number) => void;
   onEmpty: () => void;
 }
 
-export function ChestTray({ chests, now, onOpen, onStart, onEmpty }: Props) {
+export function ChestTray({ chests, now, onPick, onEmpty }: Props) {
   const [help, setHelp] = useState(false);
   const name = (tier: ChestTier) => t(`chest.${tier}`);
   return (
@@ -41,10 +41,10 @@ export function ChestTray({ chests, now, onOpen, onStart, onEmpty }: Props) {
           const left = chest.unlockAt - now;
           return (
             <button key={i} className={`slot ${state}`} aria-label={name(chest.tier)}
-              onClick={() => (state === 'ready' ? onOpen(i) : state === 'locked' ? onStart(i) : undefined)}>
+              onClick={() => onPick(i)}>
               <Chest tier={chest.tier} size={60} />
               {state === 'ready' && <><span className="open">{t('chest.open')}</span><i className="spark" /><i className="spark" /><i className="spark" /></>}
-              {state === 'locked' && <small><GameIcon name="clock" size={15} />{t(DURATION[chest.tier])}</small>}
+              {state === 'locked' && <small><GameIcon name="clock" size={15} />{t(DURATION_KEY[chest.tier])}</small>}
               {state === 'unlocking' && (
                 <>
                   <span className="bar gold"><i style={{ width: `${100 - Math.min(100, (left / CHESTS[chest.tier].duration) * 100)}%` }} /></span>

@@ -3,9 +3,13 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { createPlatformAdapter } from '../adapters/index.ts';
 import { ActionBar, Inspector, TopBar } from '../components/BattleHud.tsx';
 import { GameIcon, UnitIcon } from '../components/Icon.tsx';
-import { PauseModal, ResultModal, Sheet } from '../components/Modals.tsx';
+import { Sheet } from '../components/Modals.tsx';
+import { LoseModal, PauseModal, WinModal } from '../components/ResultModals.tsx';
 import { BountyList, FeedList, RecipeList, UpgradeList } from '../components/Panels.tsx';
 import { applyTestScene, jumpToWave } from '../demo.ts';
+import { calcMatchRewards, isNearMiss, type MatchRewards, type Settlement } from '../game/meta.ts';
+import { mulberry32 } from '../game/rng.ts';
+import type { Settings } from '../storage.ts';
 import { feedLine, type FeedEntry } from '../eventText.ts';
 import { AI_PROFILES } from '../game/ai.ts';
 import { BOUNTIES, bountyValue } from '../game/bounties.ts';
@@ -25,27 +29,36 @@ function newSeed(): number {
   return params.has('seed') && Number.isFinite(fromUrl) ? fromUrl >>> 0 : Date.now() >>> 0;
 }
 
-function createMatch(profile: AiProfileId, speed: 1 | 2 | 3): { state: SimState; intro: SimEvent[] } {
-  const state = sim.createGame({ seed: newSeed(), aiProfile: profile });
+function createMatch(profile: AiProfileId, speed: 1 | 2 | 3, cardLevels: Record<string, number>): { state: SimState; intro: SimEvent[] } {
+  const state = sim.createGame({ seed: newSeed(), aiProfile: profile, playerCardLevels: cardLevels });
   const intro = applyTestScene(state, params);
   state.speed = speed;
   return { state, intro: [...intro, ...sim.drainEvents(state)] };
 }
 
 interface BattleProps {
-  speed: 1 | 2 | 3;
-  reducedMotion: boolean;
+  settings: Settings;
+  cardLevels: Record<string, number>;
   onSpeed: (speed: 1 | 2 | 3) => void;
-  /** `first` = lần kết thúc đầu của trận (sau hồi sinh có thể kết thúc lần nữa). */
-  onMatchEnd: (wave: number, won: boolean, first: boolean) => void;
-  onExit: (wave: number) => void;
+  onToggle: (key: 'sound' | 'reducedMotion') => void;
+  /** Sự kiện trận để tính nhiệm vụ; `countMatch` = lần kết thúc đầu của trận. */
+  onEvents: (events: SimEvent[], countMatch: boolean) => void;
+  /** Trao thưởng trận (gọi lại sau hồi sinh thì chỉ bù phần chênh). */
+  onSettle: (wave: number, won: boolean, rewards: MatchRewards, previous: Settlement | null) => Settlement;
+  onTriple: (settlement: Settlement) => Settlement;
+  onExit: (wave: number, tab?: 'cards') => void;
 }
 
 type SheetId = 'recipes' | 'upgrades' | 'bounty' | 'log';
 interface Drag { pointer: number; from: number | null; startX: number; startY: number; moved: boolean }
 
-export default function BattleScreen({ speed: savedSpeed, reducedMotion, onSpeed, onMatchEnd, onExit }: BattleProps) {
-  const [initial] = useState(() => createMatch('balanced', savedSpeed));
+export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, onEvents, onSettle, onTriple, onExit }: BattleProps) {
+  const reducedMotion = settings.reducedMotion;
+  const [initial] = useState(() => createMatch('balanced', settings.speed, cardLevels));
+  const bossKills = useRef(0);
+  const revived = useRef(false);
+  const settlementRef = useRef<Settlement | null>(null);
+  const [settlement, setSettlement] = useState<Settlement | null>(null);
   const ended = useRef(false);
   const stateRef = useRef(initial.state);
   const introRef = useRef(initial.intro);
@@ -84,9 +97,11 @@ export default function BattleScreen({ speed: savedSpeed, reducedMotion, onSpeed
     const current = stateRef.current;
     rendererRef.current?.consume(events, current);
     const lines: FeedEntry[] = [];
+    onEvents(events, !ended.current);
     for (const e of events) {
+      if (e.type === 'boss_clear' && !e.mini) bossKills.current += 1;
       if (e.type === 'match_win' || e.type === 'match_lose') {
-        onMatchEnd(current.wave, e.type === 'match_win', !ended.current);
+        settle(current, e.type === 'match_win');
         ended.current = true;
         setSheet(null);
         setGambleOpen(false);
@@ -96,6 +111,26 @@ export default function BattleScreen({ speed: savedSpeed, reducedMotion, onSpeed
     }
     if (lines.length) setFeed((old) => [...lines, ...old].slice(0, 30));
   }
+
+  function settle(current: SimState, won: boolean) {
+    const rewards = calcMatchRewards({
+      wave: current.wave, won, time: current.time, forged: current.sides.player.stats.forged,
+      // Link test nhảy cóc wave nên suy số Boss từ mốc 10.
+      bossKills: Math.max(bossKills.current, params.has('winDemo') ? 5 : 0), revived: revived.current,
+    }, mulberry32(current.seed ^ 0x5eed));
+    settlementRef.current = onSettle(current.wave, won, rewards, settlementRef.current);
+    setSettlement(settlementRef.current);
+  }
+
+  async function triple() {
+    const held = settlementRef.current;
+    const ad = await adapter.showRewarded('match_x3_coins');
+    if (!ad.rewarded || !held || held !== settlementRef.current) return;
+    settlementRef.current = onTriple(held);
+    setSettlement(settlementRef.current);
+  }
+
+  useEffect(() => { rendererRef.current?.setReducedMotion(reducedMotion); }, [reducedMotion]);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -209,8 +244,12 @@ export default function BattleScreen({ speed: savedSpeed, reducedMotion, onSpeed
   }
 
   function reset(profile: AiProfileId = state.aiProfile) {
-    const next = createMatch(profile, state.speed);
+    const next = createMatch(profile, state.speed, cardLevels);
     ended.current = false;
+    bossKills.current = 0;
+    revived.current = false;
+    settlementRef.current = null;
+    setSettlement(null);
     stateRef.current = next.state;
     rendererRef.current?.reset();
     onPointerCancel();
@@ -227,7 +266,8 @@ export default function BattleScreen({ speed: savedSpeed, reducedMotion, onSpeed
     const target = stateRef.current;
     const ad = await adapter.showRewarded('revive_knockback');
     if (!ad.rewarded || target !== stateRef.current) return;
-    if (!sim.reviveKnockback(target).ok) say(t('battle.reviveUsed'));
+    if (sim.reviveKnockback(target).ok) revived.current = true;
+    else say(t('battle.reviveUsed'));
     publish(sim.drainEvents(target));
     repaint();
   }
@@ -283,6 +323,8 @@ export default function BattleScreen({ speed: savedSpeed, reducedMotion, onSpeed
   const bountyDot = me.bounties.length > seenBounties
     || BOUNTIES.some((b) => !me.bounties.includes(b.id) && b.target > 1 && bountyValue(me, b) / b.target >= 0.75);
   const showInspector = selected !== null && Boolean(me.board[selected]?.unitId);
+  const bossEnemy = state.boss ? state.enemies.find((e) => e.uid === state.boss!.uid) : undefined;
+  const bossPercent = bossEnemy ? Math.max(1, Math.round((bossEnemy.hp / bossEnemy.maxHp) * 100)) : null;
 
   return (
     <main className="screen">
@@ -369,8 +411,20 @@ export default function BattleScreen({ speed: savedSpeed, reducedMotion, onSpeed
           {sheet === 'log' && <FeedList feed={feed} />}
         </Sheet>
       )}
-      {state.paused && playing && <PauseModal speed={state.speed} onResume={() => pause(false)} onRestart={() => reset()} onSpeed={setSpeed} onExit={() => onExit(state.wave)} />}
-      {!playing && <ResultModal state={state} canRevive={sim.canRevive(state)} onRevive={revive} onRestart={() => reset()} onExit={() => onExit(state.wave)} />}
+      {state.paused && playing && (
+        <PauseModal speed={state.speed} sound={settings.sound} reducedMotion={reducedMotion}
+          onSpeed={setSpeed} onSound={() => onToggle('sound')} onMotion={() => onToggle('reducedMotion')}
+          onResume={() => pause(false)} onRestart={() => reset()} onExit={() => onExit(state.wave)} />
+      )}
+      {state.status === 'won' && settlement && (
+        <WinModal settlement={settlement} time={state.time} forged={me.stats.forged} bossKills={Math.max(bossKills.current, params.has('winDemo') ? 5 : 0)}
+          reducedMotion={reducedMotion} onTriple={triple} onRestart={() => reset()} onExit={() => onExit(state.wave)} />
+      )}
+      {state.status === 'lost' && settlement && (
+        <LoseModal settlement={settlement} wave={state.wave} reason={state.loseReason ?? 'overrun'} bossPercent={bossPercent}
+          nearMiss={isNearMiss(state.wave, state.loseReason, bossPercent)} canRevive={sim.canRevive(state)} reducedMotion={reducedMotion}
+          onRevive={revive} onRestart={() => reset()} onCards={() => onExit(state.wave, 'cards')} onExit={() => onExit(state.wave)} />
+      )}
     </main>
   );
 }

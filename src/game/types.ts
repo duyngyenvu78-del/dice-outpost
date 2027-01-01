@@ -240,6 +240,8 @@ export interface SideState {
   /** Phần Xu lẻ chưa đủ 1. */
   coinFraction: number;
   hasteTime: number;
+  /** Cấp Thẻ Bài mang vào trận (chỉ bên Bạn); không có = tất cả Lv.1. */
+  cardLevels?: Record<string, number>;
 }
 
 export interface SimState {

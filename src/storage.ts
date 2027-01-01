@@ -1,18 +1,22 @@
 // Save có schema + migration. Mọi link test (TEST_FLAGS) chỉ đọc, không bao giờ ghi đè.
 
+import { CARD_MAX_LEVEL, emptyQuests, type Chest, type ChestTier, type LoginStreak, type MetaSave, type QuestEntry, type QuestState } from './game/meta.ts';
+
 export const SAVE_KEY = 'dice-outpost/save';
 /** Số schema dùng để migration; `version` là phiên bản app hiển thị cho người chơi. */
-export const SAVE_SCHEMA = 2;
+export const SAVE_SCHEMA = 3;
 export const APP_VERSION = '0.1.0';
-const TEST_FLAGS = ['debug', 'play', 'seed', 'demoBoard', 'wave', 'entry', 'intro', 'mapDemo', 'chestDemo', 'lang', 'country'];
+const TEST_FLAGS = ['debug', 'play', 'seed', 'demoBoard', 'wave', 'entry', 'intro', 'mapDemo', 'chestDemo', 'lang', 'country',
+  'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'winDemo', 'loseDemo', 'pauseDemo'];
 export const CHEST_SLOTS = 3;
 
-export type ChestTier = 'stone' | 'jade' | 'royal';
-export interface Chest {
-  tier: ChestTier;
-  state: 'locked' | 'unlocking' | 'ready';
-  /** Mốc mở xong (ms epoch), chỉ dùng khi `unlocking`. */
-  unlockAt: number;
+export type { Chest, ChestTier };
+
+export interface LastMatch {
+  wave: number;
+  won: boolean;
+  coins: number;
+  stars: number;
 }
 
 export interface Settings {
@@ -25,7 +29,7 @@ export interface Settings {
   languageOverride: string | null;
 }
 
-export interface SaveData {
+export interface SaveData extends MetaSave {
   version: string;
   schema: number;
   coins: number;
@@ -36,7 +40,7 @@ export interface SaveData {
   settings: Settings;
   bestWave: number;
   totalClears: number;
-  chests: (Chest | null)[];
+  lastMatchSummary: LastMatch | null;
   /** Ngày (YYYY-MM-DD, giờ máy) đã nhận quà miễn phí. */
   dailyGiftDay: string;
 }
@@ -62,6 +66,11 @@ export function defaultSave(): SaveData {
     // Quà mồi: 1 Rương Đá sẵn mở + 2 ô trống.
     chests: [{ tier: 'stone', state: 'ready', unlockAt: 0 }, null, null],
     dailyGiftDay: '',
+    cardLevels: {},
+    cardShards: {},
+    loginStreak: { day: 0, lastClaimDate: '', cycle: 0 },
+    quests: emptyQuests(),
+    lastMatchSummary: null,
   };
 }
 
@@ -77,13 +86,47 @@ function toChest(v: unknown): Chest | null {
   return { tier, state, unlockAt: count(v.unlockAt) };
 }
 
+const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+function toCounts(v: unknown, max = Infinity): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (isObject(v)) for (const [id, n] of Object.entries(v)) if (count(n) > 0) out[id] = Math.min(max, count(n));
+  return out;
+}
+
+function toStreak(v: unknown): LoginStreak {
+  const raw = isObject(v) ? v : {};
+  return { day: Math.min(7, count(raw.day)), lastClaimDate: text(raw.lastClaimDate), cycle: count(raw.cycle) };
+}
+
+function toEntries(v: unknown): Record<string, QuestEntry> {
+  const out: Record<string, QuestEntry> = {};
+  if (isObject(v)) for (const [id, e] of Object.entries(v)) if (isObject(e)) out[id] = { value: count(e.value), claimed: flag(e.claimed, false) };
+  return out;
+}
+
+function toQuests(v: unknown): QuestState {
+  const raw = isObject(v) ? v : {};
+  return {
+    dailyDate: text(raw.dailyDate),
+    weekKey: text(raw.weekKey),
+    daily: toEntries(raw.daily),
+    weekly: toEntries(raw.weekly),
+    dailyPoints: count(raw.dailyPoints),
+    claimedDailyMilestones: Array.isArray(raw.claimedDailyMilestones) ? raw.claimedDailyMilestones.filter((n): n is number => typeof n === 'number') : [],
+  };
+}
+
+function toSummary(v: unknown): LastMatch | null {
+  return isObject(v) ? { wave: count(v.wave), won: flag(v.won, false), coins: count(v.coins), stars: Math.min(3, count(v.stars)) } : null;
+}
+
 /** Nhận bất kỳ dữ liệu cũ/hỏng nào và trả về save hợp lệ theo schema hiện tại. */
 export function migrate(raw: unknown): SaveData {
   const base = defaultSave();
   if (!isObject(raw)) return base;
   const settings = isObject(raw.settings) ? raw.settings : {};
-  const cards: Record<string, number> = {};
-  if (isObject(raw.cards)) for (const [id, n] of Object.entries(raw.cards)) if (count(n) > 0) cards[id] = count(n);
+  const cards = toCounts(raw.cards);
   const speed = settings.speed;
   return {
     version: APP_VERSION,
@@ -105,7 +148,13 @@ export function migrate(raw: unknown): SaveData {
     totalClears: count(raw.totalClears),
     // Save cũ chưa có rương thì nhận quà mồi; đã có thì giữ nguyên (kể cả khi đã mở hết).
     chests: Array.isArray(raw.chests) ? Array.from({ length: CHEST_SLOTS }, (_, i) => toChest((raw.chests as unknown[])[i])) : base.chests,
-    dailyGiftDay: typeof raw.dailyGiftDay === 'string' ? raw.dailyGiftDay : '',
+    dailyGiftDay: text(raw.dailyGiftDay),
+    // Bản cũ lưu cấp thẻ ở `cards`.
+    cardLevels: toCounts(raw.cardLevels ?? cards, CARD_MAX_LEVEL),
+    cardShards: toCounts(raw.cardShards),
+    loginStreak: toStreak(raw.loginStreak),
+    quests: toQuests(raw.quests),
+    lastMatchSummary: toSummary(raw.lastMatchSummary),
   };
 }
 

@@ -4,6 +4,7 @@ import { nextFloat } from './rng.ts';
 import { getEnemy } from './waves.ts';
 import { getUnit } from './units.ts';
 import { UPGRADES, trackOf } from './actions.ts';
+import { cardMultiplier } from './meta.ts';
 import type { BoardCell, Enemy, Projectile, Side, SideState, SimState, UnitDef } from './types.ts';
 
 export const MAX_PROJECTILES = 160;
@@ -15,7 +16,8 @@ export function finite(value: number, fallback = 0): number {
 
 export function damageMultiplier(side: SideState, unit: UnitDef): number {
   const track = trackOf(unit.rarity);
-  return 1 + side.upgrades[track] * UPGRADES[track].bonus;
+  const card = side.cardLevels ? cardMultiplier(unit.id, side.cardLevels[unit.id]) : 1;
+  return (1 + side.upgrades[track] * UPGRADES[track].bonus) * card;
 }
 
 export function addCoins(side: SideState, amount: number): void {

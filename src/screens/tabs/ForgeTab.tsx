@@ -1,11 +1,18 @@
 import { UnitIcon } from '../../components/Icon.tsx';
+import { cardLevel } from '../../game/meta.ts';
 import { RECIPES } from '../../game/recipes.ts';
 import { t, type MessageKey } from '../../i18n/index.ts';
 import { UNIT_ROLE } from '../../meta/progress.ts';
+import type { SaveData } from '../../storage.ts';
+import { unitName } from '../../ui/Rewards.tsx';
 
-const name = (id: string) => t(`unit.${id}.name` as MessageKey);
+interface Props {
+  save: SaveData;
+  onPick: (unitId: string) => void;
+}
 
-export function ForgeList() {
+export function ForgeList({ save, onPick }: Props) {
+  const level = (id: string) => <em className="lvtag">{t('cards.level', { n: cardLevel(save, id) })}</em>;
   return (
     <ul className="forge-list">
       {RECIPES.map((recipe) => (
@@ -13,13 +20,18 @@ export function ForgeList() {
           <div className="flow">
             <div className="sources">
               {recipe.ingredients.map((id) => (
-                <figure key={id}><span className="chip-lg"><UnitIcon id={id} size={40} /></span><figcaption>{name(id)}</figcaption></figure>
+                <figure key={id}>
+                  <button className="chip-lg" onClick={() => onPick(id)} aria-label={unitName(id)}><UnitIcon id={id} size={40} />{level(id)}</button>
+                  <figcaption>{unitName(id)}</figcaption>
+                </figure>
               ))}
             </div>
             <span className="arrow" aria-hidden>➜</span>
-            <figure className="result r-mythic"><span className="medal r-mythic"><UnitIcon id={recipe.resultId} size={56} /></span></figure>
+            <button className="result medal r-mythic" onClick={() => onPick(recipe.resultId)} aria-label={unitName(recipe.resultId)}>
+              <UnitIcon id={recipe.resultId} size={56} />{level(recipe.resultId)}
+            </button>
           </div>
-          <h2>{name(recipe.resultId)} <small>{t(`role.${UNIT_ROLE[recipe.resultId]!}`)}</small></h2>
+          <h2>{unitName(recipe.resultId)} <small>{t(`role.${UNIT_ROLE[recipe.resultId]!}`)}</small></h2>
           <p>{t(`unit.${recipe.resultId}.desc` as MessageKey)}</p>
         </li>
       ))}
@@ -27,12 +39,12 @@ export function ForgeList() {
   );
 }
 
-export function ForgeTab() {
+export function ForgeTab(props: Props) {
   return (
     <div className="page">
       <h1>{t('forge.title')}</h1>
       <p className="note">{t('forge.note')}</p>
-      <ForgeList />
+      <ForgeList {...props} />
     </div>
   );
 }

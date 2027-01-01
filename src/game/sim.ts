@@ -21,6 +21,7 @@ export interface GameOptions {
   seed: number;
   aiProfile?: AiProfileId;
   aiEnabled?: boolean;
+  playerCardLevels?: Record<string, number>;
 }
 
 function newSide(): SideState {
@@ -65,6 +66,7 @@ export function createGame(options: GameOptions): SimState {
     aiEnabled: options.aiEnabled ?? true,
     aiTimer: 0.5,
   };
+  if (options.playerCardLevels) state.sides.player.cardLevels = { ...options.playerCardLevels };
   startWave(state, 1);
   return state;
 }

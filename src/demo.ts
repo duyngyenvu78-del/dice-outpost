@@ -85,8 +85,35 @@ function waveScene(state: SimState, target: number): SimEvent[] {
   return events;
 }
 
+/** Dựng sẵn kết cục: thắng wave 50, hoặc suýt thắng khi Boss còn 14% HP. */
+function resultScene(state: SimState, kind: 'win' | 'lose'): SimEvent[] {
+  waveScene(state, WAVE_COUNT);
+  state.events = [];
+  state.aiEnabled = false;
+  state.time = 14 * 60 + 27;
+  state.sides.player.stats.forged = 3;
+  if (kind === 'win') {
+    Object.assign(state, { status: 'won', boss: null, enemies: [], projectiles: [], spawnQueue: [] });
+    return [{ type: 'match_win', wave: state.wave, time: state.time }];
+  }
+  const boss = state.enemies.find((e) => e.uid === state.boss?.uid);
+  if (boss) boss.hp = boss.maxHp * 0.14;
+  state.boss!.timeLeft = 0;
+  state.projectiles = [];
+  state.status = 'lost';
+  state.loseReason = 'boss_timeout';
+  return [{ type: 'match_lose', wave: state.wave, time: state.time, reason: 'boss_timeout' }];
+}
+
 /** Trả về sự kiện cần phát lại cho lớp hình, hoặc [] nếu là trận thường. */
 export function applyTestScene(state: SimState, params: URLSearchParams): SimEvent[] {
+  if (params.has('winDemo')) return resultScene(state, 'win');
+  if (params.has('loseDemo')) return resultScene(state, 'lose');
+  if (params.has('pauseDemo')) {
+    const events = waveScene(state, 12);
+    state.paused = true;
+    return events;
+  }
   if (params.has('demoBoard')) return demoBoard(state);
   const wave = Number(params.get('wave'));
   return params.has('wave') && Number.isFinite(wave) ? waveScene(state, wave) : [];

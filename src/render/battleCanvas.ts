@@ -58,10 +58,14 @@ export class BattleRenderer {
   private last = 0;
   private texts = new Map<string, HTMLCanvasElement>();
 
+  setReducedMotion(reducedMotion: boolean): void {
+    this.effects.reduced = reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
   constructor(canvas: HTMLCanvasElement, reducedMotion = false) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false })!;
-    this.effects.reduced = reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.setReducedMotion(reducedMotion);
     this.reset();
   }
 
