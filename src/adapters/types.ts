@@ -1,7 +1,7 @@
 // Ranh giới giữa game và nền tảng phát hành. Lõi game không biết mình đang chạy ở đâu.
 
 export type PlatformName = 'web_preview' | 'crazygames' | 'poki' | 'android_play';
-export type AdPlacement = 'revive' | 'double_reward' | 'free_summon' | 'between_matches';
+export type AdPlacement = 'revive' | 'revive_knockback' | 'double_reward' | 'free_summon' | 'between_matches';
 
 export interface RewardedResult {
   /** Chỉ trao thưởng khi true. */

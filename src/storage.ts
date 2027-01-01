@@ -1,8 +1,8 @@
-// Save có version + migration. Link test (?debug= / ?play= / ?seed=) chỉ đọc, không bao giờ ghi đè.
+// Save có version + migration. Link test (?debug= / ?play= / ?seed= / ?demoBoard= / ?wave=) chỉ đọc, không bao giờ ghi đè.
 
 export const SAVE_KEY = 'dice-outpost/save';
 export const SAVE_VERSION = 1;
-const TEST_FLAGS = ['debug', 'play', 'seed'];
+const TEST_FLAGS = ['debug', 'play', 'seed', 'demoBoard', 'wave'];
 
 export interface Settings {
   sound: boolean;
