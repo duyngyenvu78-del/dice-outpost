@@ -1,4 +1,4 @@
-// Thanh men sapphire phẳng 5 tab; tab đang chọn đội huy hiệu khiên vát góc nhô nhẹ.
+// Dock điều hướng đáy 5 tab (PC nổi, mobile liền cạnh); tab đang chọn sáng đèn nền từ trong ô.
 import { GameIcon } from '../components/Icon.tsx';
 import { t } from '../i18n/index.ts';
 import type { IconName } from '../render/icons.ts';
@@ -17,10 +17,9 @@ const Tower = () => (
 
 const TABS: [Tab, IconName | null][] = [['shop', 'shop'], ['cards', 'cards'], ['home', null], ['forge', 'anvil'], ['codex', 'book']];
 
-/** `top`: PC đặt dải tab giữa Top Header thay cho thanh đáy. */
-export function BottomNav({ tab, dots = [], top = false, onTab }: { tab: Tab; dots?: Tab[]; top?: boolean; onTab: (tab: Tab) => void }) {
+export function BottomNav({ tab, dots = [], onTab }: { tab: Tab; dots?: Tab[]; onTab: (tab: Tab) => void }) {
   return (
-    <nav className={top ? 'topnav' : 'bottomnav'}>
+    <nav className="bottomnav">
       {TABS.map(([id, icon]) => (
         <button key={id} className={`tab${id === 'home' ? ' home' : ''}${id === tab ? ' on' : ''}`} aria-current={id === tab ? 'page' : undefined} onClick={() => onTab(id)}>
           <span className="emblem">{icon ? <GameIcon name={icon} size={28} /> : <Tower />}</span>

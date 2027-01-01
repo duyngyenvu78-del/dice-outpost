@@ -304,7 +304,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
 
   const pickAlly = (id: AiProfileId) => update((s) => { s.selectedAiProfile = id; });
   const nav = (
-    <BottomNav top={wide} tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]}
+    <BottomNav tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]}
       onTab={(next) => { setTab(next); setToast(''); if (next === 'shop' && (flash || vipDot)) setSection(flash ? 'featured' : 'perks'); }} />
   );
   const bot = <div className="bot-slot"><AllyPill value={save.selectedAiProfile} onPick={pickAlly} /></div>;
@@ -318,7 +318,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
           <small title={t('res.record')}>W{save.bestWave}</small>
         </button>
         {wide && <div className="who">{t('lobby.best', { n: save.bestWave })}</div>}
-        {wide && nav}
+        {wide && <div className="brand"><FitText text={t('app.title')} /></div>}
         <div className="vaults">
           {([
             ['coin', 'coins', 'res.coins', shownCoins, () => openShop('currency')],
@@ -415,7 +415,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
       {tab === 'codex' && <CodexTab save={save} onPick={setCard} />}
 
       {toast && <div className="lobby-toast" role="status">{toast}</div>}
-      {!wide && nav}
+      {nav}
 
       {map && <StageMapModal save={save} mascot={loadout.mascot} initialView={atlas} onSortie={() => onSortie()} onClose={() => setMap(false)} onAiProfile={pickAlly}
         onClaim={(source, n) => { earn(source, (s) => claimStage(s, n)); }} />}
