@@ -20,6 +20,7 @@ import { browserStore, isReadOnlySession, loadSave, writeSave, type SaveData } f
 import { setMythicLook } from './render/unitArt.ts';
 import { FX_DEMOS } from './ui/fxDemo.ts';
 import { SettingsModal } from './ui/SettingsModal.tsx';
+import { StarSky } from './art/StarSky.tsx';
 import { RewardFxProvider } from './ui/RewardFxProvider.tsx';
 import { SHOP_TABS, } from './screens/tabs/ShopTab.tsx';
 import { WARDROBE_TABS, type WardrobeTab } from './ui/WardrobeModal.tsx';
@@ -272,7 +273,8 @@ export default function App() {
 
   return withFx(
     <div className={shellClass}>
-      <div className={`stage${screen === 'entry' ? ' wide' : ''}`}>
+      <StarSky />
+      <div className={`stage${screen === 'entry' ? ' wide' : ''}${screen === 'lobby' ? ' desk-lobby' : ''}`}>
         {screen === 'entry' && (
           <EntryGate locale={locale} override={save.settings.languageOverride} soundOn={save.settings.sound}
             onSound={() => update((s) => { const on = !s.settings.sound; s.settings.sound = on; s.settings.music = on; })}

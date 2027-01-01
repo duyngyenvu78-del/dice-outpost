@@ -1,5 +1,6 @@
 // Màn chiến đấu: vòng lặp game, thao tác chuột/cảm ứng, HUD và 2 cánh tiện ích PC.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { StarSky } from '../art/StarSky.tsx';
 import { adapter } from '../adapters/platform.ts';
 import { adPaid, watchAd } from '../ui/purchase.ts';
 import type { Loadout, Perks } from '../game/shop.ts';
@@ -401,6 +402,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
 
   return (
     <main className="screen">
+      <StarSky />
       <aside className="wing">
         <section className="frame panel">
           <h2><GameIcon name="anvil" size={26} />{t('battle.recipesTitle')}</h2>

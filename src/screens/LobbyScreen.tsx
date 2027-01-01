@@ -6,7 +6,7 @@ import type { AdPlacement, PurchaseResult } from '../adapters/types.ts';
 import { adPaid, applyPaid, watchAd } from '../ui/purchase.ts';
 import { TRIAL_GEMS, boostSpeed, breakPiggyByAd, buyBundleWithGems, buyPack, buySpin, supplyWait, unlockWithGems, type GemUnlock } from '../game/f2p.ts';
 import { buyRecipeChest, RECIPE_CHEST } from '../game/bazaar.ts';
-import { anyStageClaimable, claimStage } from '../game/stages.ts';
+import { BOSS_DOSSIER, anyStageClaimable, claimStage } from '../game/stages.ts';
 import { RECIPES } from '../game/recipes.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { AvatarFrame } from '../art/AvatarFrame.tsx';
@@ -42,7 +42,8 @@ import { WaveFundModal } from '../ui/WaveFundModal.tsx';
 import { LoginRewardModal } from '../ui/LoginRewardModal.tsx';
 import { OutpostDock } from '../ui/OutpostDock.tsx';
 import { QuestsModal } from '../ui/QuestsModal.tsx';
-import { StageMapModal, type AtlasView } from '../ui/StageMapModal.tsx';
+import { StageMapModal, foeUrl, type AtlasView } from '../ui/StageMapModal.tsx';
+import { useWide } from '../ui/useWide.ts';
 import { VaultModal } from '../ui/VaultModal.tsx';
 import { WheelModal } from '../ui/WheelModal.tsx';
 import { CardsTab } from './tabs/CardsTab.tsx';
@@ -89,6 +90,10 @@ const ALLY_ORDER = ['myth_glacier_king', 'myth_solar_alchemist', 'myth_dice_sove
 export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab = 'home', initialPopup = null, initialOpening, initialRelics = false, initialSection = 'featured', initialPass = false, initialWardrobe = null, fxDemo, onSettings, onSortie }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [map, setMap] = useState(mapOpen);
+  /** Tab của Bản Đồ khi mở từ nút Hồ Sơ Boss (PC). */
+  const [atlas, setAtlas] = useState<AtlasView | undefined>(mapView);
+  const wide = useWide();
+  const openMap = (view: AtlasView = 'orbit') => { setAtlas(view); setMap(true); };
   /** Công thức chọn cho Rương Định Hướng. */
   const [recipe, setRecipe] = useState(RECIPES[0]!.id);
   const [recipeChest, setRecipeChest] = useState(false);
@@ -295,6 +300,8 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
   const shownGems = useHudValue('gems', save.gems);
   const shownKeys = useHudValue('keys', keyCount(save));
 
+  const nextBoss = BOSS_DOSSIER.find((b) => b.wave > save.bestWave) ?? BOSS_DOSSIER[BOSS_DOSSIER.length - 1]!;
+
   const pickAlly = (id: AiProfileId) => update((s) => { s.selectedAiProfile = id; });
 
   return (
@@ -305,6 +312,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
           {perks.level > 0 && <i className={`medal-lv lv${perks.level}`}>{perks.level}</i>}
           <small title={t('res.record')}>W{save.bestWave}</small>
         </button>
+        {wide && <div className="who"><b>{t('lobby.mascot')}</b><small>{t('lobby.best', { n: save.bestWave })}</small></div>}
         <div className="vaults">
           {([
             ['coin', 'coins', 'res.coins', shownCoins, () => openShop('currency')],
@@ -324,8 +332,8 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
       {tab === 'home' && (
         <div className="home-page">
           <div className="isle">
-            <IsleScene pip={loadout.mascot} dice={loadout.dice} allies={allies} mascotLabel={t('lobby.mascot')} diceLabel={t('wardrobe.title')} onPick={setWardrobe} />
-            <button className="stage-tag" onClick={() => setMap(true)}>
+            <IsleScene pip={loadout.mascot} dice={loadout.dice} allies={allies} bare={wide} mascotLabel={t('lobby.mascot')} diceLabel={t('wardrobe.title')} onPick={setWardrobe} />
+            <button className="stage-tag" onClick={() => openMap()}>
               {anyStageClaimable(save) && <i className="dot" />}
               <GameIcon name="compass" size={30} />
               <span className="txt">
@@ -335,6 +343,12 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
                 </span>
               </span>
               <span className="chev" aria-hidden>›</span>
+              {wide && (
+                <span className="nextboss">
+                  <img src={foeUrl(nextBoss.id, nextBoss.kind)} alt="" />
+                  <span><small>{t('lobby.nextBoss')} · {t('map.wave', { n: nextBoss.wave })}</small><b>{t(`enemy.${nextBoss.id}` as MessageKey)}</b></span>
+                </span>
+              )}
             </button>
             <nav className="rail">
               <button onClick={() => setPopup('days')}>
@@ -352,6 +366,11 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
               <button className="fund-entry" onClick={() => setPopup('fund')}>
                 <GameIcon name="trophy" size={28} /><FitText text={t('lobby.fund')} />{anyFundClaimable(save) && <i className="dot" />}
               </button>
+              {wide && (
+                <button className="dossier-entry" onClick={() => openMap('bosses')}>
+                  <GameIcon name="skull" size={28} /><FitText text={t('map.bosses')} />
+                </button>
+              )}
             </nav>
             <div className="bot-slot"><AllyPill value={save.selectedAiProfile} onPick={pickAlly} /></div>
             {flash && (
@@ -368,8 +387,8 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
                 <span className="txt"><FitText text={t('lobby.sortie')} /><small><FitText text={t('lobby.best', { n: save.bestWave })} /></small></span>
               </CtaButton>
             </div>
-            <button className="side-card" onClick={() => setMap(true)}>
-              <span><GameIcon name="compass" size={30} /><FitText text={t('map.title')} /></span>
+            <button className="side-card" onClick={() => (wide ? setWardrobe('combo') : openMap())}>
+              <span><GameIcon name={wide ? 'wardrobe' : 'compass'} size={30} /><FitText text={t(wide ? 'wardrobe.title' : 'map.title')} /></span>
             </button>
           </div>
 
@@ -391,7 +410,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
       {toast && <div className="lobby-toast" role="status">{toast}</div>}
       <BottomNav tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]} onTab={(next) => { setTab(next); setToast(''); if (next === 'shop' && (flash || vipDot)) setSection(flash ? 'featured' : 'perks'); }} />
 
-      {map && <StageMapModal save={save} mascot={loadout.mascot} initialView={mapView} onSortie={() => onSortie()} onClose={() => setMap(false)} onAiProfile={pickAlly}
+      {map && <StageMapModal save={save} mascot={loadout.mascot} initialView={atlas} onSortie={() => onSortie()} onClose={() => setMap(false)} onAiProfile={pickAlly}
         onClaim={(source, n) => { earn(source, (s) => claimStage(s, n)); }} />}
       {recipeChest && (
         <ChestOpenModal tier="jade" title={t('gacha.recipe')} save={save} onClose={() => setRecipeChest(false)}

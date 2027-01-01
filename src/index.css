@@ -18,28 +18,11 @@ button:disabled { cursor: default; }
 .icon { display: inline-block; vertical-align: middle; flex: none; pointer-events: none; }
 ul { list-style: none; }
 
-/* Nền đá phiến chàm–ngọc lam, đèn lồng và bụi vàng */
+/* Khung trận: nền sao do art/StarSky.tsx vẽ (màu chàm ở citadel.css) */
 .screen {
   position: relative; height: 100%; height: 100dvh; display: grid; justify-content: center;
   grid-template-columns: minmax(0, 480px); grid-template-rows: minmax(0, 1fr);
-  background:
-    radial-gradient(circle at 50% 45%, rgb(70 190 180 / 0.28), transparent 45%),
-    radial-gradient(circle at 8% 18%, rgb(255 190 80 / 0.22), transparent 16%),
-    radial-gradient(circle at 92% 78%, rgb(255 190 80 / 0.2), transparent 18%),
-    repeating-linear-gradient(0deg, transparent 0 62px, rgb(0 0 0 / 0.22) 62px 65px),
-    repeating-linear-gradient(90deg, transparent 0 118px, rgb(0 0 0 / 0.14) 118px 121px),
-    linear-gradient(160deg, #1d3a48, #122730 55%, #1a1f3c);
 }
-.screen::before {
-  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.55;
-  background-image:
-    radial-gradient(circle, #ffdf8a 1px, transparent 2.2px),
-    radial-gradient(circle, #ffd066 0.8px, transparent 1.8px);
-  background-size: 173px 149px, 97px 131px;
-  background-position: 20px 30px, 70px 5px;
-  animation: dust 24s linear infinite;
-}
-@keyframes dust { to { background-position: 20px -268px, 70px -257px; } }
 
 .phone { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #14264a; box-shadow: 0 0 40px rgb(0 0 0 / 0.55); }
 .wing { display: none; }
