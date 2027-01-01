@@ -1,10 +1,10 @@
 // Diorama Canvas 2D. Chỉ ĐỌC SimState / SimEvent, không bao giờ sửa trạng thái trận.
-import { AI_PROFILES } from '../game/ai.ts';
 import { canMerge } from '../game/actions.ts';
 import { CELL_COUNT, COLS, LANE, LANE_LENGTH, ROWS, cellPosition, pathPoint } from '../game/path.ts';
 import { getUnit } from '../game/units.ts';
-import { getEnemy } from '../game/waves.ts';
-import type { AiEmote, Enemy, Projectile, Side, SimEvent, SimState, UnitDef } from '../game/types.ts';
+import { getEnemy, getWave } from '../game/waves.ts';
+import { t, type MessageKey } from '../i18n/index.ts';
+import type { Enemy, Projectile, Side, SimEvent, SimState, UnitDef } from '../game/types.ts';
 import { buildBackground, type View } from './background.ts';
 import { star, type Ctx } from './draw.ts';
 import { Effects } from './effects.ts';
@@ -27,9 +27,6 @@ const SHOT_COLOR: Record<string, string> = {
   obsidian_hammer: '#c27bff', sun_dialer: '#ffd45a', ember_piper: '#ff8a1f', chronos_owl: '#ffe08a',
   magma_anvil: '#ff6a1f', silver_gambit: '#f4fbff', myth_tempest_rook: '#a8d8ff', myth_glacier_king: '#bff3ff',
   myth_solar_alchemist: '#fff1a8', myth_dice_sovereign: '#ff5a66',
-};
-const EMOTE_TEXT: Record<AiEmote, string> = {
-  lucky_pull: 'Vận đỏ quá!', forged_mythic: 'Rèn được Thần rồi!', danger_cap: 'Quái đông quá!', boss_down: 'Hạ Boss rồi!',
 };
 
 interface CellAnim {
@@ -61,10 +58,10 @@ export class BattleRenderer {
   private last = 0;
   private texts = new Map<string, HTMLCanvasElement>();
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, reducedMotion = false) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false })!;
-    this.effects.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.effects.reduced = reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.reset();
   }
 
@@ -140,7 +137,7 @@ export class BattleRenderer {
           fx.add({ kind: 'ring', x: p.x, y: p.y, start: now + 0.45, dur: 0.5, color: GOLD, radius: 1.1 });
           fx.burst(p.x, p.y, GOLD, 20, 3);
           this.anim(e.side, e.cell).drop = now + 0.5;
-          if (e.side === 'player' && e.pity) fx.popup(p.x, p.y - 0.4, 'BẢO HIỂM!', GOLD, null, true);
+          if (e.side === 'player' && e.pity) fx.popup(p.x, p.y - 0.4, t('fx.pity'), GOLD, null, true);
           break;
         }
         case 'gamble_miss': {
@@ -148,7 +145,7 @@ export class BattleRenderer {
           fx.add({ kind: 'die', x: 3, y: 7.4, start: now, dur: 0.75, face: 1, size: 0.95, hit: false });
           fx.burst(3, 7.4, 'rgba(150,145,150,0.85)', 16, 1.4, 0.16, -0.6);
           if (e.coins) fx.popup(3, 7, `+${e.coins}`, '#ffe07a', 'coin', true);
-          else fx.popup(3, 7, 'Xịt! Được 1 quân', '#e8eef3', null, true);
+          else fx.popup(3, 7, t('fx.miss'), '#e8eef3', null, true);
           break;
         }
         case 'forge_mythic': {
@@ -159,7 +156,7 @@ export class BattleRenderer {
           fx.burst(p.x, p.y, '#ffe9a0', 44, 4);
           this.anim(e.side, e.cell).drop = now + 0.16;
           if (e.side === 'player') {
-            this.banner = { text: 'THẦN THOẠI XUẤT TRẬN!', start: now };
+            this.banner = { text: t('fx.mythic'), start: now };
             if (!fx.reduced) {
               this.shakeUntil = now + 0.35;
               this.hitStopUntil = now + 0.13;
@@ -170,17 +167,17 @@ export class BattleRenderer {
         case 'dice_roll': {
           const y = e.side === 'player' ? 6.3 : 2.7;
           const face = e.outcome === 'nuke' ? 6 : e.outcome === 'haste' ? 4 : 5;
-          const label = e.outcome === 'nuke' ? 'NỔ BẠO KÍCH!' : e.outcome === 'haste' ? 'TĂNG TỐC!' : 'MƯA XU & ĐÁ!';
+          const label = t(`fx.${e.outcome}`);
           fx.add({ kind: 'die', x: 3, y, start: now, dur: 1.3, face, size: 1.5, hit: true });
           fx.add({ kind: 'ring', x: 3, y, start: now + 0.75, dur: 0.6, color: RARITY.mythic.main, radius: 3.4 });
           fx.popup(3, y - 0.7, label, '#ffe07a', null, true);
           break;
         }
         case 'boss_spawn':
-          this.banner = { text: e.mini ? `MINI-BOSS · ${getEnemy(e.enemyId).name}` : `BOSS · ${getEnemy(e.enemyId).name}`, start: now };
+          this.banner = { text: `${e.mini ? 'MINI-BOSS' : 'BOSS'} · ${t(`enemy.${e.enemyId}` as MessageKey)}`, start: now };
           break;
         case 'boss_clear': {
-          this.banner = { text: 'HẠ GỤC THỦ LĨNH!', start: now };
+          this.banner = { text: t('fx.bossDown'), start: now };
           for (let i = 0; i < 10; i++) {
             fx.add({ kind: 'flyer', x: 3 + (Math.random() - 0.5) * 2, y: 4.5, tx: i % 2 ? 5.6 : 4.2, ty: -0.6, start: now + i * 0.06, dur: 0.75, icon: i % 2 ? 'stone' : 'coin' });
           }
@@ -188,7 +185,7 @@ export class BattleRenderer {
           break;
         }
         case 'bounty_complete':
-          if (e.side === 'player') fx.popup(3, 9, 'Xong nhiệm vụ!', '#8dffcf', null, true);
+          if (e.side === 'player') fx.popup(3, 9, t('fx.bounty'), '#8dffcf', null, true);
           break;
         case 'upgrade': {
           if (e.side !== 'player') break;
@@ -210,12 +207,12 @@ export class BattleRenderer {
           break;
         }
         case 'ai_emote':
-          this.emote = { text: EMOTE_TEXT[e.emote], start: now };
+          this.emote = { text: t(`emote.${e.emote}`), start: now };
           break;
         case 'revive':
           this.enemyMemo.clear();
           fx.add({ kind: 'ring', x: 3, y: 4.5, start: now, dur: 0.9, color: '#9defff', radius: 5 });
-          this.banner = { text: 'ĐẨY LÙI & ĐÓNG BĂNG!', start: now };
+          this.banner = { text: t('fx.revive'), start: now };
           break;
         default:
           break;
@@ -247,7 +244,7 @@ export class BattleRenderer {
     const key = `${theme.name}|${state.aiProfile}|${v.width}x${v.height}@${v.dpr}`;
     if (!this.background || key !== this.backgroundKey) {
       this.backgroundKey = key;
-      this.background = buildBackground(v, theme, { ally: `Đồng Đội · ${AI_PROFILES[state.aiProfile].name}`, player: 'Bàn Của Bạn' });
+      this.background = buildBackground(v, theme, { ally: t('fx.allyBoard', { name: t(`ai.${state.aiProfile}`) }), player: t('fx.yourBoard') });
     }
     this.trackShots(state, now);
 
@@ -326,9 +323,8 @@ export class BattleRenderer {
   }
 
   private drawIsland(c: Ctx, state: SimState): void {
-    const theme = stageTheme(state.wave);
-    this.worldText(c, theme.name.toUpperCase(), 3, 4.34, 0.27, '#fff3d6');
-    const sub = state.freezeTime > 0 ? 'QUÁI ĐÓNG BĂNG' : state.spawnQueue.length ? `Còn ${state.spawnQueue.length} quái đang tới` : 'Giữ vững tiền đồn!';
+    this.worldText(c, t(`stage.${getWave(state.wave).stage}` as MessageKey).toUpperCase(), 3, 4.34, 0.27, '#fff3d6');
+    const sub = state.freezeTime > 0 ? t('fx.frozen') : state.spawnQueue.length ? t('fx.incoming', { n: state.spawnQueue.length }) : t('fx.hold');
     this.worldText(c, sub, 3, 4.7, 0.23, '#d6fff6');
   }
 

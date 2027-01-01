@@ -1,8 +1,7 @@
 // "Nhật Ký May Rủi": chỉ giữ các pha đáng kể, mỗi dòng kèm icon cùng nét vẽ với sân.
-import { BOUNTIES } from './game/bounties.ts';
 import { getUnit } from './game/units.ts';
-import { getEnemy } from './game/waves.ts';
 import type { Side, SimEvent, UnitRarity } from './game/types.ts';
+import { t, type MessageKey } from './i18n/index.ts';
 import type { IconName } from './render/icons.ts';
 
 export interface FeedEntry {
@@ -15,34 +14,35 @@ export interface FeedEntry {
 
 type Line = Omit<FeedEntry, 'id'>;
 
-const who = (side: Side) => (side === 'player' ? 'Bạn' : 'Đồng Đội');
-const EMOTES = { lucky_pull: 'Vận đỏ quá!', forged_mythic: 'Rèn được Thần rồi!', danger_cap: 'Quái đông quá!', boss_down: 'Hạ Boss rồi!' };
-const DICE = { nuke: 'nổ bạo kích', haste: 'tăng tốc toàn sân', jackpot: 'mưa Xu & Đá' };
+const who = (side: Side) => t(side === 'player' ? 'feed.you' : 'feed.ally');
+const unitName = (id: string) => t(`unit.${id}.name` as MessageKey);
+const enemyName = (id: string) => t(`enemy.${id}` as MessageKey);
 
 export function feedLine(e: SimEvent): Line | null {
   const unitLine = (unitId: string, text: string): Line => ({ unitId, text, tone: getUnit(unitId).rarity });
+  const sided = (key: MessageKey, side: Side, unitId: string) => unitLine(unitId, t(key, { who: who(side), unit: unitName(unitId) }));
   switch (e.type) {
     case 'summon': {
       const rarity = getUnit(e.unitId).rarity;
       if (rarity === 'common' || (e.side === 'ally' && rarity === 'rare')) return null;
-      return unitLine(e.unitId, `${who(e.side)} triệu hồi ${getUnit(e.unitId).name}`);
+      return sided('feed.summon', e.side, e.unitId);
     }
-    case 'merge': return unitLine(e.unitId, `${who(e.side)} hợp nhất ra ${getUnit(e.unitId).name}`);
-    case 'gamble_hit': return unitLine(e.unitId, `${who(e.side)} cược trúng ${getUnit(e.unitId).name}${e.pity ? ' (bảo hiểm)' : ''}`);
+    case 'merge': return sided('feed.merge', e.side, e.unitId);
+    case 'gamble_hit': return sided(e.pity ? 'feed.gamblePity' : 'feed.gamble', e.side, e.unitId);
     case 'gamble_miss':
       if (e.side !== 'player') return null;
-      return { icon: 'die', tone: 'info', text: e.unitId ? `Cược xịt, nhận ${getUnit(e.unitId).name}` : `Cược xịt, hoàn ${e.coins} Xu` };
-    case 'forge_mythic': return unitLine(e.unitId, `${who(e.side)} RÈN ${getUnit(e.unitId).name}!`);
-    case 'dice_roll': return { icon: 'die', tone: 'mythic', text: `Xúc xắc của ${who(e.side)}: ${DICE[e.outcome]}` };
-    case 'boss_spawn': return { icon: 'anvil', tone: 'danger', text: `${e.mini ? 'Mini-Boss' : 'Boss'} ${getEnemy(e.enemyId).name} xuất hiện` };
-    case 'boss_clear': return { icon: 'trophy', tone: 'legendary', text: `Hạ ${getEnemy(e.enemyId).name}` };
+      return { icon: 'die', tone: 'info', text: e.unitId ? t('feed.missUnit', { unit: unitName(e.unitId) }) : t('feed.missCoins', { n: e.coins }) };
+    case 'forge_mythic': return sided('feed.forge', e.side, e.unitId);
+    case 'dice_roll': return { icon: 'die', tone: 'mythic', text: t('feed.dice', { who: who(e.side), result: t(`feed.${e.outcome}`) }) };
+    case 'boss_spawn': return { icon: 'anvil', tone: 'danger', text: t(e.mini ? 'feed.miniSpawn' : 'feed.bossSpawn', { name: enemyName(e.enemyId) }) };
+    case 'boss_clear': return { icon: 'trophy', tone: 'legendary', text: t('feed.bossClear', { name: enemyName(e.enemyId) }) };
     case 'bounty_complete':
       if (e.side !== 'player') return null;
-      return { icon: 'scroll', tone: 'info', text: `Xong "${BOUNTIES.find((b) => b.id === e.bountyId)?.name}"` };
-    case 'ai_emote': return { icon: 'book', tone: 'info', text: `Đồng Đội: ${EMOTES[e.emote]}` };
-    case 'wave_start': return e.wave % 10 === 1 && e.wave > 1 ? { icon: 'up', tone: 'info', text: `Sang chặng ${e.stage} · wave ${e.wave}` } : null;
-    case 'cap_warning': return { icon: 'broken', tone: 'danger', text: `${e.level === 'critical' ? 'NGUY KỊCH' : 'Cảnh báo'}: ${e.alive}/100 quái` };
-    case 'revive': return { icon: 'stone', tone: 'rare', text: `Đẩy lùi & đóng băng, xóa ${e.removed} quái` };
+      return { icon: 'scroll', tone: 'info', text: t('feed.bounty', { name: t(`bounty.${e.bountyId}.name` as MessageKey) }) };
+    case 'ai_emote': return { icon: 'book', tone: 'info', text: t('feed.emote', { text: t(`emote.${e.emote}`) }) };
+    case 'wave_start': return e.wave % 10 === 1 && e.wave > 1 ? { icon: 'up', tone: 'info', text: t('feed.stage', { stage: e.stage, wave: e.wave }) } : null;
+    case 'cap_warning': return { icon: 'broken', tone: 'danger', text: t(e.level === 'critical' ? 'feed.critical' : 'feed.warning', { n: e.alive }) };
+    case 'revive': return { icon: 'stone', tone: 'rare', text: t('feed.revive', { n: e.removed }) };
     default: return null;
   }
 }

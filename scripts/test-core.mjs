@@ -9,6 +9,13 @@ import { RECIPES, recipeProgress } from '../src/game/recipes.ts';
 import * as sim from '../src/game/sim.ts';
 import { AI_PROFILES, aiThink } from '../src/game/ai.ts';
 import { defaultSave, isReadOnlySession, loadSave, migrate, writeSave, SAVE_KEY } from '../src/storage.ts';
+import { UNITS } from '../src/game/units.ts';
+import { ENEMIES } from '../src/game/waves.ts';
+import geo from '../api/geo.ts';
+import { resolveLocale } from '../src/i18n/detect.ts';
+import { LOCALES } from '../src/i18n/index.ts';
+import { awardChest, formatCountdown, openChest, startUnlock } from '../src/meta/chests.ts';
+import { UNIT_ROLE, claimGift, currentStage, exchangeGems, stageStatus } from '../src/meta/progress.ts';
 
 const game = (seed = 1) => sim.createGame({ seed, aiEnabled: false });
 const put = (state, index, unitId, count = 1) => {
@@ -403,8 +410,9 @@ test('storage: mặc định sạch, migration an toàn với dữ liệu hỏng
   assert.equal(old.coins, 50);
   assert.deepEqual(old.skins, ['a']);
   assert.equal(old.bestWave, 12);
-  assert.deepEqual(old.settings, { sound: false, music: true, vibration: true, speed: 3 });
-  assert.equal(old.version, 1);
+  assert.deepEqual(old.settings, { sound: false, music: true, vibration: true, speed: 3, reducedMotion: false, languageOverride: null });
+  assert.equal(old.version, '0.1.0');
+  assert.equal(old.schema, 2);
 });
 
 test('storage: ?debug / ?play / ?seed không ghi đè save; save bản mới hơn được giữ', () => {
@@ -418,6 +426,114 @@ test('storage: ?debug / ?play / ?seed không ghi đè save; save bản mới hơ
   const store = memoryStore(original);
   assert.equal(writeSave(store, { ...defaultSave(), coins: 5 }, ''), true);
   assert.equal(loadSave(store).coins, 5);
-  const future = memoryStore(JSON.stringify({ version: 99, coins: 1 }));
+  const future = memoryStore(JSON.stringify({ schema: 99, coins: 1 }));
   assert.equal(writeSave(future, defaultSave(), ''), false);
+});
+
+// ---- i18n, điều hướng, meta ngoài trận ----
+
+const LOCALE_IDS = ['vi', 'en', 'ja', 'ko', 'zh-CN', 'zh-TW', 'th', 'id', 'es', 'pt', 'fr', 'de'];
+const dict = Object.fromEntries(await Promise.all(LOCALE_IDS.map(async (l) => [l, (await import(`../src/i18n/locales/${l}.ts`)).default])));
+
+test('i18n: đúng 12 locale, không có ru, key khớp 100%, không key rỗng, đủ tham số', () => {
+  const files = readdirSync(new URL('../src/i18n/locales/', import.meta.url)).map((f) => f.replace('.ts', '')).sort();
+  assert.deepEqual(files, [...LOCALE_IDS].sort());
+  assert.ok(!files.includes('ru'));
+  assert.deepEqual([...LOCALES].sort(), files);
+  const keys = Object.keys(dict.vi).sort();
+  const slots = (text) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+  for (const id of LOCALE_IDS) {
+    assert.deepEqual(Object.keys(dict[id]).sort(), keys, id);
+    for (const key of keys) {
+      assert.ok(dict[id][key].trim(), `${id}.${key} rỗng`);
+      assert.equal(slots(dict[id][key]), slots(dict.vi[key]), `${id}.${key} lệch tham số`);
+    }
+  }
+});
+
+test('i18n: dữ liệu game nào cũng có bản dịch', () => {
+  const need = [
+    ...UNITS.flatMap((u) => [`unit.${u.id}.name`, `unit.${u.id}.desc`]),
+    ...ENEMIES.filter((e) => e.kind === 'boss' || e.kind === 'miniboss').map((e) => `enemy.${e.id}`),
+    ...BOUNTIES.flatMap((b) => [`bounty.${b.id}.name`, `bounty.${b.id}.desc`]),
+    ...Object.keys(AI_PROFILES).map((id) => `ai.${id}`),
+  ];
+  for (const key of need) assert.ok(dict.vi[key], key);
+  for (const unit of UNITS) assert.ok(UNIT_ROLE[unit.id], `thiếu vai trò ${unit.id}`);
+});
+
+test('Không hardcode tiếng Việt ngoài file ngôn ngữ (UI và canvas)', () => {
+  const vietnamese = /[ăâđêôơưàảãạằắẳẵặầấẩẫậèẻẽẹềếểễệìỉĩịòỏõọồốổỗộờớởỡợùủũụừứửữựỳỷỹỵ]/i;
+  const src = new URL('../src/', import.meta.url);
+  const files = readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.tsx') || /^(render[\\/](battleCanvas|background|effects)|eventText)/.test(f));
+  assert.ok(files.length > 10);
+  for (const file of files) {
+    const code = readFileSync(new URL(file.replaceAll('\\', '/'), src), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    const hit = code.split('\n').find((line) => vietnamese.test(line));
+    assert.equal(hit, undefined, `${file}: ${hit}`);
+  }
+});
+
+test('Nhận diện ngôn ngữ: URL → đã lưu → geo → múi giờ → navigator → en', () => {
+  const base = { search: '', saved: null, geo: '', timezone: '', languages: [] };
+  assert.equal(resolveLocale({ ...base, search: '?country=DE', saved: 'ja', geo: 'VN' }), 'de');
+  assert.equal(resolveLocale({ ...base, search: '?lang=zh-TW&country=DE' }), 'zh-TW');
+  assert.equal(resolveLocale({ ...base, saved: 'ja', geo: 'VN' }), 'ja');
+  assert.equal(resolveLocale({ ...base, saved: 'ru', geo: 'TH' }), 'th');
+  assert.equal(resolveLocale({ ...base, geo: 'JP', timezone: 'Europe/Berlin' }), 'ja');
+  assert.equal(resolveLocale({ ...base, timezone: 'Asia/Ho_Chi_Minh', languages: ['en-US'] }), 'vi');
+  assert.equal(resolveLocale({ ...base, languages: ['ru-RU', 'zh-Hant-HK'] }), 'zh-TW');
+  assert.equal(resolveLocale({ ...base, languages: ['ru-RU'] }), 'en');
+});
+
+test('/api/geo: trả mã quốc gia từ header CDN, thiếu thì rỗng', async () => {
+  const ask = async (headers) => (await geo(new Request('https://x/api/geo', { headers }))).json();
+  assert.deepEqual(await ask({ 'x-vercel-ip-country': 'VN' }), { country: 'VN' });
+  assert.deepEqual(await ask({ 'cf-ipcountry': 'DE' }), { country: 'DE' });
+  assert.deepEqual(await ask({}), { country: '' });
+});
+
+test('storage: save cũ nhận rương quà, giữ dữ liệu; link test sảnh không ghi', () => {
+  const old = migrate({ version: 1, coins: 9, seenIntro: true });
+  assert.equal(old.coins, 9);
+  assert.equal(old.seenIntro, true);
+  assert.deepEqual(old.chests, defaultSave().chests);
+  assert.deepEqual(migrate({ chests: [null, null, null] }).chests, [null, null, null]);
+  assert.deepEqual(migrate({ chests: [{ tier: 'x' }, 5] }).chests, [null, null, null]);
+  for (const flag of ['entry', 'intro', 'mapDemo', 'chestDemo', 'lang', 'country', 'demoBoard', 'wave', 'debug']) {
+    const store = memoryStore();
+    assert.equal(writeSave(store, defaultSave(), `?${flag}=1`), false, flag);
+    assert.equal(store.map.size, 0);
+  }
+});
+
+test('rương: mở quà, đếm giờ từng cái một, thưởng theo wave', () => {
+  const save = defaultSave();
+  assert.deepEqual(openChest(save, 0, 0), { coins: 60, gems: 2 });
+  assert.equal(openChest(save, 0, 0), null);
+  assert.equal(save.coins, 60);
+  assert.equal(awardChest(save, 9, false), null);
+  assert.equal(awardChest(save, 10, false), 'stone');
+  assert.equal(awardChest(save, 50, true), 'royal');
+  assert.equal(startUnlock(save, 0, 1000), true);
+  assert.equal(startUnlock(save, 1, 1000), false);
+  assert.equal(openChest(save, 0, 1000), null);
+  assert.equal(startUnlock(save, 1, 1000 + 15 * 60_000), true);
+  assert.ok(openChest(save, 0, 1000 + 15 * 60_000));
+  assert.equal(formatCountdown((42 * 60 + 18) * 1000), '42:18');
+});
+
+test('chặng, quà ngày, đổi Đá', () => {
+  assert.deepEqual([1, 2, 3, 4].map((s) => stageStatus(s, 23, 0)), ['cleared', 'cleared', 'current', 'locked']);
+  assert.equal(stageStatus(1, 10, 0), 'current');
+  assert.equal(stageStatus(5, 50, 1), 'cleared');
+  assert.equal(currentStage(0, 0), 1);
+  const save = defaultSave();
+  assert.equal(exchangeGems(save), false);
+  assert.equal(claimGift(save, '2027-01-01'), true);
+  assert.equal(claimGift(save, '2027-01-01'), false);
+  assert.equal(claimGift(save, '2026-12-31'), false);
+  assert.deepEqual([save.coins, save.gems], [50, 1]);
+  assert.equal(exchangeGems(save), true);
+  assert.deepEqual([save.coins, save.gems], [90, 0]);
 });

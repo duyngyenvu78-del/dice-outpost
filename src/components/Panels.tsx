@@ -5,6 +5,7 @@ import * as sim from '../game/sim.ts';
 import type { SideState, UpgradeTrack } from '../game/types.ts';
 import { getUnit } from '../game/units.ts';
 import type { FeedEntry } from '../eventText.ts';
+import { t, type MessageKey } from '../i18n/index.ts';
 import { GameIcon, UnitIcon } from './Icon.tsx';
 
 export function RecipeList({ side, playing, onForge }: { side: SideState; playing: boolean; onForge: (id: string) => void }) {
@@ -17,13 +18,13 @@ export function RecipeList({ side, playing, onForge }: { side: SideState; playin
           <div key={recipe.id} className={`recipe${ready ? ' ready' : ''}`}>
             <div className="medal r-mythic"><UnitIcon id={result.id} size={52} /></div>
             <div className="recipe-body">
-              <b>{result.name}</b>
+              <b>{t(`unit.${result.id}.name` as MessageKey)}</b>
               <div className="ingredients">
                 {recipe.ingredients.map((id) => {
                   const unit = getUnit(id);
                   const have = countUnit(side.board, id) > 0;
                   return (
-                    <span key={id} className={`chip r-${unit.rarity}${have ? '' : ' dim'}`} title={`${unit.name}${have ? '' : ' (thiếu)'}`}>
+                    <span key={id} className={`chip r-${unit.rarity}${have ? '' : ' dim'}`} title={`${t(`unit.${id}.name` as MessageKey)}${have ? '' : ` (${t('battle.missing')})`}`}>
                       <UnitIcon id={id} size={30} />
                     </span>
                   );
@@ -32,7 +33,7 @@ export function RecipeList({ side, playing, onForge }: { side: SideState; playin
               <div className="bar gold"><i style={{ width: `${percent}%` }} /><span>{percent}%</span></div>
             </div>
             <button className="btn forge" disabled={!playing || !ready} onClick={() => onForge(recipe.id)}>
-              {ready ? 'RÈN NGAY' : 'RÈN'}
+              {t(ready ? 'battle.forgeNow' : 'battle.forge')}
             </button>
           </div>
         );
@@ -41,10 +42,10 @@ export function RecipeList({ side, playing, onForge }: { side: SideState; playin
   );
 }
 
-const TRACKS: { id: UpgradeTrack; label: string; unit: string }[] = [
-  { id: 'common_rare', label: 'Thường / Hiếm', unit: 'bolt_gear' },
-  { id: 'epic', label: 'Sử Thi', unit: 'obsidian_hammer' },
-  { id: 'legendary_mythic', label: 'Huyền / Thần', unit: 'chronos_owl' },
+const TRACKS: { id: UpgradeTrack; label: MessageKey; unit: string }[] = [
+  { id: 'common_rare', label: 'battle.trackLow', unit: 'bolt_gear' },
+  { id: 'epic', label: 'rarity.epic', unit: 'obsidian_hammer' },
+  { id: 'legendary_mythic', label: 'battle.trackHigh', unit: 'chronos_owl' },
 ];
 
 export function UpgradeList({ side, playing, onUpgrade }: { side: SideState; playing: boolean; onUpgrade: (track: UpgradeTrack) => void }) {
@@ -58,8 +59,8 @@ export function UpgradeList({ side, playing, onUpgrade }: { side: SideState; pla
         return (
           <button key={id} className={`btn upgrade${affordable ? '' : ' poor'}`} disabled={!playing || maxed} onClick={() => onUpgrade(id)}>
             <UnitIcon id={unit} size={32} />
-            <span><b>{label}</b><small>Cấp {side.upgrades[id]} · +{Math.round(def.bonus * side.upgrades[id] * 100)}% sát thương</small></span>
-            <em>{maxed ? 'TỐI ĐA' : <>{cost}<GameIcon name={def.currency === 'coins' ? 'coin' : 'stone'} size={18} /></>}</em>
+            <span><b>{t(label)}</b><small>{t('battle.trackLine', { n: side.upgrades[id], p: Math.round(def.bonus * side.upgrades[id] * 100) })}</small></span>
+            <em>{maxed ? t('battle.max') : <>{cost}<GameIcon name={def.currency === 'coins' ? 'coin' : 'stone'} size={18} /></>}</em>
           </button>
         );
       })}
@@ -76,9 +77,9 @@ export function BountyList({ side }: { side: SideState }) {
         return (
           <div key={b.id} className={`bounty${done ? ' done' : ''}`}>
             <div className="bounty-body">
-              <b>{b.name}</b>
-              <small>{b.description}</small>
-              <div className="bar"><i style={{ width: `${(value / b.target) * 100}%` }} /><span>{done ? 'Đã nhận' : `${value}/${b.target}`}</span></div>
+              <b>{t(`bounty.${b.id}.name` as MessageKey)}</b>
+              <small>{t(`bounty.${b.id}.desc` as MessageKey)}</small>
+              <div className="bar"><i style={{ width: `${(value / b.target) * 100}%` }} /><span>{done ? t('battle.received') : `${value}/${b.target}`}</span></div>
             </div>
             <div className="reward">
               {b.coins > 0 && <span>+{b.coins}<GameIcon name="coin" size={18} /></span>}
@@ -92,7 +93,7 @@ export function BountyList({ side }: { side: SideState }) {
 }
 
 export function FeedList({ feed }: { feed: FeedEntry[] }) {
-  if (feed.length === 0) return <p className="hint">Chưa có pha nào đáng nhớ. Thử vận may đi!</p>;
+  if (feed.length === 0) return <p className="hint">{t('battle.noFeed')}</p>;
   return (
     <ul className="feed">
       {feed.map((line) => (

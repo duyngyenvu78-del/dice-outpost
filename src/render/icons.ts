@@ -2,7 +2,8 @@
 import { DICE_RED, INK, IVORY } from './palette.ts';
 import { ball, box, gloss, oval, poly, rod, star, stroke, type Ctx } from './draw.ts';
 
-export type IconName = 'die' | 'coin' | 'stone' | 'scroll' | 'book' | 'anvil' | 'pause' | 'play' | 'trophy' | 'broken' | 'up';
+export type IconName = 'die' | 'coin' | 'stone' | 'scroll' | 'book' | 'anvil' | 'pause' | 'play' | 'trophy' | 'broken' | 'up'
+  | 'shop' | 'cards' | 'gear' | 'compass' | 'sound' | 'mute' | 'gift' | 'skull' | 'calendar' | 'clock';
 
 const PIPS: Record<number, [number, number][]> = {
   1: [[0, 0]],
@@ -87,6 +88,77 @@ const ICONS: Record<IconName, (c: Ctx) => void> = {
   up: (c) => {
     poly(c, [0, -34, 30, -2, 13, -2, 13, 30, -13, 30, -13, -2, -30, -2], '#3fd0a0');
     gloss(c, -8, -14, 5, 9);
+  },
+  shop: (c) => {
+    box(c, -27, -6, 54, 38, 5, '#f3e4bd');
+    box(c, -9, 8, 18, 24, 4, '#8a5a30', 2.5);
+    poly(c, [-34, -8, -26, -30, 26, -30, 34, -8], '#d8343f');
+    for (const x of [-15, 5]) poly(c, [x, -30, x + 10, -30, x + 13, -8, x - 1, -8], '#fff6e2', 2);
+    box(c, -34, -10, 68, 8, 4, '#c9924a', 2.5);
+    gloss(c, -18, -22, 7, 3);
+  },
+  cards: (c) => {
+    poly(c, [-32, -22, -4, -32, 10, 20, -18, 30], '#1f9fd0');
+    poly(c, [-8, -30, 28, -24, 20, 32, -16, 26], '#fff6e2');
+    star(c, 6, 0, 13, 6, 4, '#ffc93c');
+    gloss(c, -1, -20, 7, 3);
+  },
+  gear: (c) => {
+    for (let i = 0; i < 8; i++) {
+      c.save();
+      c.rotate((i * Math.PI) / 4);
+      box(c, -7, -34, 14, 16, 4, '#d5dde4', 3);
+      c.restore();
+    }
+    ball(c, 0, 0, 24, '#c3ced8');
+    ball(c, 0, 0, 9, '#6d7a86', 3);
+    gloss(c, -10, -13, 7, 4);
+  },
+  compass: (c) => {
+    ball(c, 0, 0, 33, '#dfe7ee');
+    ball(c, 0, 0, 24, '#1f8f8a', 2.5);
+    poly(c, [0, -22, 8, 0, -8, 0], '#d8343f', 2);
+    poly(c, [0, 22, 8, 0, -8, 0], '#fff6e2', 2);
+    ball(c, 0, 0, 4, '#ffc93c', 2);
+    gloss(c, -15, -17, 8, 4);
+  },
+  sound: (c) => {
+    poly(c, [-30, -11, -16, -11, 2, -27, 2, 27, -16, 11, -30, 11], '#fff3d6');
+    stroke(c, '#1fa99c', 7, () => { c.arc(4, 0, 15, -0.85, 0.85); });
+    stroke(c, '#1fa99c', 7, () => { c.arc(4, 0, 28, -0.8, 0.8); });
+  },
+  mute: (c) => {
+    poly(c, [-30, -11, -16, -11, 2, -27, 2, 27, -16, 11, -30, 11], '#c3ced8');
+    stroke(c, '#d8343f', 8, () => { c.moveTo(12, -12); c.lineTo(34, 12); c.moveTo(34, -12); c.lineTo(12, 12); });
+  },
+  gift: (c) => {
+    box(c, -27, -6, 54, 36, 5, '#d8343f');
+    box(c, -31, -18, 62, 15, 5, '#ef5560');
+    box(c, -6, -18, 12, 48, 2, '#ffc93c', 2.5);
+    oval(c, -11, -25, 11, 7, '#ffc93c', 3, 0.4);
+    oval(c, 11, -25, 11, 7, '#ffc93c', 3, -0.4);
+    gloss(c, -19, -12, 6, 3);
+  },
+  skull: (c) => {
+    poly(c, [-22, -16, -36, -36, -10, -26], '#ffc93c');
+    poly(c, [22, -16, 36, -36, 10, -26], '#ffc93c');
+    ball(c, 0, -3, 27, '#c9414d');
+    box(c, -15, 16, 30, 15, 6, '#c9414d');
+    ball(c, -10, -3, 7, '#ffe07a', 2.5);
+    ball(c, 10, -3, 7, '#ffe07a', 2.5);
+    gloss(c, -11, -20, 8, 4);
+  },
+  calendar: (c) => {
+    box(c, -29, -26, 58, 58, 8, '#fff6e2');
+    box(c, -29, -26, 58, 18, 8, '#d8343f');
+    for (const x of [-15, 15]) box(c, x - 4, -35, 8, 17, 4, '#c3ced8', 2.5);
+    star(c, 0, 11, 15, 7, 5, '#ffc93c');
+  },
+  clock: (c) => {
+    ball(c, 0, 2, 31, '#dfe7ee');
+    ball(c, 0, 2, 22, '#fff6e2', 2.5);
+    box(c, -7, -38, 14, 10, 3, '#c9924a', 2.5);
+    stroke(c, INK, 5, () => { c.moveTo(0, -13); c.lineTo(0, 2); c.lineTo(12, 9); });
   },
 };
 
