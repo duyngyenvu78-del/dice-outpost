@@ -1,7 +1,7 @@
 import type { Messages } from '../index.ts';
 export default {
   'app.title': '주사위 초소', 'app.subtitle': 'Dice Outpost', 'common.close': '닫기', 'common.skip': '건너뛰기', 'common.next': '다음', 'common.ok': '확인', 'common.sound': '소리', 'common.language': '언어',
-  'entry.play': '지금 시작', 'entry.tagline': '주사위로 소환 · 신화를 벼려 초소를 지켜라', 'entry.pill1': '행운 굴림', 'entry.pill2': '비밀 조합', 'entry.pill3': '50웨이브',
+  'entry.play': '지금 시작', 'entry.tagline': '주사위로 소환 · 신화를 벼려 초소를 지켜라', 'entry.pill1': '행운 굴림', 'entry.pill2': '신화 제작', 'entry.pill3': '보스 50웨이브',
   'intro.1': '평화로운 사암 초소. 상아빛 붉은 주사위가 빛나며 성문을 지켜 준다.', 'intro.2': '안개 심연에서 잿빛 괴물들이 몰려와 초소 둘레의 선로를 에워싼다.', 'intro.3': '핍이 주사위를 높이 들어 신화의 빛을 부른다. 출격 준비 완료!', 'intro.enter': '초소로 입장',
   'res.coins': '골드', 'res.stones': '마석', 'res.record': '기록',
   'lobby.settings': '설정', 'lobby.stage': '{n}구역', 'lobby.days': '7일', 'lobby.quests': '임무', 'lobby.sortie': '출격', 'lobby.best': '최고 기록: 웨이브 {n}/50', 'lobby.mascot': '시계 부엉이 핍',

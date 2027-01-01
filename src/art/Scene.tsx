@@ -12,8 +12,6 @@ interface SceneProps {
   align?: 'xMidYMid' | 'xMidYMax';
   /** Ẩn Pip (khung mở đầu 1). */
   mascot?: boolean;
-  /** Tia sáng chéo và bụi sáng cho bìa. */
-  poster?: boolean;
   mascotLabel?: string;
   dice?: string;
   pip?: string;
@@ -38,7 +36,7 @@ const Lantern = ({ x }: { x: number }) => (
   </g>
 );
 
-export function Scene({ align = 'xMidYMax', mascot = true, poster = false, mascotLabel, dice, pip, onPick }: SceneProps) {
+export function Scene({ align = 'xMidYMax', mascot = true, mascotLabel, dice, pip, onPick }: SceneProps) {
   const [nudged, setNudged] = useState('');
   const touch = (slot: 'dice' | 'mascot') => (onPick ? {
     className: `touch${nudged === slot ? ' nudge' : ''}`,
@@ -92,11 +90,6 @@ export function Scene({ align = 'xMidYMax', mascot = true, poster = false, masco
       {/* Sàn đá */}
       <path d="M4 244h232l4 52H0z" fill="url(#floor)" stroke={INK} strokeWidth="3" />
       <path d="M3 262h234M1 280h238M50 244l-8 18M100 244l-3 18M145 244l3 18M195 244l8 18M26 262l-6 18M76 262l-4 18M168 262l4 18M220 262l6 18" stroke="#8d6a3d" strokeWidth="1.8" fill="none" />
-      {poster && (
-        <g fill="#fff4c2" opacity="0.2" className="rays">
-          <path d="M40 0l34 0 66 290H92z" /><path d="M110 0h18l92 260-34 20z" />
-        </g>
-      )}
       {/* Bệ sa thạch ngọc lam + xúc xắc */}
       <g data-slot="dice" transform={mascot ? 'translate(96 0)' : 'translate(36 0)'} {...touch('dice')}>
         <circle className="halo" cx="66" cy="178" r="72" fill="url(#halo)" />
@@ -111,11 +104,6 @@ export function Scene({ align = 'xMidYMax', mascot = true, poster = false, masco
       {mascot && (
         <g data-slot="mascot" role={mascotLabel ? 'img' : undefined} aria-label={mascotLabel} {...touch('mascot')}>
           <rect x="16" y="168" width="96" height="110" fill="transparent" />
-        </g>
-      )}
-      {poster && (
-        <g fill="#fff6c8" className="motes">
-          {[[52, 70, 2], [90, 120, 1.5], [180, 60, 2.4], [170, 130, 1.6], [120, 90, 1.2], [60, 160, 1.4], [196, 190, 2], [110, 55, 1.8]].map(([x, y, r]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r} />)}
         </g>
       )}
     </svg>

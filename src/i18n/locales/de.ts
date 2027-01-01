@@ -1,7 +1,7 @@
 import type { Messages } from '../index.ts';
 export default {
   'app.title': 'Würfelwacht', 'app.subtitle': 'Dice Outpost', 'common.close': 'Schließen', 'common.skip': 'Überspringen', 'common.next': 'Weiter', 'common.ok': 'Verstanden', 'common.sound': 'Ton', 'common.language': 'Sprache',
-  'entry.play': 'SPIELEN', 'entry.tagline': 'Würfeln & rufen · Mythen schmieden', 'entry.pill1': 'Würfelglück', 'entry.pill2': 'Geheimrezept', 'entry.pill3': '50 Wellen',
+  'entry.play': 'SPIELEN', 'entry.tagline': 'Würfeln & rufen · Mythen schmieden', 'entry.pill1': 'Würfelglück', 'entry.pill2': 'Mythen schmieden', 'entry.pill3': '50 Boss-Wellen',
   'intro.1': 'Ein stiller Sandstein-Posten. Der rote Elfenbeinwürfel leuchtet und schützt das Tor.', 'intro.2': 'Aschgraue Bestien quellen aus dem Nebelschlund und umzingeln die Gleise.', 'intro.3': 'Pip hebt den Würfel und ruft mythisches Licht. Auf in den Kampf!', 'intro.enter': 'ZUR WACHT',
   'res.coins': 'Gold', 'res.stones': 'Runen', 'res.record': 'Rekord',
   'lobby.settings': 'Einstellungen', 'lobby.stage': 'Etappe {n}', 'lobby.days': '7 Tage', 'lobby.quests': 'Aufgaben', 'lobby.sortie': 'IN DEN KAMPF', 'lobby.best': 'Rekord: Welle {n}/50', 'lobby.mascot': 'Pip, die Uhrwerk-Eule',

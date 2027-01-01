@@ -1,7 +1,7 @@
 import type { Messages } from '../index.ts';
 export default {
   'app.title': 'サイコロの砦', 'app.subtitle': 'Dice Outpost', 'common.close': '閉じる', 'common.skip': 'スキップ', 'common.next': '次へ', 'common.ok': 'OK', 'common.sound': 'サウンド', 'common.language': '言語',
-  'entry.play': 'プレイ', 'entry.tagline': 'サイコロで召喚・神話を鍛えて砦を守れ', 'entry.pill1': '運試し', 'entry.pill2': '秘密の合成', 'entry.pill3': '全50波',
+  'entry.play': 'プレイ', 'entry.tagline': 'サイコロで召喚・神話を鍛えて砦を守れ', 'entry.pill1': '運試し', 'entry.pill2': '神話を鍛造', 'entry.pill3': 'ボス50波',
   'intro.1': '静かな砂岩の砦。象牙の赤サイコロが光り、城門を支えている。', 'intro.2': '霧の谷から灰色の魔物が押し寄せ、砦を囲む線路を包囲した。', 'intro.3': 'ピップがサイコロを掲げ、神話の光を呼ぶ。いざ出撃！', 'intro.enter': '砦へ入る',
   'res.coins': 'コイン', 'res.stones': '魔石', 'res.record': '記録',
   'lobby.settings': '設定', 'lobby.stage': '第{n}章', 'lobby.days': '7日間', 'lobby.quests': '任務', 'lobby.sortie': '出撃', 'lobby.best': '最高記録：ウェーブ {n}/50', 'lobby.mascot': '時計フクロウのピップ',

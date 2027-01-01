@@ -211,7 +211,7 @@ export default function App() {
 
   const shellClass = `shell${save.settings.reducedMotion ? ' reduced' : ''}`;
   if (screen === 'splash' || !locale) {
-    return <div className={shellClass}><div className="stage"><SplashScreen ready={locale !== null} reducedMotion={save.settings.reducedMotion} onDone={leaveSplash} /></div></div>;
+    return <div className={shellClass}><div className="stage wide"><SplashScreen ready={locale !== null} reducedMotion={save.settings.reducedMotion} onDone={leaveSplash} /></div></div>;
   }
 
   if (screen === 'battle') {
@@ -236,7 +236,7 @@ export default function App() {
 
   return (
     <div className={shellClass}>
-      <div className="stage">
+      <div className={`stage${screen === 'entry' ? ' wide' : ''}`}>
         {screen === 'entry' && (
           <EntryGate locale={locale} override={save.settings.languageOverride} soundOn={save.settings.sound}
             onSound={() => update((s) => { const on = !s.settings.sound; s.settings.sound = on; s.settings.music = on; })}

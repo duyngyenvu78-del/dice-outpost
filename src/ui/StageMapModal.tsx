@@ -53,7 +53,7 @@ export function StageMapModal({ bestWave, totalClears, focus, onSortie, onClose 
         })}
       </ol>
       <p className="note">{t('map.note')}</p>
-      <button className="btn sortie" onClick={onSortie}>{t('lobby.sortie')}</button>
+      <div className="cta-wrap"><button className="cta sortie" onClick={onSortie}>{t('lobby.sortie')}</button></div>
     </Dialog>
   );
 }

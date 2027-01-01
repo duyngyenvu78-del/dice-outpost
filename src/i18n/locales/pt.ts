@@ -1,7 +1,7 @@
 import type { Messages } from '../index.ts';
 export default {
   'app.title': 'Posto dos Dados', 'app.subtitle': 'Dice Outpost', 'common.close': 'Fechar', 'common.skip': 'Pular', 'common.next': 'Avançar', 'common.ok': 'Entendi', 'common.sound': 'Som', 'common.language': 'Idioma',
-  'entry.play': 'JOGAR AGORA', 'entry.tagline': 'Role e invoque · Forje míticos e defenda o posto', 'entry.pill1': 'Sorte', 'entry.pill2': 'Forja secreta', 'entry.pill3': '50 ondas',
+  'entry.play': 'JOGAR AGORA', 'entry.tagline': 'Role e invoque · Forje míticos e defenda o posto', 'entry.pill1': 'Sorte', 'entry.pill2': 'Forje míticos', 'entry.pill3': '50 ondas',
   'intro.1': 'Um posto de arenito em paz. O Dado Rubro de Marfim brilha e protege o portão.', 'intro.2': 'Feras cinzentas saem do abismo de névoa e cercam os trilhos do posto.', 'intro.3': 'Pip ergue o Dado e invoca a luz mítica. À batalha!', 'intro.enter': 'ENTRAR NO POSTO',
   'res.coins': 'Ouro', 'res.stones': 'Gemas', 'res.record': 'Recorde',
   'lobby.settings': 'Ajustes', 'lobby.stage': 'Fase {n}', 'lobby.days': '7 dias', 'lobby.quests': 'Missões', 'lobby.sortie': 'AO COMBATE', 'lobby.best': 'Recorde: onda {n}/50', 'lobby.mascot': 'Pip, a coruja-relógio',

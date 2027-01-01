@@ -25,14 +25,15 @@ function Slab({ kind, label, crown, children }: { kind: 'win' | 'lose' | 'pause'
 }
 
 function Ribbon({ text, tone }: { text: string; tone: 'win' | 'lose' | 'pause' }) {
-  const [light, deep] = tone === 'win' ? ['#ef5560', '#8e101f'] : tone === 'lose' ? ['#a9544a', '#4d5964'] : ['#2bbcae', '#0f6a66'];
+  const [light, deep] = tone === 'win' ? ['#2a4f8f', '#10233f'] : tone === 'lose' ? ['#8a4a66', '#33213f'] : ['#1fa9b8', '#0b5e73'];
   return (
     <div className="rbn">
       <svg viewBox="0 0 320 66" preserveAspectRatio="none" aria-hidden>
         <defs><linearGradient id={`rbn-${tone}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={light} /><stop offset="1" stopColor={deep} /></linearGradient></defs>
-        <path d="M2 30l40-8v36L2 66l14-18zM318 30l-40-8v36l40 8-14-18z" fill={deep} stroke="#2a1b14" strokeWidth="3" strokeLinejoin="round" />
-        <path d="M20 16Q160-10 300 16v38Q160 30 20 54z" fill={`url(#rbn-${tone})`} stroke="#2a1b14" strokeWidth="3" strokeLinejoin="round" />
-        <path d="M26 21Q160-3 294 21M26 48Q160 25 294 48" fill="none" stroke={tone === 'win' ? '#ffd76a' : '#dbe2e7'} strokeWidth="2.5" />
+        <path d="M2 22h34v30H2l10-15zM318 22h-34v30h34l-10-15z" fill={deep} stroke="#b8872a" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M34 6h252l14 14v26l-14 14H34L20 46V20z" fill={`url(#rbn-${tone})`} stroke="#f4c753" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M38 11h244l11 11v22l-11 11H38L27 44V22z" fill="none" stroke="#f4c753" strokeOpacity="0.6" strokeWidth="1" />
+        <path d="M20 26l7 7-7 7-7-7zM300 26l7 7-7 7-7-7z" fill="#fff0bd" stroke="#b8872a" strokeWidth="1.500" />
       </svg>
       <h2><FitText text={text} /></h2>
     </div>

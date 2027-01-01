@@ -1,6 +1,6 @@
 /* Đá Sa Thạch Sáng · Ngọc Lam · Đồng Bạc · Xúc Xắc Ngà Đỏ */
 :root {
-  --sand: #f3e4bd; --sand-deep: #c4a46c; --ivory: #fff6e2; --ink: #2a1b14; --brown: #6b4a2c;
+  --sand: #f3e4bd; --sand-deep: #c4a46c; --ivory: #fff6e2; --ink: #0f1d38; --brown: #0a1830;
   --teal: #1fa99c; --teal-deep: #0f6a66; --silver: #dbe2e7; --silver-deep: #7d8a95;
   --red: #d8343f; --red-deep: #85121f; --gold: #ffc53d; --gold-deep: #b27509;
   --night: #10242e;
@@ -41,7 +41,7 @@ ul { list-style: none; }
 }
 @keyframes dust { to { background-position: 20px -268px, 70px -257px; } }
 
-.phone { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #7c6040; box-shadow: 0 0 40px rgb(0 0 0 / 0.55); }
+.phone { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #14264a; box-shadow: 0 0 40px rgb(0 0 0 / 0.55); }
 .wing { display: none; }
 
 /* Khung đá viền bạc dùng chung */
@@ -85,7 +85,7 @@ ul { list-style: none; }
 .wave small { font-size: 11px; font-weight: 900; color: var(--teal-deep); }
 .wave b { font-size: 25px; line-height: 1; font-weight: 900; }
 .wave span { font-size: 12px; font-weight: 700; color: var(--brown); }
-.pill { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 70px; padding: 3px 8px 3px 4px; border-radius: 20px; border: 2px solid var(--ink); background: linear-gradient(#3a2a1e, #5a4430); color: var(--ivory); font-size: 15px; box-shadow: 0 0 0 2px var(--silver) inset; }
+.pill { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 70px; padding: 3px 8px 3px 4px; border-radius: 20px; border: 2px solid var(--ink); background: linear-gradient(#0d1b34, #1a3760); color: var(--ivory); font-size: 15px; box-shadow: 0 0 0 2px var(--silver) inset; }
 .pill.stone { min-width: 60px; }
 .btn.mini { min-width: 42px; min-height: 34px; padding: 2px 6px; border-radius: 10px; margin-bottom: 3px; }
 .meters > * { flex: 1; min-width: 0; }
@@ -123,7 +123,7 @@ ul { list-style: none; }
 .btn.big > span { display: block; text-align: center; }
 .btn.big .icon { margin-bottom: -3px; }
 .btn.big > span > small .icon { margin: 0; }
-.btn.summon { background: linear-gradient(#fffaf0, #f3e0b4 55%, #d9bb80); box-shadow: inset 0 2px 0 #fff, 0 4px 0 #8a6a34, 0 6px 8px rgb(0 0 0 / 0.3); }
+.btn.summon { background: linear-gradient(#fffaf0, #f3e0b4 55%, #d9bb80); box-shadow: inset 0 2px 0 #fff, 0 4px 0 #8a6a2c, 0 6px 8px rgb(0 0 0 / 0.3); }
 .btn.summon.ready { background: linear-gradient(#fff3ae, #ffc93c 55%, #ee9d1c); box-shadow: inset 0 2px 0 #fff8d0, 0 4px 0 var(--gold-deep), 0 0 14px 2px rgb(255 205 70 / 0.85); }
 .btn.summon.poor { filter: saturate(0.45) brightness(0.92); }
 .btn.gamble { min-height: 68px; font-size: 16px; color: #fff; text-shadow: 0 1px 2px #4a0710; background: linear-gradient(#ff7b7f, var(--red) 55%, #a51b2a); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45), 0 4px 0 var(--red-deep), 0 6px 10px rgb(0 0 0 / 0.35); }
@@ -133,8 +133,8 @@ ul { list-style: none; }
 @keyframes pop { to { transform: scale(1.22); background: #ff8a1f; } }
 
 /* Popover Cược */
-.popover { position: absolute; left: 6px; right: 6px; bottom: calc(100% + 4px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px; border-radius: 16px; background: linear-gradient(#5a4430, #33251a); border: 3px solid var(--silver); box-shadow: 0 0 0 2px var(--ink), 0 10px 24px rgb(0 0 0 / 0.5); z-index: 4; }
-.card { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 4px 5px; border-radius: 12px; border: 3px solid var(--rarity); background: linear-gradient(#fffaf0, #f1dfb6); box-shadow: 0 0 0 2px var(--ink), 0 5px 0 2px #1d130d; }
+.popover { position: absolute; left: 6px; right: 6px; bottom: calc(100% + 4px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px; border-radius: 16px; background: linear-gradient(#1a3760, #10233f); border: 3px solid var(--silver); box-shadow: 0 0 0 2px var(--ink), 0 10px 24px rgb(0 0 0 / 0.5); z-index: 4; }
+.card { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 4px 5px; border-radius: 12px; border: 3px solid var(--rarity); background: linear-gradient(#fffaf0, #f1dfb6); box-shadow: 0 0 0 2px var(--ink), 0 5px 0 2px #07101f; }
 .card:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 2px var(--ink); }
 .card.poor { filter: saturate(0.4) brightness(0.85); }
 .card b { font-size: 13px; }
@@ -206,7 +206,7 @@ ul { list-style: none; }
 .btn.wide { width: 100%; min-height: 48px; font-size: 16px; flex-wrap: wrap; }
 .btn.wide small { width: 100%; }
 
-.devbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; background: #1d130d; }
+.devbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; background: #07101f; }
 .devbar button, .devbar select { font-size: 11px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--silver); background: var(--silver); }
 
 @media (max-width: 360px) {

@@ -1,7 +1,7 @@
 import type { Messages } from '../index.ts';
 export default {
   'app.title': 'ป้อมลูกเต๋า', 'app.subtitle': 'Dice Outpost', 'common.close': 'ปิด', 'common.skip': 'ข้าม', 'common.next': 'ต่อไป', 'common.ok': 'เข้าใจแล้ว', 'common.sound': 'เสียง', 'common.language': 'ภาษา',
-  'entry.play': 'เล่นเลย', 'entry.tagline': 'ทอยเต๋าอัญเชิญ · ตีตำนานปกป้องป้อม', 'entry.pill1': 'เสี่ยงดวง', 'entry.pill2': 'สูตรลับ', 'entry.pill3': '50 เวฟ',
+  'entry.play': 'เล่นเลย', 'entry.tagline': 'ทอยเต๋าอัญเชิญ · ตีตำนานปกป้องป้อม', 'entry.pill1': 'เสี่ยงดวง', 'entry.pill2': 'ตีตำนาน', 'entry.pill3': 'บอส 50 เวฟ',
   'intro.1': 'ป้อมหินทรายอันสงบ ลูกเต๋างาแดงส่องแสงค้ำจุนประตูเมือง', 'intro.2': 'ฝูงอสูรสีเถ้าจากหุบหมอกบุกมาล้อมทางรางรอบป้อม', 'intro.3': 'พิปชูลูกเต๋า เรียกแสงแห่งตำนาน พร้อมออกศึก!', 'intro.enter': 'เข้าสู่ป้อม',
   'res.coins': 'เหรียญทอง', 'res.stones': 'หินเวท', 'res.record': 'สถิติ',
   'lobby.settings': 'ตั้งค่า', 'lobby.stage': 'ด่าน {n}', 'lobby.days': '7 วัน', 'lobby.quests': 'ภารกิจ', 'lobby.sortie': 'ออกรบ', 'lobby.best': 'สถิติสูงสุด: เวฟ {n}/50', 'lobby.mascot': 'พิป นกฮูกนาฬิกา',

@@ -1,6 +1,4 @@
 /* Meta ngoài trận và bảng kết quả: Đá Sa Thạch · Ngọc Lam · Đồng Bạc · Nỉ Xanh Chàm */
-.float, .tab { position: relative; }
-.tab .dot { top: 2px; right: calc(50% - 22px); }
 .veil { backdrop-filter: blur(3px); }
 .page h1 .count { display: inline-block; vertical-align: middle; font-size: 12px; text-shadow: none; border: 2px solid var(--silver); }
 
@@ -36,7 +34,7 @@ button.unit-card { width: 100%; }
 .pedestal .hero { position: relative; z-index: 1; height: 104px; }
 .pedestal .hero.levelup { animation: levelup 0.8s ease-out; }
 @keyframes levelup { 0% { filter: brightness(3.5) drop-shadow(0 0 14px #fff); transform: scale(0.8); } 55% { transform: scale(1.18); } }
-.plinth { width: 130px; height: 20px; margin-top: -12px; border-radius: 50%; border: 2px solid var(--ink); background: linear-gradient(#f3e4bd, #a98a58); box-shadow: 0 5px 0 #6b4a2c; }
+.plinth { width: 130px; height: 20px; margin-top: -12px; border-radius: 50%; border: 2px solid var(--ink); background: linear-gradient(#f3e4bd, #a98a58); box-shadow: 0 5px 0 #0a1830; }
 .pedestal .lv { position: relative; margin-top: 9px; padding: 1px 12px; border-radius: 10px; border: 2px solid var(--ink); background: var(--rarity-deep); font-size: 12px; font-weight: 900; }
 .compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; text-align: center; }
 .compare div { padding: 3px 2px; border-radius: 10px; border: 2px solid var(--sand-deep); background: #fffaf0; }
@@ -68,7 +66,7 @@ button.unit-card { width: 100%; }
 .burst:not(:disabled) .chest-art { animation: shake 1.1s ease-in-out infinite; }
 @keyframes shake { 0%, 55%, 100% { transform: rotate(0); } 60%, 70%, 80% { transform: rotate(-7deg) scale(1.04); } 65%, 75%, 85% { transform: rotate(7deg) scale(1.04); } }
 .burst:disabled .chest-art { animation: pop-in 0.45s ease-out; }
-.tap-hint { padding: 5px 18px; border-radius: 18px; border: 2px solid var(--gold); background: #2a1b14; color: var(--ivory); font-size: 15px; font-weight: 900; animation: hop 0.6s ease-in-out infinite alternate; }
+.tap-hint { padding: 5px 18px; border-radius: 18px; border: 2px solid var(--gold); background: #0f1d38; color: var(--ivory); font-size: 15px; font-weight: 900; animation: hop 0.6s ease-in-out infinite alternate; }
 .flips { align-self: stretch; display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
 .flip { width: calc((100% - 14px) / 3); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 5px; border-radius: 13px; border: 3px solid var(--rarity, var(--gold)); background: linear-gradient(#fffaf0, var(--rarity-soft, #ffeebb)); box-shadow: 0 0 0 2px var(--ink), 0 4px 0 1px #10242e; animation: flip-in 0.4s ease-out backwards; }
 @keyframes flip-in { from { opacity: 0; transform: rotateY(90deg) translateY(14px); } }
@@ -105,7 +103,7 @@ button.unit-card { width: 100%; }
 .track { position: relative; height: 56px; margin: 0 22px 0 4px; }
 .track .bar { position: absolute; left: 0; right: 0; top: 14px; }
 .mile { position: absolute; top: 0; transform: translateX(-50%); display: grid; justify-items: center; border: 0; background: none; color: var(--ivory); font-weight: 900; }
-.mile small { margin-top: 3px; padding: 0 6px; border-radius: 8px; background: #2a1b14; font-size: 10px; }
+.mile small { margin-top: 3px; padding: 0 6px; border-radius: 8px; background: #0f1d38; font-size: 10px; }
 .mile:disabled .chest-art { filter: saturate(0.4) brightness(0.8); }
 .mile.claimed .chest-art { filter: none; opacity: 0.7; }
 .mile.ready .chest-art { filter: drop-shadow(0 0 7px #ffd54a); animation: breathe 0.8s ease-in-out infinite alternate; }

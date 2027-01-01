@@ -1,7 +1,7 @@
 import type { Messages } from '../index.ts';
 export default {
   'app.title': 'Avant-poste des Dés', 'app.subtitle': 'Dice Outpost', 'common.close': 'Fermer', 'common.skip': 'Passer', 'common.next': 'Suivant', 'common.ok': 'Compris', 'common.sound': 'Son', 'common.language': 'Langue',
-  'entry.play': 'JOUER', 'entry.tagline': 'Lancez et invoquez · Forgez des mythiques', 'entry.pill1': 'Coups de dés', 'entry.pill2': 'Forge secrète', 'entry.pill3': '50 vagues',
+  'entry.play': 'JOUER', 'entry.tagline': 'Lancez et invoquez · Forgez des mythiques', 'entry.pill1': 'Coups de dés', 'entry.pill2': 'Forge mythique', 'entry.pill3': '50 vagues',
   'intro.1': "Un paisible avant-poste de grès. Le Dé d'ivoire rouge brille et protège la porte.", 'intro.2': "Des bêtes grises surgissent de l'abîme brumeux et encerclent les rails.", 'intro.3': 'Pip brandit le Dé et appelle la lumière mythique. Au combat !', 'intro.enter': "ENTRER À L'AVANT-POSTE",
   'res.coins': 'Or', 'res.stones': 'Gemmes', 'res.record': 'Record',
   'lobby.settings': 'Réglages', 'lobby.stage': 'Zone {n}', 'lobby.days': '7 jours', 'lobby.quests': 'Quêtes', 'lobby.sortie': 'AU COMBAT', 'lobby.best': 'Record : vague {n}/50', 'lobby.mascot': 'Pip, la chouette horlogère',

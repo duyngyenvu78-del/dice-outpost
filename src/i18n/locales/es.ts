@@ -1,7 +1,7 @@
 import type { Messages } from '../index.ts';
 export default {
   'app.title': 'Puesto de Dados', 'app.subtitle': 'Dice Outpost', 'common.close': 'Cerrar', 'common.skip': 'Saltar', 'common.next': 'Siguiente', 'common.ok': 'Entendido', 'common.sound': 'Sonido', 'common.language': 'Idioma',
-  'entry.play': 'JUGAR YA', 'entry.tagline': 'Lanza dados e invoca · Forja míticos y defiende', 'entry.pill1': 'Tiradas', 'entry.pill2': 'Forja secreta', 'entry.pill3': '50 oleadas',
+  'entry.play': 'JUGAR YA', 'entry.tagline': 'Lanza dados e invoca · Forja míticos y defiende', 'entry.pill1': 'Tiradas', 'entry.pill2': 'Forja míticos', 'entry.pill3': '50 oleadas',
   'intro.1': 'Un puesto de arenisca en calma. El Dado Rojo de Marfil brilla y protege la puerta.', 'intro.2': 'Bestias grises surgen del abismo de niebla y rodean las vías del puesto.', 'intro.3': 'Pip alza el Dado e invoca la luz mítica. ¡A la batalla!', 'intro.enter': 'ENTRAR AL PUESTO',
   'res.coins': 'Oro', 'res.stones': 'Gemas', 'res.record': 'Récord',
   'lobby.settings': 'Ajustes', 'lobby.stage': 'Etapa {n}', 'lobby.days': '7 días', 'lobby.quests': 'Misiones', 'lobby.sortie': 'AL COMBATE', 'lobby.best': 'Récord: oleada {n}/50', 'lobby.mascot': 'Pip, el búho relojero',

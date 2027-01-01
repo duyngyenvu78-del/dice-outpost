@@ -1,7 +1,7 @@
 import type { Messages } from '../index.ts';
 export default {
   'app.title': 'Dice Outpost', 'app.subtitle': 'Dice Outpost', 'common.close': 'Close', 'common.skip': 'Skip', 'common.next': 'Next', 'common.ok': 'Got it', 'common.sound': 'Sound', 'common.language': 'Language',
-  'entry.play': 'PLAY NOW', 'entry.tagline': 'Roll to summon · Forge Mythics to hold the Outpost', 'entry.pill1': 'Lucky Rolls', 'entry.pill2': 'Secret Forge', 'entry.pill3': '50 Waves',
+  'entry.play': 'PLAY NOW', 'entry.tagline': 'Roll to summon · Forge Mythics to hold the Outpost', 'entry.pill1': 'Lucky Rolls', 'entry.pill2': 'Forge Mythics', 'entry.pill3': '50 Boss Waves',
   'intro.1': 'A quiet sandstone outpost. The Ivory Red Die glows and keeps the gate alive.', 'intro.2': 'Ash-grey beasts pour out of the misty abyss and circle the rails around the Outpost.', 'intro.3': 'Pip raises the Die and calls down Mythic light. Time to march!', 'intro.enter': 'ENTER OUTPOST',
   'res.coins': 'Gold', 'res.stones': 'Gems', 'res.record': 'Record',
   'lobby.settings': 'Settings', 'lobby.stage': 'Stage {n}', 'lobby.days': '7 Days', 'lobby.quests': 'Quests', 'lobby.sortie': 'SORTIE', 'lobby.best': 'Best: Wave {n}/50', 'lobby.mascot': 'Pip, the Clockwork Owl',

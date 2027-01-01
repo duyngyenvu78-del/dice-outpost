@@ -6,6 +6,7 @@ import './screens/lobby.css';
 import './screens/meta.css';
 import './screens/shop.css';
 import './screens/outpost.css';
+import './screens/citadel.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,21 +1,21 @@
-// Sảnh chính: TopBar tài nguyên · biển chặng · diorama Trạm Gác · OutpostDock · XUẤT TRẬN · Bottom Nav.
+// Sảnh chính: dải tài nguyên · Đảo Nổi (thẻ Chặng + Quick-Action) · XUẤT TRẬN · 3 thẻ trạm · Bottom Nav.
 import { useEffect, useRef, useState } from 'react';
 import { formatCountdown } from '../meta/progress.ts';
 import { createPlatformAdapter, watchAd } from '../adapters/index.ts';
 import { AvatarFrame } from '../art/AvatarFrame.tsx';
 import { PipHead } from '../art/Pip.tsx';
+import { IsleScene } from '../art/IsleScene.tsx';
 import { BigDie } from '../art/BigDie.tsx';
-import { Scene } from '../art/Scene.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import {
   anyCardUpgradable, canClaimLogin, claimLogin, claimMilestone, claimQuest, hasQuestReward, openKey, upgradeCard,
-  type ChestTier, type LoginClaim, type PayWith, type QuestScope, type RewardBundle,
+  keyCount, type ChestTier, type LoginClaim, type PayWith, type QuestScope, type RewardBundle,
 } from '../game/meta.ts';
 import { anyFundClaimable, claimFund } from '../game/fund.ts';
 import { claimPiggyWeekly, piggyFull, spinWheel } from '../game/outpost.ts';
 import { eventFor } from '../game/events.ts';
 import { mulberry32 } from '../game/rng.ts';
-import { WAVE_COUNT } from '../game/waves.ts';
+import { MYTHIC_UNITS } from '../game/units.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { STAGE_COUNT, currentStage, localDay, stageStatus } from '../meta/progress.ts';
 import {
@@ -64,6 +64,9 @@ export type Popup = 'days' | 'quests' | 'wheel' | 'vault' | 'fund' | 'event' | n
 
 const adapter = createPlatformAdapter();
 const newRng = () => mulberry32(Date.now() >>> 0);
+
+/** Thứ tự mặc định khi chưa nâng thẻ nào: Vua Băng bên trái, Giả Kim bên phải. */
+const ALLY_ORDER = ['myth_glacier_king', 'myth_solar_alchemist', 'myth_dice_sovereign', 'myth_tempest_rook'];
 
 export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home', initialPopup = null, initialOpening, initialRelics = false, initialSection = 'deals', initialPass = false, initialWardrobe = null, onSettings, onSortie }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -126,6 +129,12 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
     return result;
   }
 
+  // Đồng hành trên đảo: 2 Thần Thoại cấp thẻ cao nhất, mặc đúng skin đang chọn.
+  const allies = MYTHIC_UNITS.map((u) => u.id)
+    .sort((a, b) => (save.cardLevels[b] ?? 0) - (save.cardLevels[a] ?? 0) || ALLY_ORDER.indexOf(a) - ALLY_ORDER.indexOf(b))
+    .slice(0, 2).map((id) => loadout.mythic[id] ?? id);
+  const openShop = (next: ShopSection) => { setSection(next); setTab('shop'); setToast(''); };
+
   const skinActions = {
     onEquip: (id: string) => { run((s) => equip(s, id, today)); say(t('skin.equippedToast')); },
     onBuy: (id: string) => {
@@ -156,67 +165,80 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
 
   return (
     <div className="lobby">
-      <header className={`resbar frame-${perks.level >= 6 || perks.charter ? 3 : collectorFrame(save)}${perks.noAds || perks.charter ? ' vip' : ''}`}>
-        <button className="avatar" onClick={() => setWardrobe('mascot')} aria-label={t('wardrobe.title')}>
-          <AvatarFrame id={loadout.frame} size={44}><PipHead size={34} skin={loadout.mascot} animate={!reduced} /></AvatarFrame>
+      <header className={`topstrip frame-${perks.level >= 6 || perks.charter ? 3 : collectorFrame(save)}${perks.noAds || perks.charter ? ' vip' : ''}`}>
+        <button className="hexava" onClick={() => setWardrobe('mascot')} aria-label={t('wardrobe.title')}>
+          <span className="hexin"><AvatarFrame id={loadout.frame} size={38}><PipHead size={30} skin={loadout.mascot} animate={!reduced} /></AvatarFrame></span>
           {perks.level > 0 && <i className={`medal-lv lv${perks.level}`}>{perks.level}</i>}
+          <small title={t('res.record')}>W{save.bestWave}</small>
         </button>
-        <div className="res" title={t('res.coins')}><GameIcon name="coin" size={28} /><b aria-label={t('res.coins')}>{save.coins}</b></div>
-        <div className="res" title={t('res.stones')}><GameIcon name="stone" size={28} /><b aria-label={t('res.stones')}>{save.gems}</b></div>
-        <div className="res" title={t('res.record')}><GameIcon name="trophy" size={24} /><b aria-label={t('res.record')}>W{save.bestWave}/{WAVE_COUNT}</b></div>
-        <button className="gear" onClick={onSettings} aria-label={t('lobby.settings')}><GameIcon name="gear" size={28} /></button>
+        <div className="vaults">
+          {([
+            ['coin', 'res.coins', save.coins, () => openShop('currency')],
+            ['stone', 'res.stones', save.gems, () => openShop('packs')],
+            ['key', 'dock.vault', keyCount(save), () => { setVaultFocus('keys'); setPopup('vault'); }],
+          ] as const).map(([icon, label, value, add]) => (
+            <div className={`vault-slot v-${icon}`} key={icon} title={t(label)}>
+              <GameIcon name={icon} size={22} />
+              <b aria-label={t(label)}>{value}</b>
+              <button onClick={add} aria-label={`+ ${t(label)}`}>+</button>
+            </div>
+          ))}
+        </div>
+        <button className="gear oct-btn" onClick={onSettings} aria-label={t('lobby.settings')}><GameIcon name="gear" size={24} /></button>
       </header>
 
       {tab === 'home' && (
         <div className="home-page">
-          <button className="stage-sign" onClick={() => setMap(stage)}>
-            <GameIcon name="compass" size={34} />
-            <FitText text={`${t('lobby.stage', { n: stage })} · ${t(`stage.${stage}` as MessageKey)}`} />
-            <span className="chev" aria-hidden>›</span>
-            <span className="dots" aria-hidden>
-              {Array.from({ length: STAGE_COUNT }, (_, i) => <i key={i} className={stageStatus(i + 1, save.bestWave, save.totalClears)} />)}
-            </span>
-          </button>
-
-          <div className="diorama">
-            <div className="side">
-              <button className="float" onClick={() => setPopup('days')}>
-                <GameIcon name="calendar" size={34} /><FitText text={t('lobby.days')} />{canClaimLogin(save.loginStreak, today) && <i className="dot" />}
+          <div className="isle">
+            <IsleScene pip={loadout.mascot} dice={loadout.dice} allies={allies} mascotLabel={t('lobby.mascot')} diceLabel={t('wardrobe.title')} onPick={setWardrobe} />
+            <button className="stage-tag" onClick={() => setMap(stage)}>
+              <GameIcon name="compass" size={30} />
+              <span className="txt">
+                <FitText text={`${t('lobby.stage', { n: stage })} · ${t(`stage.${stage}` as MessageKey)}`} />
+                <span className="gems" aria-hidden>
+                  {Array.from({ length: STAGE_COUNT }, (_, i) => <i key={i} className={stageStatus(i + 1, save.bestWave, save.totalClears)} />)}
+                </span>
+              </span>
+              <span className="chev" aria-hidden>›</span>
+            </button>
+            <nav className="rail">
+              <button onClick={() => setPopup('days')}>
+                <GameIcon name="calendar" size={28} /><FitText text={t('lobby.days')} />{canClaimLogin(save.loginStreak, today) && <i className="dot" />}
               </button>
-              <button className="float" onClick={() => setPopup('quests')}>
-                <GameIcon name="scroll" size={34} /><FitText text={t('lobby.quests')} />{hasQuestReward(save, today) && <i className="dot" />}
+              <button onClick={() => setPopup('quests')}>
+                <GameIcon name="scroll" size={28} /><FitText text={t('lobby.quests')} />{hasQuestReward(save, today) && <i className="dot" />}
               </button>
-              <button className="float fund-entry" onClick={() => setPopup('fund')}>
-                <GameIcon name="trophy" size={34} /><FitText text={t('lobby.fund')} />{anyFundClaimable(save) && <i className="dot" />}
+              <button className="event-entry" onClick={() => setPopup('event')}>
+                <GameIcon name={eventFor(today) === 'boss_rush' ? 'skull' : eventFor(today) === 'golden_fair' ? 'coin' : 'die'} size={28} /><FitText text={t('lobby.event')} />
               </button>
-            </div>
-            <div className="stage-art">
-              <Scene align="xMidYMid" mascotLabel={t('lobby.mascot')} dice={loadout.dice} pip={loadout.mascot} onPick={setWardrobe} />
-            </div>
-            <div className="side">
-              <button className="float boss event-entry" onClick={() => setPopup('event')}>
-                <GameIcon name={eventFor(today) === 'boss_rush' ? 'skull' : eventFor(today) === 'golden_fair' ? 'coin' : 'die'} size={34} /><FitText text={t('lobby.event')} />
+              <button className="wardrobe-entry" onClick={() => setWardrobe('combo')}>
+                <GameIcon name="wardrobe" size={28} /><FitText text={t('wardrobe.title')} />
               </button>
-              <button className="float round wardrobe-entry" onClick={() => setWardrobe('combo')} aria-label={t('wardrobe.title')}>
-                <GameIcon name="wardrobe" size={32} /><FitText text={t('wardrobe.title')} />
+              <button className="fund-entry" onClick={() => setPopup('fund')}>
+                <GameIcon name="trophy" size={28} /><FitText text={t('lobby.fund')} />{anyFundClaimable(save) && <i className="dot" />}
               </button>
-            </div>
+            </nav>
+            {flash && (
+              <button className="flash-chip" onClick={() => openShop('deals')}>
+                <GameIcon name="gift" size={20} /><span>{t('flash.title')}</span><b>{formatCountdown(save.flash.until - now)}</b>
+              </button>
+            )}
           </div>
 
-          {flash && (
-            <button className="flash-chip" onClick={() => { setSection('deals'); setTab('shop'); }}>
-              <GameIcon name="gift" size={22} /><span>{t('flash.title')}</span><b>{formatCountdown(save.flash.until - now)}</b>
+          <div className="launch">
+            <div className="cta-wrap">
+              <button className="cta sortie" onClick={() => onSortie()}>
+                <span className="die-glow"><BigDie size={40} skin={loadout.dice} /></span>
+                <span className="txt"><FitText text={t('lobby.sortie')} /><small><FitText text={t('lobby.best', { n: save.bestWave })} /></small></span>
+              </button>
+            </div>
+            <button className="side-card" onClick={() => setMap(stage)}>
+              <span><GameIcon name="compass" size={30} /><FitText text={t('map.title')} /></span>
             </button>
-          )}
+          </div>
 
           <OutpostDock save={save} onWheel={() => setPopup('wheel')}
             onPiggy={() => { setVaultFocus('piggy'); setPopup('vault'); }} onVault={() => { setVaultFocus('keys'); setPopup('vault'); }} />
-
-          <button className="btn sortie" onClick={() => onSortie()}>
-            <BigDie size={34} skin={loadout.dice} />
-            <span><FitText text={t('lobby.sortie')} /><small>{t('lobby.best', { n: save.bestWave })}</small></span>
-            <BigDie size={34} skin={loadout.dice} />
-          </button>
         </div>
       )}
       {tab === 'shop' && (

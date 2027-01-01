@@ -1,33 +1,24 @@
 /* Cửa Hàng · Tủ Đồ · Vé Mùa: Đá Sa Thạch · Ngọc Lam · Đồng Bạc · Nỉ Xanh Chàm */
 
-/* TopBar: avatar Pip, khung sưu tập, viền vàng Bỏ QC */
-.resbar { grid-template-columns: auto 1fr 1fr 1.15fr auto; gap: 5px; }
-.avatar { position: relative; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--ink); background: radial-gradient(circle at 50% 35%, #bff3ea, #2a8f86); box-shadow: inset 0 0 0 2px var(--silver), 0 3px 0 #7a4a1f; }
 .medal-lv { position: absolute; right: -4px; bottom: -4px; min-width: 16px; padding: 0 3px; border-radius: 8px; border: 1.5px solid var(--ink); background: linear-gradient(#f0b27a, #a8622a); color: #fff; font-style: normal; font-size: 10px; font-weight: 900; line-height: 13px; }
 .medal-lv.lv3, .medal-lv.lv4 { background: linear-gradient(#fff, #8796a2); color: var(--ink); }
 .medal-lv.lv5, .medal-lv.lv6 { background: linear-gradient(#fff0a8, #e8971a); color: var(--ink); }
-.resbar.frame-1 { border-bottom-color: #c9804a; }
-.resbar.frame-2 { border-bottom-color: #f4fbff; box-shadow: 0 3px 0 var(--ink), 0 5px 10px rgb(190 225 255 / 0.5); }
-.resbar.frame-3, .resbar.vip, .topbar.vip { border-bottom-color: var(--gold); box-shadow: 0 3px 0 var(--gold-deep), 0 5px 10px rgb(255 200 70 / 0.45); }
 
 /* Toast phải nằm trên lớp mờ của hộp thoại */
 .lobby-toast { z-index: 13; }
 
-/* Lối vào Tủ Đồ trên Sảnh */
-.float.wardrobe-entry { align-self: center; justify-content: center; width: 60px; height: 60px; padding: 2px 4px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe8bd, #d39a52 70%, #a86c30); font-size: 10px; }
 .touch { cursor: pointer; }
 .touch.nudge { animation: nudge 0.22s ease-out; }
 .scene .nudge > * { animation: nudge 0.22s ease-out; }
-.float.wardrobe-entry .fit { position: absolute; left: -2px; bottom: -8px; width: calc(100% + 4px); padding: 0 3px; border-radius: 8px; border: 1.5px solid var(--ink); background: var(--ivory); line-height: 14px; }
 @keyframes nudge { 40% { filter: brightness(1.25); translate: 0 -6px; } }
 
 /* Cửa Hàng */
 .shop { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .shop-head { flex: none; position: relative; display: flex; justify-content: center; align-items: center; padding: 8px 10px 4px; }
 .shop-head h1 { color: var(--ivory); font-size: 19px; font-weight: 900; text-transform: uppercase; text-shadow: 0 2px 0 var(--ink); }
-.keychip { position: absolute; right: 10px; display: flex; align-items: center; gap: 4px; padding: 1px 10px 1px 5px; border-radius: 14px; border: 2px solid var(--silver); background: #2a1b14; color: var(--ivory); font-size: 13px; }
+.keychip { position: absolute; right: 10px; display: flex; align-items: center; gap: 4px; padding: 1px 10px 1px 5px; border-radius: 14px; border: 2px solid var(--silver); background: #0f1d38; color: var(--ivory); font-size: 13px; }
 .shop-chips { flex: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; padding: 2px 6px 7px; border-bottom: 3px solid var(--silver); }
-.shop-chips button { position: relative; min-width: 0; display: grid; justify-items: center; gap: 1px; padding: 3px 1px 4px; border-radius: 11px; border: 2px solid var(--ink); background: linear-gradient(#fff6de, #e4ca92); box-shadow: inset 0 0 0 1px var(--silver), 0 3px 0 #6b4a2c; font-size: 10.5px; font-weight: 900; }
+.shop-chips button { position: relative; min-width: 0; display: grid; justify-items: center; gap: 1px; padding: 3px 1px 4px; border-radius: 11px; border: 2px solid var(--ink); background: linear-gradient(#fff6de, #e4ca92); box-shadow: inset 0 0 0 1px var(--silver), 0 3px 0 #0a1830; font-size: 10.5px; font-weight: 900; }
 .shop-chips button.on { background: linear-gradient(#6fe6d4, var(--teal) 55%, #14867d); color: #fff; text-shadow: 0 1px 2px #06403d; }
 .shop-chips .dot { top: -4px; right: -2px; }
 /* Đệm đáy đủ cao để dòng cuối không bị huy hiệu Trạm Gác che. */
@@ -90,7 +81,7 @@
 .segments { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 12px; background: #17323f; box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.6); }
 .segments button, .toggle button { min-width: 0; min-height: 30px; padding: 2px 3px; border: 0; border-radius: 9px; background: none; color: #f3e4bd; font-size: 11.5px; font-weight: 900; }
 .segments button.on, .toggle button.on { background: linear-gradient(#6fe6d4, var(--teal) 55%, #14867d); color: #fff; text-shadow: 0 1px 2px #06403d; }
-.toggle { flex: none; align-self: center; display: grid; grid-template-columns: repeat(2, minmax(80px, 1fr)); gap: 3px; padding: 2px; border-radius: 11px; background: #3f2d1e; }
+.toggle { flex: none; align-self: center; display: grid; grid-template-columns: repeat(2, minmax(80px, 1fr)); gap: 3px; padding: 2px; border-radius: 11px; background: #10233f; }
 .toggle button { min-height: 26px; }
 
 /* Thẻ skin */
@@ -159,16 +150,14 @@
 .btn.use-key { align-self: center; min-height: 34px; font-size: 12.5px; color: var(--ink); background: linear-gradient(#fff3c4, #e0b25a); }
 
 /* Trong trận: chọn tốc độ & chip bảo hiểm */
-.speed-pop { position: absolute; right: 8px; top: 46px; z-index: 6; width: 216px; padding: 8px; border-radius: 14px; border: 3px solid var(--silver); background: linear-gradient(#5a4430, #33251a); box-shadow: 0 0 0 2px var(--ink), 0 10px 22px rgb(0 0 0 / 0.5); }
+.speed-pop { position: absolute; right: 8px; top: 46px; z-index: 6; width: 216px; padding: 8px; border-radius: 14px; border: 3px solid var(--silver); background: linear-gradient(#1a3760, #10233f); box-shadow: 0 0 0 2px var(--ink), 0 10px 22px rgb(0 0 0 / 0.5); }
 .speeds .btn { color: var(--ink); gap: 3px; }
 .speeds .btn.on { color: #fff; }
 .speeds .btn.shut { filter: saturate(0.4) brightness(0.88); }
-.speed-hint { grid-column: 1 / -1; padding: 4px 6px; border-radius: 9px; background: #2a1b14; color: var(--ivory); font-size: 11.5px; font-weight: 800; text-align: center; line-height: 1.3; }
+.speed-hint { grid-column: 1 / -1; padding: 4px 6px; border-radius: 9px; background: #0f1d38; color: var(--ivory); font-size: 11.5px; font-weight: 800; text-align: center; line-height: 1.3; }
 .insure-chip { grid-column: 1 / -1; justify-self: center; display: flex; align-items: center; gap: 4px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--silver); background: #17323f; color: #8ff5e2; font-size: 11px; font-weight: 800; }
 
 @container (max-height: 700px) {
-  .side { gap: 8px; }
-  .float.wardrobe-entry { width: 54px; height: 54px; }
   .wardrobe { gap: 4px; padding-top: 7px; }
   .wardrobe .preview-stage canvas { max-width: 250px; }
   .wardrobe .toggle button { min-height: 22px; }
@@ -181,7 +170,7 @@
 .segments.scrolls button { flex: 1 0 auto; padding: 2px 9px; white-space: nowrap; }
 .profile-card { position: absolute; left: 6px; top: 6px; display: flex; align-items: center; gap: 5px; max-width: 58%; padding: 2px 9px 2px 3px; border-radius: 24px; border: 2px solid var(--silver); background: rgb(13 28 40 / 0.75); color: var(--ivory); font-size: 10.5px; font-weight: 900; }
 .profile-card > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.skin-card .lore { margin: 0; font-size: 9.5px; font-weight: 700; line-height: 1.2; text-align: center; color: #5a4a3a; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.skin-card .lore { margin: 0; font-size: 9.5px; font-weight: 700; line-height: 1.2; text-align: center; color: #3d4a68; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .skin-card .thumb { overflow: hidden; }
 .collector ul { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .combo .wear:disabled { opacity: 0.45; }
@@ -189,5 +178,3 @@
 /* Dải cuộn không được đẩy rộng hộp thoại */
 .lobby > .veil.wardrobe-veil { grid-template-columns: minmax(0, 1fr); justify-items: center; }
 .wardrobe, .segments.scrolls { min-width: 0; max-width: 100%; }
-.avatar { width: 46px; height: 46px; padding: 0; border: 0; background: none; box-shadow: none; }
-.avatar .avatar-frame { filter: drop-shadow(0 2px 0 rgb(60 35 15 / 0.55)); }

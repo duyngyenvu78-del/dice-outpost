@@ -1,7 +1,7 @@
 import type { Messages } from '../index.ts';
 export default {
   'app.title': 'Pos Jaga Dadu', 'app.subtitle': 'Dice Outpost', 'common.close': 'Tutup', 'common.skip': 'Lewati', 'common.next': 'Lanjut', 'common.ok': 'Mengerti', 'common.sound': 'Suara', 'common.language': 'Bahasa',
-  'entry.play': 'MAIN SEKARANG', 'entry.tagline': 'Kocok dadu, panggil pasukan · Tempa Mythic jaga pos', 'entry.pill1': 'Adu Hoki', 'entry.pill2': 'Resep Rahasia', 'entry.pill3': '50 Wave',
+  'entry.play': 'MAIN SEKARANG', 'entry.tagline': 'Kocok dadu, panggil pasukan · Tempa Mythic jaga pos', 'entry.pill1': 'Adu Hoki', 'entry.pill2': 'Tempa Mitos', 'entry.pill3': '50 Gelombang',
   'intro.1': 'Pos batu pasir yang damai. Dadu Gading Merah bersinar menjaga gerbang.', 'intro.2': 'Gerombolan monster kelabu datang dari jurang berkabut dan mengepung rel di sekitar pos.', 'intro.3': 'Pip mengangkat Dadu dan memanggil cahaya Mythic. Siap bertempur!', 'intro.enter': 'MASUK POS',
   'res.coins': 'Koin Emas', 'res.stones': 'Batu Sihir', 'res.record': 'Rekor',
   'lobby.settings': 'Pengaturan', 'lobby.stage': 'Babak {n}', 'lobby.days': '7 Hari', 'lobby.quests': 'Misi', 'lobby.sortie': 'BERTEMPUR', 'lobby.best': 'Rekor: Wave {n}/50', 'lobby.mascot': 'Pip si Burung Hantu Jam',

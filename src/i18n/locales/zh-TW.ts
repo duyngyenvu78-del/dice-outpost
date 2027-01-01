@@ -1,7 +1,7 @@
 import type { Messages } from '../index.ts';
 export default {
   'app.title': '骰子哨站', 'app.subtitle': 'Dice Outpost', 'common.close': '關閉', 'common.skip': '略過', 'common.next': '下一步', 'common.ok': '知道了', 'common.sound': '聲音', 'common.language': '語言',
-  'entry.play': '開始遊戲', 'entry.tagline': '擲骰召喚 · 鍛造神話，守住哨站', 'entry.pill1': '手氣抽取', 'entry.pill2': '秘密合成', 'entry.pill3': '50波敵潮',
+  'entry.play': '開始遊戲', 'entry.tagline': '擲骰召喚 · 鍛造神話，守住哨站', 'entry.pill1': '手氣抽取', 'entry.pill2': '鍛造神話', 'entry.pill3': '50波首領',
   'intro.1': '寧靜的砂岩哨站。象牙紅骰散發光芒，守護著城門。', 'intro.2': '灰色怪物從迷霧深淵湧來，包圍了哨站四周的軌道。', 'intro.3': '皮普高舉骰子，召來神話之光。出戰！', 'intro.enter': '進入哨站',
   'res.coins': '金幣', 'res.stones': '魔石', 'res.record': '紀錄',
   'lobby.settings': '設定', 'lobby.stage': '第{n}關', 'lobby.days': '七日', 'lobby.quests': '任務', 'lobby.sortie': '出戰', 'lobby.best': '最高紀錄：第 {n}/50 波', 'lobby.mascot': '時鐘貓頭鷹皮普',
