@@ -6,6 +6,8 @@ import { UNITS } from '../../game/units.ts';
 import { t } from '../../i18n/index.ts';
 import type { SaveData } from '../../storage.ts';
 import { unitName } from '../../ui/Rewards.tsx';
+import { canUpgradeRelic, RELICS } from '../../game/relics.ts';
+import { RelicsView } from './RelicsView.tsx';
 
 type Filter = 'all' | 'up' | UnitRarity;
 const FILTERS: Filter[] = ['all', 'up', 'common', 'rare', 'epic', 'legendary', 'mythic'];
@@ -23,11 +25,27 @@ export function ShardBar({ have, need, ready }: { have: number; need: number | n
   );
 }
 
-export function CardsTab({ save, onPick }: { save: SaveData; onPick: (unitId: string) => void }) {
+interface Props {
+  save: SaveData;
+  onPick: (unitId: string) => void;
+  view: 'cards' | 'relics';
+  onView: (view: 'cards' | 'relics') => void;
+  run: <T>(change: (save: SaveData) => T) => T;
+  say: (message: string) => void;
+}
+
+export function CardsTab({ save, onPick, view, onView, run, say }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
   const units = UNITS.filter((u) => filter === 'all' || (filter === 'up' ? canUpgrade(save, u.id) : u.rarity === filter));
   return (
     <div className="page">
+      <div className="toggle view-toggle" role="tablist">
+        <button role="tab" aria-selected={view === 'cards'} className={view === 'cards' ? 'on' : ''} onClick={() => onView('cards')}>{t('relics.cardsTab')}</button>
+        <button role="tab" aria-selected={view === 'relics'} className={view === 'relics' ? 'on' : ''} onClick={() => onView('relics')}>
+          {t('relics.tab')}{RELICS.some((r) => canUpgradeRelic(save, r.id)) && <i className="dot" />}
+        </button>
+      </div>
+      {view === 'relics' ? <><h1>{t('relics.title')}</h1><RelicsView save={save} run={run} say={say} /></> : <>
       <h1>{t('cards.title')} <span className="count">{units.length}/{UNITS.length}</span></h1>
       <div className="chipline" role="group">
         {FILTERS.map((f) => (
@@ -55,6 +73,7 @@ export function CardsTab({ save, onPick }: { save: SaveData; onPick: (unitId: st
           );
         })}
       </ul>
+      </>}
     </div>
   );
 }

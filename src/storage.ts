@@ -1,18 +1,19 @@
 // Save có schema + migration. Mọi link test (TEST_FLAGS) chỉ đọc, không bao giờ ghi đè.
 
 import { emptyShop, getSkin, mythicUnitOf, DEFAULT_SKINS, type ShopSave, type SingleSlot } from './game/shop.ts';
-import { CARD_MAX_LEVEL, emptyQuests, type Chest, type ChestTier, type LoginStreak, type QuestEntry, type QuestState } from './game/meta.ts';
+import { CARD_MAX_LEVEL, emptyKeys, emptyQuests, type ChestTier, type LoginStreak, type QuestEntry, type QuestState } from './game/meta.ts';
+import { RELIC_MAX_LEVEL, RELIC_SLOTS, getRelic } from './game/relics.ts';
 
 export const SAVE_KEY = 'dice-outpost/save';
 /** Số schema dùng để migration; `version` là phiên bản app hiển thị cho người chơi. */
-export const SAVE_SCHEMA = 5;
+export const SAVE_SCHEMA = 6;
 export const APP_VERSION = '0.1.0';
 const TEST_FLAGS = ['debug', 'play', 'seed', 'demoBoard', 'wave', 'entry', 'intro', 'mapDemo', 'chestDemo', 'lang', 'country',
   'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'winDemo', 'loseDemo', 'pauseDemo',
-  'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'loadout', 'artGallery'];
-export const CHEST_SLOTS = 3;
+  'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'loadout', 'artGallery',
+  'wheelDemo', 'vaultDemo', 'relicsDemo', 'fundDemo', 'eventDemo'];
 
-export type { Chest, ChestTier };
+export type { ChestTier };
 
 export interface LastMatch {
   wave: number;
@@ -64,8 +65,9 @@ export function defaultSave(): SaveData {
     settings: { sound: true, music: true, vibration: true, speed: 1, reducedMotion: false, languageOverride: null },
     bestWave: 0,
     totalClears: 0,
-    // Quà mồi: 1 Rương Đá sẵn mở + 2 ô trống.
-    chests: [{ tier: 'stone', state: 'ready', unlockAt: 0 }, null, null],
+    // Quà mồi: 1 Chìa Đá và 2 Vé Quay.
+    keys: { ...emptyKeys(), stone: 1 },
+    spins: 2,
     dailyGiftDay: '',
     cardLevels: {},
     cardShards: {},
@@ -79,12 +81,24 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 
-function toChest(v: unknown): Chest | null {
-  if (!isObject(v)) return null;
-  const { tier, state } = v;
-  if (tier !== 'stone' && tier !== 'jade' && tier !== 'royal') return null;
-  if (state !== 'locked' && state !== 'unlocking' && state !== 'ready') return null;
-  return { tier, state, unlockAt: count(v.unlockAt) };
+const TIERS: readonly string[] = ['stone', 'jade', 'royal'];
+
+/** Đổi rương trong 3 ô cũ (bất kể đang đếm giờ) và Chìa Khóa Vàng thành Chìa Ấn. */
+function toKeys(raw: Record<string, unknown>): { keys: Record<ChestTier, number>; moved: number } {
+  const keys = emptyKeys();
+  if (isObject(raw.keys)) for (const tier of Object.keys(keys) as ChestTier[]) keys[tier] = count(raw.keys[tier]);
+  let moved = 0;
+  if (Array.isArray(raw.chests)) {
+    for (const chest of raw.chests) {
+      if (!isObject(chest) || !TIERS.includes(chest.tier as string)) continue;
+      keys[chest.tier as ChestTier] += 1;
+      moved += 1;
+    }
+  }
+  // Chìa Khóa Vàng cũ → Chìa Ngọc.
+  keys.jade += count(raw.goldenKeys);
+  moved += count(raw.goldenKeys);
+  return { keys, moved };
 }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -133,13 +147,43 @@ function toMythic(v: unknown): Record<string, string> {
   return out;
 }
 
+function toRelics(raw: Record<string, unknown>): Pick<SaveData, 'relicLevels' | 'relicShards' | 'equippedRelics'> {
+  const known = (map: Record<string, number>) => Object.fromEntries(Object.entries(map).filter(([id]) => getRelic(id)));
+  const relicLevels = known(toCounts(raw.relicLevels, RELIC_MAX_LEVEL));
+  return {
+    relicLevels,
+    relicShards: known(toCounts(raw.relicShards)),
+    equippedRelics: strings(raw.equippedRelics).filter((id) => relicLevels[id]).slice(0, RELIC_SLOTS),
+  };
+}
+
 function toShop(raw: Record<string, unknown>): ReturnType<typeof emptyShop> {
   const equipped = (v: unknown, slot: SingleSlot): string => (typeof v === 'string' && getSkin(v)?.slot === slot ? v : DEFAULT_SKINS[slot]);
   const claims: Record<string, string> = {};
   if (isObject(raw.claims)) for (const [k, v] of Object.entries(raw.claims)) if (typeof v === 'string') claims[k] = v;
   const market = isObject(raw.market) ? raw.market : {};
+  const { keys, moved } = toKeys(raw);
+  const piggy = isObject(raw.piggy) ? raw.piggy : {};
+  const flash = isObject(raw.flash) ? raw.flash : {};
   return {
-    goldenKeys: count(raw.goldenKeys),
+    keys,
+    notice: count(raw.notice) + moved,
+    spins: count(raw.spins),
+    ...toRelics(raw),
+    luck: Math.min(9, count(raw.luck)),
+    piggy: { gems: count(piggy.gems), coins: count(piggy.coins) },
+    piggyWeek: text(raw.piggyWeek),
+    patronClaimed: numbers(raw.patronClaimed),
+    fundClaimed: strings(raw.fundClaimed),
+    winStreak: count(raw.winStreak),
+    bestStreak: count(raw.bestStreak),
+    streakHeld: count(raw.streakHeld),
+    eventWeek: text(raw.eventWeek),
+    eventClaimed: numbers(raw.eventClaimed),
+    flash: { id: text(flash.id), until: count(flash.until) },
+    flashSeen: strings(raw.flashSeen),
+    mythicForged: flag(raw.mythicForged, false),
+    weeklyUntil: text(raw.weeklyUntil),
     skins: strings(raw.skins),
     equippedDiceSkin: equipped(raw.equippedDiceSkin, 'dice'),
     equippedBoardSkin: equipped(raw.equippedBoardSkin, 'board'),
@@ -180,6 +224,9 @@ export function migrate(raw: unknown): SaveData {
     gems: count(raw.gems),
     cards,
     ...toShop(raw),
+    // Save chưa từng có Vé Quay nhận 2 vé chào mừng; chưa có cả rương lẫn Chìa thì nhận Chìa quà.
+    ...(raw.spins === undefined ? { spins: base.spins } : {}),
+    ...(raw.keys === undefined && raw.chests === undefined && raw.goldenKeys === undefined ? { keys: base.keys } : {}),
     seenIntro: flag(raw.seenIntro, false),
     settings: {
       sound: flag(settings.sound, true),
@@ -191,8 +238,6 @@ export function migrate(raw: unknown): SaveData {
     },
     bestWave: count(raw.bestWave),
     totalClears: count(raw.totalClears),
-    // Save cũ chưa có rương thì nhận quà mồi; đã có thì giữ nguyên (kể cả khi đã mở hết).
-    chests: Array.isArray(raw.chests) ? Array.from({ length: CHEST_SLOTS }, (_, i) => toChest((raw.chests as unknown[])[i])) : base.chests,
     dailyGiftDay: text(raw.dailyGiftDay),
     // Bản cũ lưu cấp thẻ ở `cards`.
     cardLevels: toCounts(raw.cardLevels ?? cards, CARD_MAX_LEVEL),

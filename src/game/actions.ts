@@ -4,6 +4,7 @@ import { nextFloat, pick } from './rng.ts';
 import { RECIPES, countUnit } from './recipes.ts';
 import { getUnit, unitsOfRarity } from './units.ts';
 import { checkBounties } from './bounties.ts';
+import { relicValue } from './relics.ts';
 import type {
   ActionFail, ActionResult, BoardCell, GambleTier, GambleTierId, Side, SideState, SimState, UnitDef, UnitRarity, UpgradeTrack,
 } from './types.ts';
@@ -56,7 +57,10 @@ export function emptyCell(): BoardCell {
 }
 
 export function summonCost(side: SideState): number {
-  return ECONOMY.summonBase + ECONOMY.summonStep * side.summonCount;
+  // Lông Cú: trong N lượt đầu giá chỉ tăng 1 thay vì 2.
+  const feather = side.relics?.relic_owl_feather;
+  const eased = feather ? Math.min(side.summonCount, relicValue('relic_owl_feather', feather)) : 0;
+  return ECONOMY.summonBase - (side.summonDiscount ?? 0) + ECONOMY.summonStep * side.summonCount - eased;
 }
 
 export function firstEmptyCell(board: readonly BoardCell[]): number {
@@ -130,7 +134,8 @@ export function gamble(state: SimState, sideId: Side, tierId: GambleTierId): Act
 
   side.stones -= tier.stoneCost;
   side.stats.gambles += 1;
-  const pity = side.pity[tierId] >= tier.pity;
+  const silver = tierId === 'safe' ? side.relics?.relic_silver_die : undefined;
+  const pity = side.pity[tierId] >= tier.pity - (silver ? 1 : 0);
   const hit = nextFloat(state) < tier.chance || pity;
   if (hit) {
     side.pity[tierId] = 0;
@@ -148,6 +153,14 @@ export function gamble(state: SimState, sideId: Side, tierId: GambleTierId): Act
   if (refund) {
     side.insurance = side.insurance! - 1;
     side.stones += 1;
+  }
+  if (silver) side.coins += relicValue('relic_silver_die', silver);
+  const cup = tierId === 'all_in' ? side.relics?.relic_lucky_cup : undefined;
+  if (cup && !side.relicUsed?.includes('relic_lucky_cup')) {
+    (side.relicUsed ??= []).push('relic_lucky_cup');
+    side.stones += 1;
+    side.coins += relicValue('relic_lucky_cup', cup);
+    state.events.push({ type: 'relic_proc', relic: 'relic_lucky_cup', amount: 1 });
   }
   if (tier.consolationUnit && hasEmpty) {
     const unit = pick(state, unitsOfRarity('common'));
@@ -196,10 +209,12 @@ export function sell(state: SimState, sideId: Side, index: number, options: { co
   if (unit.rarity === 'mythic' && !options.confirmMythic) return fail('need_confirm');
   const value = SELL_VALUE[unit.rarity];
   removeOne(side, index);
-  side.coins += value.coins;
+  const lens = unit.rarity === 'common' ? side.relics?.relic_merchant_lens : undefined;
+  const coins = lens ? Math.round(value.coins * (1 + relicValue('relic_merchant_lens', lens) / 100)) : value.coins;
+  side.coins += coins;
   side.stones += value.stones;
   side.stats.sold += 1;
-  state.events.push({ type: 'sell', side: sideId, unitId: unit.id, ...value });
+  state.events.push({ type: 'sell', side: sideId, unitId: unit.id, coins, stones: value.stones });
   checkBounties(state, sideId);
   return { ok: true, cell: index, unitId: unit.id };
 }
@@ -271,6 +286,12 @@ export function forgeMythic(state: SimState, sideId: Side, recipeId: string): Ac
   side.board[target] = { unitId: recipe.resultId, count: 1, cooldown: 0.3, diceTimer: 0 };
   side.stats.forged += 1;
   state.events.push({ type: 'forge_mythic', side: sideId, unitId: recipe.resultId, cell: target });
+  const seal = side.relics?.relic_forge_seal;
+  if (seal) {
+    side.stones += 1;
+    side.coins += relicValue('relic_forge_seal', seal);
+    state.events.push({ type: 'relic_proc', relic: 'relic_forge_seal', amount: 1 });
+  }
   if (sideId === 'ally') state.events.push({ type: 'ai_emote', emote: 'forged_mythic' });
   checkBounties(state, sideId);
   return { ok: true, cell: target, unitId: recipe.resultId };

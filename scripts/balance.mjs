@@ -15,12 +15,17 @@ if (!isMainThread) {
 }
 
 function args() {
-  const out = { seeds: 16, base: 1000, tuning: {}, verbose: false };
+  const out = { seeds: 16, base: 1000, tuning: {}, verbose: false, extra: {} };
   const a = process.argv.slice(2);
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--seeds') out.seeds = Number(a[++i]);
     else if (a[i] === '--base') out.base = Number(a[++i]);
     else if (a[i] === '--verbose') out.verbose = true;
+    // --relics id,id,id (cấp 5) và --event id để soi bùa/sự kiện; mặc định trận gốc không bùa.
+    else if (a[i] === '--relics') {
+      out.extra.equippedRelics = a[++i].split(',');
+      out.extra.relicLevels = Object.fromEntries(out.extra.equippedRelics.map((id) => [id, 5]));
+    } else if (a[i] === '--event') out.extra.event = a[++i];
     else if (a[i] === '--set') {
       const [key, value] = a[++i].split('=');
       if (!(key in WAVE_TUNING)) throw new Error(`Không có thông số ${key}`);
@@ -81,7 +86,7 @@ async function main() {
   const bots = ['afk', 'casual', 'smart'];
   const jobs = [];
   for (const bot of bots) for (const profile of profiles) {
-    for (let i = 0; i < opt.seeds; i++) jobs.push({ bot, profile, seed: opt.base + i * 7919 });
+    for (let i = 0; i < opt.seeds; i++) jobs.push({ bot, profile, seed: opt.base + i * 7919, ...opt.extra });
   }
   const started = Date.now();
   const results = await runAll(jobs, opt.tuning);

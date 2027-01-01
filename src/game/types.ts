@@ -1,4 +1,5 @@
 // Toàn bộ kiểu dữ liệu của lõi simulation. Không import DOM/React/Canvas.
+import type { EventId } from './events.ts';
 
 export type UnitRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export type Side = 'player' | 'ally';
@@ -173,6 +174,7 @@ export type SimEvent =
   | { type: 'bounty_complete'; side: Side; bountyId: string; coins: number; stones: number }
   | { type: 'cap_warning'; level: 'warning' | 'critical'; alive: number }
   | { type: 'ai_emote'; emote: AiEmote }
+  | { type: 'relic_proc'; relic: string; amount?: number }
   | { type: 'revive'; removed: number; bonusTime: number }
   | { type: 'match_win'; wave: number; time: number }
   | { type: 'match_lose'; wave: number; time: number; reason: LoseReason };
@@ -244,6 +246,12 @@ export interface SideState {
   hasteTime: number;
   /** Cấp Thẻ Bài mang vào trận (chỉ bên Bạn); không có = tất cả Lv.1. */
   cardLevels?: Record<string, number>;
+  /** Bùa Cổ Vật đang mang (id → cấp), chỉ bên Bạn; vắng = không có bùa. */
+  relics?: Record<string, number>;
+  /** Bùa dùng 1 lần mỗi trận đã kích hoạt. */
+  relicUsed?: string[];
+  /** Giảm giá triệu hồi (sự kiện tuần). */
+  summonDiscount?: number;
 }
 
 export interface SimState {
@@ -271,6 +279,8 @@ export interface SimState {
   aiProfile: AiProfileId;
   aiEnabled: boolean;
   aiTimer: number;
+  /** Trận Sự Kiện Tuần; vắng = trận thường. */
+  event?: EventId;
 }
 
 export type ActionFail =

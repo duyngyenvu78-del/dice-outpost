@@ -1,40 +1,59 @@
-// Mục Ưu Đãi, Rương, Chợ, Tiền Tệ.
+// Mục Ưu Đãi, Gói Nạp, Cổ Vật, Tiền Tệ (kèm Chợ Ngày và Rương Đá Phép).
 import { useEffect, useState } from 'react';
 import { Chest } from '../../art/Chest.tsx';
 import { GameIcon } from '../../components/Icon.tsx';
 import {
-  COIN_TRADES, GACHA, KEY_PRICE_GEMS, PITY_LEGEND, PITY_MYTHIC, PRODUCTS, buyCoins, buyKey, buyOffer, canPurchase, firstBuyDoubles, freeRefreshLeft,
-  getProduct, marketOffers, marketState, perksOf, refreshMarket,
+  COIN_TRADES, GACHA, KEY_PRICE_GEMS, PITY_LEGEND, PITY_MYTHIC, PRODUCTS, buyCoins, buyKey, buyOffer, canPurchase, firstBuyDoubles, flashActive,
+  freeRefreshLeft, getProduct, marketOffers, marketState, perksOf, refreshMarket,
 } from '../../game/shop.ts';
-import { formatCountdown } from '../../game/meta.ts';
+import { isWeekend } from '../../game/events.ts';
+import { PIGGY_CAP, piggyFill } from '../../game/outpost.ts';
+import { RELICS } from '../../game/relics.ts';
+import { KeyIcon, PiggyStation, RelicIcon } from '../../art/MetaIcons.tsx';
 import { t } from '../../i18n/index.ts';
-import { GIFT, claimGift } from '../../meta/progress.ts';
+import { GIFT, claimGift, formatCountdown } from '../../meta/progress.ts';
+import { PackContents } from '../../ui/PackContents.tsx';
+import { relicName } from '../../ui/Rewards.tsx';
 import { money } from '../../ui/SkinCards.tsx';
 import { productName } from '../../ui/PurchaseModal.tsx';
 import { ShardIcon, unitName } from '../../ui/Rewards.tsx';
 import type { ShopProps } from './ShopTab.tsx';
 
-function PackCard({ sku, onBuy }: { sku: string; onBuy: (sku: string) => void }) {
+function PackCard({ sku, save, today, now, onBuy, note, className = '' }: {
+  sku: string; onBuy: (sku: string) => void; note?: string; className?: string;
+} & Pick<ShopProps, 'save' | 'today' | 'now'>) {
   const p = getProduct(sku)!;
+  const open = canPurchase(save, sku, today, now);
+  const bought = Boolean(p.once) && save.purchases.includes(sku);
   return (
-    <section className="frame offer" data-sku={sku}>
+    <section className={`frame offer pack ${className}${bought ? ' owned' : ''}`} data-sku={sku}>
+      {p.value && <span className="value-badge">{t('pack.value', { n: p.value })}</span>}
       <h2>{productName(sku)}</h2>
-      <p className="prices">
-        {p.gems && <span><GameIcon name="stone" size={26} />+{p.gems}</span>}
-        {p.coins && <span><GameIcon name="coin" size={26} />+{p.coins}</span>}
-        {p.keys && <span><GameIcon name="key" size={26} />+{p.keys}</span>}
-      </p>
-      <button className="btn gold wide buy" onClick={() => onBuy(sku)}>{t('shop.buyFor', { price: money(p.price) })}</button>
+      <PackContents save={save} sku={sku} />
+      {note && !open && !bought && <small className="pack-note">{note}</small>}
+      <button className="btn gold wide buy" disabled={!open} onClick={() => onBuy(sku)}>
+        {bought ? t('pack.bought') : t('shop.buyFor', { price: money(p.price) })}
+      </button>
     </section>
   );
 }
 
-export function DealsView({ save, today, run, say, onBuySku }: ShopProps) {
+const STARTERS = ['starter_1', 'starter_2', 'starter_3'];
+
+export function DealsView({ save, today, now, run, say, onBuySku }: ShopProps) {
   const claimed = save.dailyGiftDay >= today;
-  // Gói Khởi Đầu 2 chỉ hiện sau khi mua gói 1.
-  const starters = PRODUCTS.filter((p) => p.sku.startsWith('starter_') && canPurchase(save, p.sku));
+  const flash = flashActive(save, now);
+  // Gói Khởi Đầu mở tuần tự: chỉ hiện bậc đang bán.
+  const starter = STARTERS.find((sku) => canPurchase(save, sku, today, now));
+  const card = { save, today, now, onBuy: onBuySku };
   return (
     <>
+      {flash && (
+        <>
+          <p className="flash-head"><b>{t('flash.title')}</b><span>{t('flash.left', { time: formatCountdown(save.flash.until - now) })}</span></p>
+          <PackCard sku={flash} {...card} className="flash" />
+        </>
+      )}
       <i className="awning" />
       <section className="frame offer">
         <GameIcon name="gift" size={64} />
@@ -44,15 +63,58 @@ export function DealsView({ save, today, run, say, onBuySku }: ShopProps) {
           {t(claimed ? 'shop.claimed' : 'shop.claim')}
         </button>
       </section>
-      {starters.map((p) => <PackCard key={p.sku} sku={p.sku} onBuy={onBuySku} />)}
-      <PackCard sku="keys_3" onBuy={onBuySku} />
+      {starter && <PackCard sku={starter} {...card} />}
+      <PackCard sku="weekend_dice_bundle" {...card} note={t(isWeekend(today) ? 'pack.weekBought' : 'pack.weekend')} />
+      <PackCard sku="weekly_pass" {...card} />
+    </>
+  );
+}
+
+export function PacksView({ save, today, now, onBuySku, onFund }: ShopProps) {
+  const card = { save, today, now, onBuy: onBuySku };
+  return (
+    <>
+      {STARTERS.map((sku) => <PackCard key={sku} sku={sku} {...card} note={t('pack.needPrev')} />)}
+      <PackCard sku="wave_fund" {...card} />
+      <button className="btn teal wide open-fund" onClick={onFund}><GameIcon name="trophy" size={20} />{t('fund.title')}</button>
+      <div className="felt piggy-mini">
+        <PiggyStation fill={piggyFill(save)} size={56} />
+        <span className="bar gold"><i style={{ width: `${piggyFill(save) * 100}%` }} /><span>{save.piggy.gems}/{PIGGY_CAP.gems}</span></span>
+      </div>
+      <PackCard sku="piggy_silver" {...card} note={t('vault.needFull')} />
+      <PackCard sku="piggy_royal" {...card} note={t('vault.needFull')} />
+      <PackCard sku="wheel_pack_10" {...card} />
+      <PackCard sku="wheel_pack_30" {...card} />
+      <PackCard sku="relic_bundle" {...card} />
+      <PackCard sku="legend_choice_pack" {...card} />
+      <PackCard sku="key_pack_5" {...card} />
+      <PackCard sku="key_pack_15" {...card} />
+      <PackCard sku="weekend_dice_bundle" {...card} note={t(isWeekend(today) ? 'pack.weekBought' : 'pack.weekend')} />
+    </>
+  );
+}
+
+export function RelicShopView({ save, today, now, onBuySku }: ShopProps) {
+  const card = { save, today, now, onBuy: onBuySku };
+  return (
+    <>
+      <PackCard sku="relic_bundle" {...card} />
+      <PackCard sku="starter_3" {...card} note={t('pack.needPrev')} />
+      <ul className="felt relic-wall">
+        {RELICS.map((r) => (
+          <li key={r.id} className={save.relicLevels[r.id] ? '' : 'unowned'}>
+            <RelicIcon id={r.id} rarity={r.rarity} size={44} /><small>{relicName(r.id)}</small>
+          </li>
+        ))}
+      </ul>
+      <p className="note">{t('relics.source')}</p>
     </>
   );
 }
 
 const ART = { silver: 'silver', jade: 'jade', mythic: 'mythic' } as const;
 
-export function ChestsView({ save, onGacha }: ShopProps) {
+function ChestsView({ save, onGacha }: ShopProps) {
   return (
     <>
       {GACHA.map((g) => (
@@ -88,7 +150,7 @@ function untilMidnight(): number {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
 }
 
-export function MarketView({ save, today, run, say }: ShopProps) {
+function MarketView({ save, today, run, say }: ShopProps) {
   const [left, setLeft] = useState(untilMidnight);
   useEffect(() => {
     const timer = window.setInterval(() => setLeft(untilMidnight()), 1000);
@@ -105,9 +167,9 @@ export function MarketView({ save, today, run, say }: ShopProps) {
           const sold = state.bought.includes(offer.slot);
           return (
             <li key={`${state.refresh}-${offer.slot}`} className={`offer-slot${sold ? ' sold' : ''}`}>
-              {offer.kind === 'shard' ? <ShardIcon id={offer.unitId!} size={46} /> : <GameIcon name={offer.kind === 'key' ? 'key' : 'coin'} size={46} />}
+              {offer.kind === 'shard' ? <ShardIcon id={offer.unitId!} size={46} /> : offer.kind === 'key' ? <KeyIcon tier="jade" size={46} /> : <GameIcon name="coin" size={46} />}
               <b>×{offer.amount}</b>
-              <small>{offer.kind === 'shard' ? unitName(offer.unitId!) : t(offer.kind === 'key' ? 'res.keys' : 'res.coins')}</small>
+              <small>{offer.kind === 'shard' ? unitName(offer.unitId!) : t(offer.kind === 'key' ? 'key.jade' : 'res.coins')}</small>
               <button className="btn gold" disabled={sold || save[offer.currency] < offer.price}
                 onClick={() => { if (run((s) => buyOffer(s, offer.slot, today))) say(t('shop.got')); }}>
                 {sold ? '✓' : <><GameIcon name={offer.currency === 'gems' ? 'stone' : 'coin'} size={15} />{offer.price}</>}
@@ -123,7 +185,8 @@ export function MarketView({ save, today, run, say }: ShopProps) {
   );
 }
 
-export function CurrencyView({ save, run, say, onBuySku }: ShopProps) {
+export function CurrencyView(props: ShopProps) {
+  const { save, run, say, onBuySku } = props;
   const done = (ok: boolean) => say(t(ok ? 'shop.got' : 'shop.notEnough'));
   return (
     <>
@@ -148,9 +211,13 @@ export function CurrencyView({ save, run, say, onBuySku }: ShopProps) {
       <section className="frame offer">
         <h2>{t('shop.keyTrade')}</h2>
         <button className="btn teal wide trade key" disabled={save.gems < KEY_PRICE_GEMS} onClick={() => done(run(buyKey))}>
-          <GameIcon name="stone" size={20} />{KEY_PRICE_GEMS}<span aria-hidden>→</span><GameIcon name="key" size={22} />1
+          <GameIcon name="stone" size={20} />{KEY_PRICE_GEMS}<span aria-hidden>→</span><KeyIcon tier="jade" size={22} />1
         </button>
       </section>
+      <h2 className="shop-sub">{t('shop.market')}</h2>
+      <MarketView {...props} />
+      <h2 className="shop-sub">{t('shop.chestsHead')}</h2>
+      <ChestsView {...props} />
     </>
   );
 }

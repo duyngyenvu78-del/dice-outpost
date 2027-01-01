@@ -1,0 +1,76 @@
+// Kho Tiền Đồn: Ống Xúc Xắc Tiết Kiệm + Kho Ấn Tức Thì (bấm là mở, không đếm giờ).
+import { useEffect, useRef } from 'react';
+import { Chest } from '../art/Chest.tsx';
+import { KeyIcon, PiggyStation, SpinIcon } from '../art/MetaIcons.tsx';
+import { GameIcon } from '../components/Icon.tsx';
+import { KEY_TIERS, type ChestTier } from '../game/meta.ts';
+import { PIGGY_CAP, canPiggyWeekly, piggyContents, piggyFill, piggyFull } from '../game/outpost.ts';
+import { getProduct } from '../game/shop.ts';
+import { t } from '../i18n/index.ts';
+import type { SaveData } from '../storage.ts';
+import { Dialog } from './Dialog.tsx';
+import { money } from './SkinCards.tsx';
+
+interface Props {
+  save: SaveData;
+  today: string;
+  focus: 'piggy' | 'keys';
+  onBreak: (sku: string) => void;
+  onWeekly: () => void;
+  onOpen: (tier: ChestTier) => void;
+  onClose: () => void;
+}
+
+export function VaultModal({ save, today, focus, onBreak, onWeekly, onOpen, onClose }: Props) {
+  const fill = piggyFill(save);
+  const full = piggyFull(save);
+  const keys = useRef<HTMLElement>(null);
+  useEffect(() => { if (focus === 'keys') keys.current?.scrollIntoView({ block: 'nearest' }); }, [focus]);
+  return (
+    <Dialog title={t('vault.title')} onClose={onClose} className="vault-modal">
+      <section className={`felt piggy-box${full ? ' full' : ''}`}>
+        <h3>{t('vault.piggy')}</h3>
+        <PiggyStation fill={fill} size={104} />
+        <span className="bar gold"><i style={{ width: `${fill * 100}%` }} /><span>{t('vault.fill', { n: Math.floor(fill * 100) })}</span></span>
+        <p className="prices">
+          <span><GameIcon name="stone" size={22} />{save.piggy.gems}/{PIGGY_CAP.gems}</span>
+          <span><GameIcon name="coin" size={22} />{save.piggy.coins}</span>
+        </p>
+        <small>{t('vault.piggyHow')}</small>
+        <div className="break-row">
+          {(['piggy_silver', 'piggy_royal'] as const).map((sku) => {
+            const royal = sku === 'piggy_royal';
+            const got = piggyContents(save, royal);
+            return (
+              <button key={sku} data-sku={sku} className={`btn ${royal ? 'gold' : ''}`} disabled={!full} onClick={() => onBreak(sku)}>
+                <span>{t(royal ? 'vault.breakRoyal' : 'vault.breakSilver')}</span>
+                <small><GameIcon name="stone" size={14} />{got.gems}<GameIcon name="coin" size={14} />{got.coins}{royal && <KeyIcon tier="royal" size={16} />}</small>
+                <b>{money(getProduct(sku)!.price)}</b>
+              </button>
+            );
+          })}
+        </div>
+        {!full && <small>{t('vault.needFull')}</small>}
+        <button className="btn teal wide weekly" disabled={!canPiggyWeekly(save, today)} onClick={onWeekly}>
+          {t('vault.weekly')}<span className="price"><SpinIcon size={18} />+1</span>
+        </button>
+        <small>{t('vault.weeklyNeed')}</small>
+      </section>
+      <section className="felt key-vault" ref={keys}>
+        <h3>{t('vault.keys')}</h3>
+        <small>{t('vault.instant')}</small>
+        <ul>
+          {KEY_TIERS.map((tier) => (
+            <li key={tier} data-key={tier}>
+              <Chest tier={tier} size={62} />
+              <b>{t(`chest.${tier}`)}</b>
+              <span className="have"><KeyIcon tier={tier} size={20} />×{save.keys[tier]}</span>
+              <button className="btn gold" disabled={save.keys[tier] < 1} onClick={() => onOpen(tier)}>{t('vault.open')}</button>
+            </li>
+          ))}
+        </ul>
+        <small>{t('vault.noKeys')}</small>
+      </section>
+    </Dialog>
+  );
+}

@@ -4,6 +4,8 @@ import { ECONOMY, emptyCell } from './actions.ts';
 import { finite, stepEnemies, stepProjectiles, stepUnits } from './combat.ts';
 import { CELL_COUNT, LANE_LENGTH, pathPoint } from './path.ts';
 import { seedRng } from './rng.ts';
+import { EVENT_RULES, type EventId } from './events.ts';
+import { PULSE_AT, RELIC_SLOTS, getRelic, relicValue } from './relics.ts';
 import { WAVE_COUNT, WAVE_TUNING, getEnemy, getWave, leaderHp } from './waves.ts';
 import type { AiProfileId, Enemy, LoseReason, SideState, SimEvent, SimState } from './types.ts';
 
@@ -24,6 +26,11 @@ export interface GameOptions {
   playerCardLevels?: Record<string, number>;
   /** Lượt bảo hiểm Gamble còn lại hôm nay. */
   insurance?: number;
+  /** Bùa Cổ Vật mang vào trận (tối đa 3); mặc định không bùa để giữ cân bằng gốc. */
+  equippedRelics?: string[];
+  /** Cấp từng bùa; vắng = cấp 1. */
+  relicLevels?: Record<string, number>;
+  event?: EventId;
 }
 
 function newSide(): SideState {
@@ -70,6 +77,13 @@ export function createGame(options: GameOptions): SimState {
   };
   if (options.playerCardLevels) state.sides.player.cardLevels = { ...options.playerCardLevels };
   if (options.insurance) state.sides.player.insurance = options.insurance;
+  const relics = (options.equippedRelics ?? []).filter((id) => getRelic(id)).slice(0, RELIC_SLOTS);
+  if (relics.length) state.sides.player.relics = Object.fromEntries(relics.map((id) => [id, options.relicLevels?.[id] ?? 1]));
+  if (options.event) {
+    state.event = options.event;
+    const discount = EVENT_RULES[options.event].summonDiscount;
+    if (discount) for (const side of [state.sides.player, state.sides.ally]) side.summonDiscount = discount;
+  }
   startWave(state, 1);
   return state;
 }
@@ -78,7 +92,7 @@ export function spawnEnemy(state: SimState, enemyId: string): Enemy {
   const def = getEnemy(enemyId);
   const wave = getWave(Math.max(1, state.wave));
   const hp = def.kind === 'boss' || def.kind === 'miniboss'
-    ? leaderHp(wave.index, def.kind) * def.hpScale
+    ? leaderHp(wave.index, def.kind) * def.hpScale * (state.event ? EVENT_RULES[state.event].leaderHp : 1)
     : wave.baseHp * WAVE_TUNING.normalHp * def.hpScale;
   const uid = state.nextUid++;
   // Quái vào luân phiên từ 2 góc đối diện để hai bàn công bằng.
@@ -103,23 +117,48 @@ function startWave(state: SimState, index: number): void {
   for (const group of wave.groups) for (let i = 0; i < group.count; i++) queue.push(group.enemyId);
   // Quái còn sót của wave trước vẫn được sinh đủ.
   state.spawnQueue.push(...queue);
-  if (wave.miniBossId) {
-    spawnEnemy(state, wave.miniBossId);
-    state.events.push({ type: 'boss_spawn', wave: index, enemyId: wave.miniBossId, mini: true });
+  const extraMini = state.event && EVENT_RULES[state.event].extraMinis && index >= 8 && (index % 10 === 3 || index % 10 === 8);
+  const miniId = wave.miniBossId ?? (extraMini ? getWave(Math.floor(index / 10) * 10 + 5).miniBossId : undefined);
+  if (miniId) {
+    spawnEnemy(state, miniId);
+    state.events.push({ type: 'boss_spawn', wave: index, enemyId: miniId, mini: true });
   }
   if (wave.bossId) {
     const boss = spawnEnemy(state, wave.bossId);
-    state.boss = { uid: boss.uid, timeLeft: wave.bossTimeLimit ?? 45 };
-    state.events.push({ type: 'boss_spawn', wave: index, enemyId: wave.bossId, mini: false, timeLimit: wave.bossTimeLimit });
+    const spring = state.sides.player.relics?.relic_long_spring;
+    const timeLimit = (wave.bossTimeLimit ?? 45) + (spring ? relicValue('relic_long_spring', spring) : 0);
+    state.boss = { uid: boss.uid, timeLeft: timeLimit };
+    state.events.push({ type: 'boss_spawn', wave: index, enemyId: wave.bossId, mini: false, timeLimit });
   }
 }
 
 function finishWave(state: SimState): void {
   const wave = getWave(state.wave);
+  const every = state.event ? EVENT_RULES[state.event].stoneEvery : 0;
+  const bonus = every && state.wave % every === 0 ? 1 : 0;
   for (const side of [state.sides.player, state.sides.ally]) {
     side.coins += wave.clearCoins;
-    side.stones += wave.clearStones;
+    side.stones += wave.clearStones + bonus;
   }
+  const rust = state.sides.player.relics?.relic_rust_coin;
+  if (rust) state.sides.player.coins += relicValue('relic_rust_coin', rust);
+}
+
+/** Ấn Chấn Sóng: 1 lần mỗi trận, đẩy lùi, đóng băng ngắn và quét bớt quái thường khi sắp vỡ trận. */
+function bastionPulse(state: SimState): void {
+  const side = state.sides.player;
+  const level = side.relics?.relic_bastion_pulse;
+  if (!level || state.enemies.length < PULSE_AT || side.relicUsed?.includes('relic_bastion_pulse')) return;
+  (side.relicUsed ??= []).push('relic_bastion_pulse');
+  const normals = state.enemies.filter((e) => e.kind === 'normal');
+  const gone = new Set(normals.slice(0, Math.ceil((normals.length * relicValue('relic_bastion_pulse', level)) / 100)).map((e) => e.uid));
+  state.enemies = state.enemies.filter((e) => !gone.has(e.uid));
+  for (const e of state.enemies) {
+    e.dist = Math.max(0, e.dist - 4);
+    Object.assign(e, pathPoint(e.dist));
+  }
+  state.freezeTime = Math.max(state.freezeTime, 1.5);
+  state.events.push({ type: 'relic_proc', relic: 'relic_bastion_pulse', amount: gone.size });
 }
 
 function lose(state: SimState, reason: LoseReason): void {
@@ -129,6 +168,7 @@ function lose(state: SimState, reason: LoseReason): void {
 }
 
 function updateCap(state: SimState): void {
+  bastionPulse(state);
   const alive = state.enemies.length;
   if (alive >= ENEMY_CAP) {
     lose(state, 'overrun');

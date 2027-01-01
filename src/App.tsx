@@ -6,8 +6,11 @@ import { bumpQuests, questDelta, settleMatch, tripleCoins, type MatchRewards, ty
 import type { SimEvent } from './game/types.ts';
 import { localDay } from './meta/progress.ts';
 import {
-  BUNDLES, SKINS, activeLoadout, addDays, addPassXp, boostRewards, endTrial, equipCombo, getProduct, insuranceLeft, matchPassXp, perksOf, spendInsurance,
+  BUNDLES, SKINS, activeLoadout, addDays, boostRewards, claimEventGoals, endTrial, equipCombo, getProduct, insuranceLeft, perksOf, settleExtras,
+  spendInsurance,
 } from './game/shop.ts';
+import { eventFor, type EventId } from './game/events.ts';
+import { RELICS } from './game/relics.ts';
 import type { MatchKit } from './screens/BattleScreen.tsx';
 import { BattleScreen, EntryGate, IntroCutscene, LobbyScreen, SplashScreen } from './screens/index.ts';
 import { browserStore, isReadOnlySession, loadSave, writeSave, type SaveData } from './storage.ts';
@@ -21,6 +24,8 @@ const params = new URLSearchParams(SEARCH);
 const SHOP_LINK = SHOP_TABS.find((s) => s === params.get('shopTab')) ?? (params.has('vipDemo') || params.has('passDemo') ? 'perks' : null);
 const WARDROBE_LINK: WardrobeTab | null = params.has('wardrobe')
   ? WARDROBE_TABS.find((w) => w === params.get('tab')) ?? 'combo' : null;
+const META_DEMOS = ['wheelDemo', 'vaultDemo', 'relicsDemo', 'fundDemo', 'eventDemo'];
+const DEMO_POPUP = params.has('wheelDemo') ? 'wheel' : params.has('vaultDemo') ? 'vault' : params.has('fundDemo') ? 'fund' : params.has('eventDemo') ? 'event' : null;
 const BATTLE_LINK = ['demoBoard', 'wave', 'debug', 'play', 'seed', 'winDemo', 'loseDemo', 'pauseDemo'].some((flag) => params.has(flag));
 
 // Phòng trưng bày chỉ tải khi mở ?artGallery=1.
@@ -31,36 +36,44 @@ type Screen = 'splash' | 'entry' | 'intro' | 'lobby' | 'battle';
 /** Save đầu phiên, kèm dữ liệu giả cho link test (không bao giờ được ghi lại). */
 function initialSave(): SaveData {
   const save = loadSave(browserStore());
-  const now = Date.now();
   if (params.has('mapDemo')) save.bestWave = Math.max(save.bestWave, 23);
-  if (params.has('chestDemo')) {
-    save.chests = [{ tier: 'stone', state: 'ready', unlockAt: 0 }, { tier: 'jade', state: 'unlocking', unlockAt: now + (42 * 60 + 18) * 1000 }, null];
-  }
   if (params.has('cardsDemo')) demoCards(save);
   if (params.has('loginDemo')) save.loginStreak = { day: 2, lastClaimDate: '2000-01-01', cycle: 0 };
   if (params.has('questsDemo')) demoQuests(save);
   const opening = params.get('chestOpenDemo');
   if (opening !== null) {
-    const tier = opening === 'stone' || opening === 'jade' ? opening : 'royal';
-    save.chests = [{ tier, state: 'ready', unlockAt: 0 }, null, null];
+    save.keys = { stone: 1, jade: 1, royal: 1 };
     save.cardShards = { chronos_owl: 2, sun_dialer: 4, frost_prism: 6 };
   }
   demoShop(save);
-  // Kho đầy để xem nhãn "Kho đầy 3/3".
-  if (params.get('winDemo') === 'full') save.chests = save.chests.map(() => ({ tier: 'stone', state: 'locked', unlockAt: 0 }));
-  else if (params.has('winDemo') || params.has('loseDemo')) save.chests = [null, null, null];
+  demoMeta(save);
   return save;
+}
+
+/** Dữ liệu giả cho 5 link test Meta (chỉ trong bộ nhớ). */
+function demoMeta(save: SaveData): void {
+  if (!META_DEMOS.some((flag) => params.has(flag))) return;
+  Object.assign(save, { coins: 6400, gems: 420, bestWave: Math.max(save.bestWave, 23), notice: 0 });
+  if (params.has('wheelDemo')) Object.assign(save, { spins: 5, luck: 8 });
+  if (params.has('vaultDemo')) Object.assign(save, { piggy: { gems: 300, coins: 3000 }, keys: { stone: 4, jade: 2, royal: 1 }, piggyWeek: '' });
+  if (params.has('relicsDemo')) {
+    save.relicLevels = Object.fromEntries(RELICS.slice(0, 10).map((r, i) => [r.id, 1 + (i % 5)]));
+    save.relicShards = Object.fromEntries(RELICS.slice(0, 10).map((r, i) => [r.id, (i * 3) % 11]));
+    save.equippedRelics = ['relic_ally_gear', 'relic_forge_seal', 'relic_stone_bell'];
+  }
+  if (params.has('fundDemo')) Object.assign(save, { bestWave: 35, bestStreak: 4, totalClears: 3, fundClaimed: ['f:w5', 'p:w5', 'f:w10'], purchases: [...save.purchases, 'wave_fund'] });
+  if (params.has('eventDemo')) Object.assign(save, { eventWeek: '', eventClaimed: [] });
 }
 
 /** Dữ liệu giả cho link test Cửa Hàng / Tủ Đồ (chỉ trong bộ nhớ). */
 function demoShop(save: SaveData): void {
   const today = localDay(new Date());
   if (params.has('vipDemo')) {
-    Object.assign(save, { gems: 2000, coins: 5000, goldenKeys: 5, perkPoints: 1250, monthlyUntil: addDays(today, 22) });
+    Object.assign(save, { gems: 2000, coins: 5000, keys: { stone: 3, jade: 2, royal: 1 }, spins: 6, perkPoints: 1000, monthlyUntil: addDays(today, 22), weeklyUntil: addDays(today, 4) });
     save.purchases = [...new Set([...save.purchases, getProduct('no_ads_vip')!.sku])];
   }
   if (params.has('passDemo')) {
-    Object.assign(save, { passXp: 1250, passClaimed: ['f1', 'g1', 'f2'] });
+    Object.assign(save, { passXp: 2250, passClaimed: ['f1', 'g1', 'f2'] });
     save.purchases = [...new Set([...save.purchases, 'dice_pass'])];
   }
   if (params.get('wardrobe') === 'demo') Object.assign(save, { gems: 2000, skins: SKINS.map((s) => s.id), purchases: [...save.purchases, ...BUNDLES.map((b) => b.id)] });
@@ -105,9 +118,10 @@ export default function App() {
   const [save, update] = useSave();
   const [locale, setLocale] = useState<Locale | null>(null);
   const [screen, setScreen] = useState<Screen>('splash');
+  const [battleEvent, setBattleEvent] = useState<EventId | undefined>(undefined);
   const [settings, setSettings] = useState(false);
   const [replay, setReplay] = useState(false);
-  const [lobbyTab, setLobbyTab] = useState<'home' | 'cards' | 'shop'>(params.has('cardsDemo') ? 'cards' : SHOP_LINK ? 'shop' : 'home');
+  const [lobbyTab, setLobbyTab] = useState<'home' | 'cards' | 'shop'>(params.has('cardsDemo') || params.has('relicsDemo') ? 'cards' : SHOP_LINK ? 'shop' : 'home');
 
   const useLocale = useCallback(async (next: Locale) => {
     try {
@@ -131,7 +145,7 @@ export default function App() {
 
   const leaveSplash = useCallback(() => {
     setScreen(params.has('intro') ? 'intro' : params.has('entry') ? 'entry'
-      : ['mapDemo', 'chestDemo', 'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'shopTab', 'vipDemo', 'passDemo', 'wardrobe'].some((flag) => params.has(flag)) || save.seenIntro ? 'lobby' : 'entry');
+      : ['mapDemo', 'chestDemo', 'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'shopTab', 'vipDemo', 'passDemo', 'wardrobe', ...META_DEMOS].some((flag) => params.has(flag)) || save.seenIntro ? 'lobby' : 'entry');
   }, [save.seenIntro]);
 
   // Link test trận vào thẳng sân, chỉ chờ nạp xong ngôn ngữ.
@@ -148,7 +162,13 @@ export default function App() {
   // Các callback trận chỉ dựa vào `update` (ổn định) vì vòng lặp game giữ closure từ lần render đầu.
   const recordEvents = (events: SimEvent[], countMatch: boolean) => {
     const delta = questDelta(events, countMatch);
-    if (Object.keys(delta).length) update((s) => bumpQuests(s, localDay(new Date()), delta));
+    const forged = !save.mythicForged && events.some((e) => e.type === 'forge_mythic' && e.side === 'player');
+    if (Object.keys(delta).length || forged) {
+      update((s) => {
+        bumpQuests(s, localDay(new Date()), delta);
+        if (forged) s.mythicForged = true;
+      });
+    }
   };
   const settle = (wave: number, won: boolean, rewards: MatchRewards, previous: Settlement | null) => {
     let next!: Settlement;
@@ -156,8 +176,8 @@ export default function App() {
       s.bestWave = Math.max(s.bestWave, wave);
       if (won) s.totalClears += 1;
       const boosted = boostRewards(rewards, perksOf(s, localDay(new Date())).coinBonus);
-      // Sau hồi sinh chỉ cộng phần điểm Vé Mùa chênh thêm.
-      addPassXp(s, Math.max(0, matchPassXp(wave, won) - (previous ? matchPassXp(s.lastMatchSummary!.wave, s.lastMatchSummary!.won) : 0)));
+      // Sau hồi sinh chỉ cộng phần chênh thêm (Ống Tiết Kiệm, Chuỗi Thắng, Vé Mùa).
+      settleExtras(s, { wave, won }, previous ? s.lastMatchSummary : null);
       endTrial(s);
       next = settleMatch(s, boosted, previous);
       s.lastMatchSummary = { wave, won, coins: boosted.baseCoins + boosted.bonusCoins, stars: boosted.stars };
@@ -175,7 +195,10 @@ export default function App() {
     let next!: MatchKit;
     const read = (s: SaveData) => {
       if (fresh) endTrial(s);
-      next = { loadout: activeLoadout(s, today), perks: perksOf(s, today), insurance: insuranceLeft(s, today) };
+      next = {
+        loadout: activeLoadout(s, today), perks: perksOf(s, today), insurance: insuranceLeft(s, today),
+        relics: [...s.equippedRelics], relicLevels: { ...s.relicLevels },
+      };
     };
     // Lần đầu chỉ đọc (đang trong lúc dựng màn trận); trận mới thì ghi save.
     if (fresh) update(read);
@@ -196,7 +219,12 @@ export default function App() {
       <div className={save.settings.reducedMotion ? 'reduced' : 'battle-root'}>
         <BattleScreen settings={save.settings} cardLevels={save.cardLevels}
           onSpeed={(speed) => update((s) => { s.settings.speed = speed; })} onToggle={toggle}
-          onEvents={recordEvents} onSettle={settle} onTriple={triple} onKit={kit} onInsurance={() => update((s) => spendInsurance(s, localDay(new Date())))}
+          onEvents={recordEvents} onSettle={settle} event={battleEvent}
+          onEventGoals={(event, wave) => {
+            let got = null as ReturnType<typeof claimEventGoals>;
+            update((s) => { got = claimEventGoals(s, localDay(new Date()), event, wave); });
+            return got;
+          }} onTriple={triple} onKit={kit} onInsurance={() => update((s) => spendInsurance(s, localDay(new Date())))}
           onExit={(wave, tab) => {
             update((s) => { s.bestWave = Math.max(s.bestWave, wave); endTrial(s); });
             setLobbyTab(tab ?? 'home');
@@ -218,10 +246,10 @@ export default function App() {
         {screen === 'lobby' && (
           <>
             <LobbyScreen save={save} update={update} mapOpen={params.has('mapDemo')} initialTab={lobbyTab}
-              initialPopup={params.has('loginDemo') ? 'days' : params.has('questsDemo') ? 'quests' : null}
-              initialOpening={params.has('chestOpenDemo') ? 0 : undefined}
+              initialPopup={params.has('loginDemo') ? 'days' : params.has('questsDemo') ? 'quests' : DEMO_POPUP}
+              initialOpening={params.has('chestOpenDemo') ? 'royal' : undefined} initialRelics={params.has('relicsDemo')}
               initialSection={SHOP_LINK ?? 'deals'} initialPass={params.has('passDemo')} initialWardrobe={WARDROBE_LINK}
-              onSettings={() => setSettings(true)} onSortie={() => setScreen('battle')} />
+              onSettings={() => setSettings(true)} onSortie={(withEvent) => { setBattleEvent(withEvent ? eventFor(localDay(new Date())) : undefined); setScreen('battle'); }} />
             {settings && (
               <SettingsModal settings={save.settings} locale={locale} onToggle={toggle} onLanguage={chooseLanguage}
                 onReplay={() => { setSettings(false); setReplay(true); }} onClose={() => setSettings(false)} />

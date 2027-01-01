@@ -63,7 +63,7 @@ export function QuestsModal({ save, today, onClaim, onMilestone, onGo, onClose }
             })}
           </div>
           <div className="mile-rewards">
-            {DAILY_MILESTONES.map((m) => <span key={m.points}><b>{m.points}</b><RewardChips coins={m.coins} gems={m.gems} shards={m.shards} size={14} /></span>)}
+            {DAILY_MILESTONES.map((m) => <span key={m.points}><b>{m.points}</b><RewardChips coins={m.coins} gems={m.gems} shards={m.shards} spins={m.spins} size={14} /></span>)}
           </div>
         </div>
       )}
@@ -75,7 +75,7 @@ export function QuestsModal({ save, today, onClaim, onMilestone, onGo, onClose }
             <div>
               <b>{t(`quest.${def.id}` as MessageKey)}</b>
               <span className="bar gold"><i style={{ width: `${(entry.value / def.target) * 100}%` }} /><span>{entry.value}/{def.target}</span></span>
-              <RewardChips coins={def.coins} gems={def.gems} shards={def.shards} />
+              <RewardChips coins={def.coins} gems={def.gems} shards={def.shards} spins={def.spins} />
             </div>
             {entry.claimed
               ? <span className="claimed-mark" title={t('quests.done')}><GameIcon name="check" size={34} /></span>

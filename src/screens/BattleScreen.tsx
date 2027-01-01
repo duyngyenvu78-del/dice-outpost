@@ -8,7 +8,8 @@ import { Sheet } from '../components/Modals.tsx';
 import { LoseModal, PauseModal, WinModal } from '../components/ResultModals.tsx';
 import { BountyList, FeedList, RecipeList, UpgradeList } from '../components/Panels.tsx';
 import { applyTestScene, jumpToWave } from '../demo.ts';
-import { calcMatchRewards, isNearMiss, type MatchRewards, type Settlement } from '../game/meta.ts';
+import { calcMatchRewards, isNearMiss, mergeBundle, emptyBundle, type MatchRewards, type RewardBundle, type Settlement } from '../game/meta.ts';
+import { EVENT_RULES, type EventId } from '../game/events.ts';
 import { mulberry32 } from '../game/rng.ts';
 import type { Settings } from '../storage.ts';
 import { feedLine, type FeedEntry } from '../eventText.ts';
@@ -36,10 +37,13 @@ export interface MatchKit {
   perks: Perks;
   /** Lượt bảo hiểm Gamble còn lại hôm nay. */
   insurance: number;
+  /** Bùa Cổ Vật đang trang bị và cấp của chúng. */
+  relics: string[];
+  relicLevels: Record<string, number>;
 }
 
-function createMatch(profile: AiProfileId, speed: 1 | 2 | 3, cardLevels: Record<string, number>, kit: MatchKit): { state: SimState; intro: SimEvent[] } {
-  const state = sim.createGame({ seed: newSeed(), aiProfile: profile, playerCardLevels: cardLevels, insurance: kit.insurance });
+function createMatch(profile: AiProfileId, speed: 1 | 2 | 3, cardLevels: Record<string, number>, kit: MatchKit, event?: EventId): { state: SimState; intro: SimEvent[] } {
+  const state = sim.createGame({ seed: newSeed(), aiProfile: profile, playerCardLevels: cardLevels, insurance: kit.insurance, equippedRelics: kit.relics, relicLevels: kit.relicLevels, event });
   speed = DEBUG ? speed : kit.perks.speeds.filter((s) => s <= speed).at(-1) ?? 1;
   const intro = applyTestScene(state, params);
   state.speed = speed;
@@ -59,17 +63,22 @@ interface BattleProps {
   onExit: (wave: number, tab?: 'cards') => void;
   /** `fresh` = bắt đầu trận mới: đồ dùng thử của trận trước hết hiệu lực. */
   onKit: (fresh: boolean) => MatchKit;
+  /** Trận Sự Kiện Tuần. */
+  event?: EventId;
+  /** Trao mốc sự kiện khi trận kết thúc; trả phần vừa nhận. */
+  onEventGoals: (event: EventId, wave: number) => RewardBundle | null;
   onInsurance: () => void;
 }
 
 type SheetId = 'recipes' | 'upgrades' | 'bounty' | 'log';
 interface Drag { pointer: number; from: number | null; startX: number; startY: number; moved: boolean }
 
-export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, onEvents, onSettle, onTriple, onExit, onKit, onInsurance }: BattleProps) {
+export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, onEvents, onSettle, onTriple, onExit, onKit, onInsurance, event, onEventGoals }: BattleProps) {
   const reducedMotion = settings.reducedMotion;
   const [first] = useState(() => onKit(false));
   const kitRef = useRef(first);
-  const [initial] = useState(() => createMatch('balanced', settings.speed, cardLevels, first));
+  const [initial] = useState(() => createMatch('balanced', settings.speed, cardLevels, first, event));
+  const [eventReward, setEventReward] = useState<RewardBundle | null>(null);
   const bossKills = useRef(0);
   const revived = useRef(false);
   const settlementRef = useRef<Settlement | null>(null);
@@ -136,6 +145,12 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
       // Link test nhảy cóc wave nên suy số Boss từ mốc 10.
       bossKills: Math.max(bossKills.current, params.has('winDemo') ? 5 : 0), revived: revived.current,
     }, mulberry32(current.seed ^ 0x5eed));
+    if (current.event) {
+      const rate = EVENT_RULES[current.event].coinRate;
+      rewards.bonusCoins += Math.round((rewards.baseCoins + rewards.bonusCoins) * (rate - 1));
+      const got = onEventGoals(current.event, current.wave);
+      if (got) setEventReward((old) => mergeBundle(mergeBundle(emptyBundle(), got), old ?? emptyBundle()));
+    }
     settlementRef.current = onSettle(current.wave, won, rewards, settlementRef.current);
     setSettlement(settlementRef.current);
   }
@@ -265,7 +280,8 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
   function reset(profile: AiProfileId = state.aiProfile) {
     kitRef.current = onKit(true);
     rendererRef.current?.setSkins(kitRef.current.loadout);
-    const next = createMatch(profile, state.speed as 1 | 2 | 3, cardLevels, kitRef.current);
+    const next = createMatch(profile, state.speed as 1 | 2 | 3, cardLevels, kitRef.current, event);
+    setEventReward(null);
     ended.current = false;
     bossKills.current = 0;
     revived.current = false;
@@ -439,11 +455,11 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
           onResume={() => pause(false)} onRestart={() => reset()} onExit={() => onExit(state.wave)} />
       )}
       {state.status === 'won' && settlement && (
-        <WinModal settlement={settlement} time={state.time} forged={me.stats.forged} bossKills={Math.max(bossKills.current, params.has('winDemo') ? 5 : 0)}
+        <WinModal eventReward={eventReward} settlement={settlement} time={state.time} forged={me.stats.forged} bossKills={Math.max(bossKills.current, params.has('winDemo') ? 5 : 0)}
           reducedMotion={reducedMotion} onTriple={triple} onRestart={() => reset()} onExit={() => onExit(state.wave)} />
       )}
       {state.status === 'lost' && settlement && (
-        <LoseModal settlement={settlement} wave={state.wave} reason={state.loseReason ?? 'overrun'} bossPercent={bossPercent}
+        <LoseModal eventReward={eventReward} settlement={settlement} wave={state.wave} reason={state.loseReason ?? 'overrun'} bossPercent={bossPercent}
           nearMiss={isNearMiss(state.wave, state.loseReason, bossPercent)} canRevive={sim.canRevive(state)} reducedMotion={reducedMotion}
           onRevive={revive} onRestart={() => reset()} onCards={() => onExit(state.wave, 'cards')} onExit={() => onExit(state.wave)} />
       )}

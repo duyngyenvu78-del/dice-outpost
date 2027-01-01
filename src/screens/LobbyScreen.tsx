@@ -1,5 +1,6 @@
-// Sảnh chính: TopBar tài nguyên · biển chặng · diorama Trạm Gác · Kho Rương · XUẤT TRẬN · Bottom Nav.
+// Sảnh chính: TopBar tài nguyên · biển chặng · diorama Trạm Gác · OutpostDock · XUẤT TRẬN · Bottom Nav.
 import { useEffect, useRef, useState } from 'react';
+import { formatCountdown } from '../meta/progress.ts';
 import { createPlatformAdapter, watchAd } from '../adapters/index.ts';
 import { AvatarFrame } from '../art/AvatarFrame.tsx';
 import { PipHead } from '../art/Pip.tsx';
@@ -7,27 +8,34 @@ import { BigDie } from '../art/BigDie.tsx';
 import { Scene } from '../art/Scene.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import {
-  anyCardUpgradable, canClaimLogin, chestState, claimLogin, claimMilestone, claimQuest, hasQuestReward, instantUnlock, openChest, speedUpUnlock,
-  startUnlock, upgradeCard, type LoginClaim, type PayWith, type QuestScope, type RewardBundle,
+  anyCardUpgradable, canClaimLogin, claimLogin, claimMilestone, claimQuest, hasQuestReward, openKey, upgradeCard,
+  type ChestTier, type LoginClaim, type PayWith, type QuestScope, type RewardBundle,
 } from '../game/meta.ts';
+import { anyFundClaimable, claimFund } from '../game/fund.ts';
+import { claimPiggyWeekly, piggyFull, spinWheel } from '../game/outpost.ts';
+import { eventFor } from '../game/events.ts';
 import { mulberry32 } from '../game/rng.ts';
 import { WAVE_COUNT } from '../game/waves.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { STAGE_COUNT, currentStage, localDay, stageStatus } from '../meta/progress.ts';
 import {
-  GACHA, activeLoadout, anyPassClaimable, anyPerkClaimable, applyPurchase, autoQueue, buyGacha, buySkin, claimPass, collectorFrame, equip,
-  equipCombo, hasNoAds, onLoginClaimed, onQuestClaimed, perksOf, randomizeEquipped, resetDefaultSkins, startTrial, spendKey, type GachaId,
+  GACHA, activeLoadout, anyPassClaimable, anyPatronClaimable, anyPerkClaimable, applyPurchase, buyGacha, buySkin, claimPass, collectorFrame, equip,
+  equipCombo, flashActive, freeTrial, hasNoAds, onLoginClaimed, onQuestClaimed, perksOf, randomizeEquipped, refreshFlash, resetDefaultSkins, startTrial,
+  type GachaId,
 } from '../game/shop.ts';
-import type { ChestTier, SaveData } from '../storage.ts';
+import type { SaveData } from '../storage.ts';
 import { BottomNav, type Tab } from '../ui/BottomNav.tsx';
 import { CardDetailModal } from '../ui/CardDetailModal.tsx';
-import { ChestModal } from '../ui/ChestModal.tsx';
 import { ChestOpenModal } from '../ui/ChestOpenModal.tsx';
-import { ChestTray } from '../ui/ChestTray.tsx';
+import { EventModal } from '../ui/EventModal.tsx';
 import { FitText } from '../ui/FitText.tsx';
+import { FundModal } from '../ui/FundModal.tsx';
 import { LoginRewardModal } from '../ui/LoginRewardModal.tsx';
+import { OutpostDock } from '../ui/OutpostDock.tsx';
 import { QuestsModal } from '../ui/QuestsModal.tsx';
 import { StageMapModal } from '../ui/StageMapModal.tsx';
+import { VaultModal } from '../ui/VaultModal.tsx';
+import { WheelModal } from '../ui/WheelModal.tsx';
 import { CardsTab } from './tabs/CardsTab.tsx';
 import { CodexTab } from './tabs/CodexTab.tsx';
 import { ForgeTab } from './tabs/ForgeTab.tsx';
@@ -42,31 +50,30 @@ interface Props {
   mapOpen?: boolean;
   initialTab?: Tab;
   initialPopup?: Popup;
-  /** Mở thẳng màn đập rương ở ô này (link test). */
-  initialOpening?: number;
+  /** Mở thẳng màn nổ ấn (link test). */
+  initialOpening?: ChestTier;
+  initialRelics?: boolean;
   initialSection?: ShopSection;
   initialPass?: boolean;
   initialWardrobe?: WardrobeTab | null;
   onSettings: () => void;
-  onSortie: () => void;
+  onSortie: (event?: boolean) => void;
 }
 
-export type Popup = 'days' | 'quests' | null;
+export type Popup = 'days' | 'quests' | 'wheel' | 'vault' | 'fund' | 'event' | null;
 
 const adapter = createPlatformAdapter();
-const AD_SKIP = 2 * 60 * 60 * 1000;
 const newRng = () => mulberry32(Date.now() >>> 0);
 
-export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home', initialPopup = null, initialOpening, initialSection = 'deals', initialPass = false, initialWardrobe = null, onSettings, onSortie }: Props) {
+export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home', initialPopup = null, initialOpening, initialRelics = false, initialSection = 'deals', initialPass = false, initialWardrobe = null, onSettings, onSortie }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [map, setMap] = useState<number | null>(() => (mapOpen ? currentStage(save.bestWave, save.totalClears) : null));
   const [popup, setPopup] = useState<Popup>(initialPopup);
   const [card, setCard] = useState<string | null>(null);
-  const [chestAt, setChestAt] = useState<number | null>(null);
-  const [opening, setOpening] = useState<{ index: number; tier: ChestTier } | null>(() => {
-    const chest = initialOpening === undefined ? null : save.chests[initialOpening];
-    return chest ? { index: initialOpening!, tier: chest.tier } : null;
-  });
+  /** Ấn đang nổ (đã dùng Chìa khi chạm mở). */
+  const [opening, setOpening] = useState<ChestTier | null>(initialOpening ?? null);
+  const [vaultFocus, setVaultFocus] = useState<'piggy' | 'keys'>('piggy');
+  const [cardView, setCardView] = useState<'cards' | 'relics'>(initialRelics ? 'relics' : 'cards');
   const [section, setSection] = useState<ShopSection>(initialSection);
   const [pass, setPass] = useState(initialPass);
   const [wardrobe, setWardrobe] = useState<WardrobeTab | null>(initialWardrobe);
@@ -77,13 +84,14 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   const [now, setNow] = useState(Date.now);
   const toastTimer = useRef(0);
   const stage = currentStage(save.bestWave, save.totalClears);
-  const counting = save.chests.some((c) => c && chestState(c, now) === 'unlocking');
+  const flash = flashActive(save, now);
 
+  // Đồng hồ chỉ chạy khi có ưu đãi đang đếm ngược.
   useEffect(() => {
-    if (!counting) return;
+    if (!flash) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [counting]);
+  }, [flash]);
 
   function say(message: string) {
     setToast(message);
@@ -97,11 +105,18 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   const loadout = activeLoadout(save, today);
   const reduced = save.settings.reducedMotion;
 
-  // Thẻ Tháng: rương trước xong thì tự kích hoạt rương kế.
-  const queueable = perks.autoQueue && save.chests.some((c) => c?.state === 'locked') && !save.chests.some((c) => c && chestState(c, now) === 'unlocking');
+  // Flash Deal bật đúng lúc chạm cột mốc.
+  const flashDue = !flash && refreshFlash(structuredClone(save), today, now);
   useEffect(() => {
-    if (queueable) run((s) => autoQueue(s, Date.now(), today));
-  }, [queueable]);
+    if (flashDue) run((s) => refreshFlash(s, today, Date.now()));
+  }, [flashDue]);
+
+  // Save cũ vừa đổi rương/chìa thành Chìa Ấn: báo đúng 1 lần.
+  useEffect(() => {
+    if (!save.notice) return;
+    say(t('notice.keys', { n: save.notice }));
+    run((s) => { s.notice = 0; });
+  }, []);
 
   /** Chạy một thao tác meta trên save và trả kết quả của nó. */
   function run<T>(change: (save: SaveData) => T): T {
@@ -111,28 +126,6 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
     return result;
   }
 
-  function beginOpen(index: number) {
-    const chest = save.chests[index];
-    if (!chest) return;
-    setChestAt(null);
-    setOpening({ index, tier: chest.tier });
-  }
-
-  function pickChest(index: number) {
-    const chest = save.chests[index];
-    if (!chest) return;
-    if (chestState(chest, Date.now()) === 'ready') beginOpen(index);
-    else {
-      setNow(Date.now());
-      setChestAt(index);
-    }
-  }
-
-  async function speedUp(index: number) {
-    const ad = await watchAd(adapter, 'chest_speedup', hasNoAds(save));
-    if (ad.rewarded) run((s) => speedUpUnlock(s, index, AD_SKIP, Date.now()));
-  }
-
   const skinActions = {
     onEquip: (id: string) => { run((s) => equip(s, id, today)); say(t('skin.equippedToast')); },
     onBuy: (id: string) => {
@@ -140,26 +133,30 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
       else say(t('shop.notEnough'));
     },
     onTrial: async (id: string) => {
-      const ad = await watchAd(adapter, 'between_matches', hasNoAds(save));
+      const ad = await watchAd(adapter, 'between_matches', hasNoAds(save) || freeTrial(save, id, today));
       if (ad.rewarded && run((s) => startTrial(s, id, today))) say(t('skin.trialToast'));
     },
     onCombo: (id: string) => { run((s) => equipCombo(s, id, today)); say(t('skin.equippedToast')); },
     onBuyCombo: setBuying,
   };
 
-  async function confirmPurchase(sku: string) {
+  async function confirmPurchase(sku: string, choice?: string) {
     setBuying(null);
     const result = await adapter.purchase(sku);
-    if (result.ok && run((s) => applyPurchase(s, sku, today))) say(t('shop.got'));
+    if (result.ok && run((s) => applyPurchase(s, sku, today, { now: Date.now(), rng: newRng(), choice }))) say(t('shop.got'));
   }
 
-  const vipDot = anyPerkClaimable(save, today);
-  const shopDots: ShopSection[] = vipDot || anyPassClaimable(save) ? ['perks'] : [];
+  const vipDot = anyPerkClaimable(save, today) || anyPatronClaimable(save);
+  const shopDots: ShopSection[] = [
+    ...(flash ? ['deals' as const] : []),
+    ...(piggyFull(save) ? ['packs' as const] : []),
+    ...(vipDot || anyPassClaimable(save) ? ['perks' as const] : []),
+  ];
   const gachaDef = GACHA.find((g) => g.id === gacha);
 
   return (
     <div className="lobby">
-      <header className={`resbar frame-${perks.level >= 6 ? 3 : collectorFrame(save)}${perks.noAds ? ' vip' : ''}`}>
+      <header className={`resbar frame-${perks.level >= 6 || perks.charter ? 3 : collectorFrame(save)}${perks.noAds || perks.charter ? ' vip' : ''}`}>
         <button className="avatar" onClick={() => setWardrobe('mascot')} aria-label={t('wardrobe.title')}>
           <AvatarFrame id={loadout.frame} size={44}><PipHead size={34} skin={loadout.mascot} animate={!reduced} /></AvatarFrame>
           {perks.level > 0 && <i className={`medal-lv lv${perks.level}`}>{perks.level}</i>}
@@ -189,21 +186,33 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
               <button className="float" onClick={() => setPopup('quests')}>
                 <GameIcon name="scroll" size={34} /><FitText text={t('lobby.quests')} />{hasQuestReward(save, today) && <i className="dot" />}
               </button>
+              <button className="float fund-entry" onClick={() => setPopup('fund')}>
+                <GameIcon name="trophy" size={34} /><FitText text={t('lobby.fund')} />{anyFundClaimable(save) && <i className="dot" />}
+              </button>
             </div>
             <div className="stage-art">
               <Scene align="xMidYMid" mascotLabel={t('lobby.mascot')} dice={loadout.dice} pip={loadout.mascot} onPick={setWardrobe} />
             </div>
             <div className="side">
-              <button className="float boss" onClick={() => setMap(stage)}><GameIcon name="skull" size={34} /><FitText text={t('lobby.boss')} /></button>
+              <button className="float boss event-entry" onClick={() => setPopup('event')}>
+                <GameIcon name={eventFor(today) === 'boss_rush' ? 'skull' : eventFor(today) === 'golden_fair' ? 'coin' : 'die'} size={34} /><FitText text={t('lobby.event')} />
+              </button>
               <button className="float round wardrobe-entry" onClick={() => setWardrobe('combo')} aria-label={t('wardrobe.title')}>
                 <GameIcon name="wardrobe" size={32} /><FitText text={t('wardrobe.title')} />
               </button>
             </div>
           </div>
 
-          <ChestTray chests={save.chests} now={now} factor={perks.chestFactor} onPick={pickChest} onEmpty={() => say(t('chest.emptyToast'))} />
+          {flash && (
+            <button className="flash-chip" onClick={() => { setSection('deals'); setTab('shop'); }}>
+              <GameIcon name="gift" size={22} /><span>{t('flash.title')}</span><b>{formatCountdown(save.flash.until - now)}</b>
+            </button>
+          )}
 
-          <button className="btn sortie" onClick={onSortie}>
+          <OutpostDock save={save} onWheel={() => setPopup('wheel')}
+            onPiggy={() => { setVaultFocus('piggy'); setPopup('vault'); }} onVault={() => { setVaultFocus('keys'); setPopup('vault'); }} />
+
+          <button className="btn sortie" onClick={() => onSortie()}>
             <BigDie size={34} skin={loadout.dice} />
             <span><FitText text={t('lobby.sortie')} /><small>{t('lobby.best', { n: save.bestWave })}</small></span>
             <BigDie size={34} skin={loadout.dice} />
@@ -213,16 +222,16 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
       {tab === 'shop' && (
         <ShopTab section={section} onSection={setSection} dots={shopDots} save={save} today={today} reduced={reduced} run={run} say={say}
           onBuySku={setBuying} onWardrobe={() => setWardrobe('combo')} onPass={() => setPass(true)} actions={skinActions}
-          onGacha={setGacha} />
+          onGacha={setGacha} onFund={() => setPopup('fund')} now={now} />
       )}
-      {tab === 'cards' && <CardsTab save={save} onPick={setCard} />}
+      {tab === 'cards' && <CardsTab save={save} onPick={setCard} view={cardView} onView={setCardView} run={run} say={say} />}
       {tab === 'forge' && <ForgeTab save={save} onPick={setCard} />}
       {tab === 'codex' && <CodexTab save={save} onPick={setCard} />}
 
       {toast && <div className="lobby-toast" role="status">{toast}</div>}
-      <BottomNav tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]} onTab={(next) => { setTab(next); setToast(''); if (next === 'shop' && vipDot) setSection('perks'); }} />
+      <BottomNav tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]} onTab={(next) => { setTab(next); setToast(''); if (next === 'shop' && (flash || vipDot)) setSection(flash ? 'deals' : 'perks'); }} />
 
-      {map !== null && <StageMapModal bestWave={save.bestWave} totalClears={save.totalClears} focus={map} onSortie={onSortie} onClose={() => setMap(null)} />}
+      {map !== null && <StageMapModal bestWave={save.bestWave} totalClears={save.totalClears} focus={map} onSortie={() => onSortie()} onClose={() => setMap(null)} />}
       {popup === 'days' && (
         <LoginRewardModal save={save} today={today} onClaim={() => run<LoginClaim | null>((s) => {
           const claim = claimLogin(s, today, newRng());
@@ -241,17 +250,22 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
           onGo={(next) => { setPopup(null); setTab(next); }} />
       )}
       {card && <CardDetailModal key={card} save={save} unitId={card} onUpgrade={(pay: PayWith) => run((s) => upgradeCard(s, card, today, pay))} onClose={() => setCard(null)} />}
-      {chestAt !== null && (
-        <ChestModal save={save} index={chestAt} now={now} onClose={() => setChestAt(null)}
-          factor={perks.chestFactor} onKey={() => { const at = chestAt; if (run((s) => spendKey(s, at, Date.now()))) beginOpen(at); }}
-          onStart={() => { const time = Date.now(); if (!run((s) => startUnlock(s, chestAt, time, perks.chestFactor))) say(t('chest.busy')); }}
-          onSpeedUp={() => void speedUp(chestAt)}
-          onInstant={() => run((s) => instantUnlock(s, chestAt, Date.now(), perks.chestFactor))}
-          onOpen={() => beginOpen(chestAt)} />
+      {popup === 'wheel' && (
+        <WheelModal save={save} reduced={reduced} onClose={() => setPopup(null)} onSpin={() => run((s) => spinWheel(s, newRng()))}
+          onBuy={() => { setPopup(null); setSection('packs'); setTab('shop'); }} />
       )}
+      {popup === 'vault' && (
+        <VaultModal save={save} today={today} focus={vaultFocus} onClose={() => setPopup(null)} onBreak={setBuying}
+          onWeekly={() => { if (run((s) => claimPiggyWeekly(s, today))) say(t('shop.got')); }} onOpen={setOpening} />
+      )}
+      {popup === 'fund' && (
+        <FundModal save={save} onClose={() => setPopup(null)} onBuy={() => setBuying('wave_fund')}
+          onClaim={(only) => { if (run((s) => claimFund(s, only))) say(t('shop.got')); }} />
+      )}
+      {popup === 'event' && <EventModal save={save} today={today} onClose={() => setPopup(null)} onPlay={() => onSortie(true)} />}
       {opening && (
-        <ChestOpenModal tier={opening.tier} title={t(`chest.${opening.tier}`)} save={save} onClose={() => setOpening(null)}
-          onOpen={() => run<RewardBundle | null>((s) => openChest(s, opening.index, Date.now(), today, newRng()))} />
+        <ChestOpenModal tier={opening} title={t(`chest.${opening}`)} save={save} onClose={() => setOpening(null)}
+          onOpen={() => run<RewardBundle | null>((s) => openKey(s, opening, today, newRng()))} />
       )}
       {gachaDef && (
         <ChestOpenModal tier={gachaDef.id} title={t(`gacha.${gachaDef.id}`)} save={save} onClose={() => setGacha(null)}
@@ -262,10 +276,10 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
           onReset={() => run(resetDefaultSkins)} onRandom={() => run((s) => randomizeEquipped(s, newRng(), today))} />
       )}
       {pass && (
-        <PassModal save={save} onClose={() => setPass(false)} onBuy={() => setBuying('dice_pass')}
+        <PassModal save={save} onClose={() => setPass(false)} onBuy={setBuying}
           onClaim={(only) => { if (run((s) => claimPass(s, newRng(), only))) say(t('shop.got')); }} />
       )}
-      {buying && <PurchaseModal save={save} sku={buying} onClose={() => setBuying(null)} onConfirm={() => void confirmPurchase(buying)} />}
+      {buying && <PurchaseModal save={save} sku={buying} onClose={() => setBuying(null)} onConfirm={(choice) => void confirmPurchase(buying, choice)} />}
     </div>
   );
 }

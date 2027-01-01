@@ -1,14 +1,13 @@
 // Thắng / Thua / Tạm dừng trên cùng một vỏ đá sa thạch vát cạnh, viền đồng bạc, 4 đinh tán.
 import { SpeedPicker } from './SpeedPicker.tsx';
 import { useState, type ReactNode } from 'react';
-import { Chest } from '../art/Chest.tsx';
-import { CHEST_SLOTS } from '../storage.ts';
-import type { Settlement } from '../game/meta.ts';
+import { KeyIcon } from '../art/MetaIcons.tsx';
+import type { RewardBundle, Settlement } from '../game/meta.ts';
 import type { LoseReason } from '../game/types.ts';
 import { WAVE_COUNT } from '../game/waves.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { FitText } from '../ui/FitText.tsx';
-import { ShardIcon, useCountUp } from '../ui/Rewards.tsx';
+import { RewardChips, ShardIcon, useCountUp } from '../ui/Rewards.tsx';
 import { GameIcon } from './Icon.tsx';
 
 function Slab({ kind, label, crown, children }: { kind: 'win' | 'lose' | 'pause'; label: string; crown?: ReactNode; children: ReactNode }) {
@@ -44,23 +43,27 @@ function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 }
 
-function ChestCell({ settlement }: { settlement: Settlement }) {
-  const { chest, trayFull } = settlement.award;
-  if (!chest) return null;
+function KeyCell({ settlement }: { settlement: Settlement }) {
+  if (!settlement.key) return null;
   return (
     <div className="cell">
-      <span className="art">
-        <Chest tier={chest} size={46} />
-        {trayFull && <span className="lock"><GameIcon name="lock" size={24} /></span>}
-      </span>
-      {trayFull
-        ? <small className="full"><FitText text={t('result.trayFull', { a: CHEST_SLOTS, b: CHEST_SLOTS })} /></small>
-        : <small><FitText text={t('result.inTray')} /></small>}
+      <span className="art"><KeyIcon tier={settlement.key} size={46} /></span>
+      <small><FitText text={t('result.inTray')} /></small>
     </div>
   );
 }
 
-/** Khay nỉ xanh chàm: Xu, Đá, Mảnh, Rương. */
+/** Vé Quay nhặt được và thưởng sự kiện tuần. */
+function Extras({ settlement, event }: { settlement: Settlement; event: RewardBundle | null }) {
+  return (
+    <>
+      {settlement.rewards.spins > 0 && <p className="result-extra"><RewardChips spins={settlement.rewards.spins} size={22} /><span>{t('res.spins')}</span></p>}
+      {event && <p className="result-extra event"><b>{t('event.reward')}</b><RewardChips coins={event.coins} spins={event.spins} keys={event.keys} size={20} /></p>}
+    </>
+  );
+}
+
+/** Khay nỉ xanh chàm: Xu, Đá, Mảnh, Chìa. */
 function RewardTray({ settlement, reduced }: { settlement: Settlement; reduced: boolean }) {
   const { rewards, tripled } = settlement;
   const coins = useCountUp((rewards.baseCoins + rewards.bonusCoins) * (tripled ? 3 : 1), reduced);
@@ -73,13 +76,14 @@ function RewardTray({ settlement, reduced }: { settlement: Settlement; reduced: 
       <div className={`cell${tripled ? ' boosted' : ''}`}><span className="art"><GameIcon name="coin" size={44} /></span><b>+{coins}</b></div>
       <div className="cell"><span className="art"><GameIcon name="stone" size={44} /></span><b>+{gems}</b></div>
       {shards[0] && <div className="cell"><span className="art"><ShardIcon id={shards[0][0]} size={46} /></span><b>+{shardCount}</b></div>}
-      <ChestCell settlement={settlement} />
+      <KeyCell settlement={settlement} />
     </div>
   );
 }
 
 interface WinProps {
   settlement: Settlement;
+  eventReward: RewardBundle | null;
   time: number;
   forged: number;
   bossKills: number;
@@ -89,7 +93,7 @@ interface WinProps {
   onExit: () => void;
 }
 
-export function WinModal({ settlement, time, forged, bossKills, reducedMotion, onTriple, onRestart, onExit }: WinProps) {
+export function WinModal({ settlement, eventReward, time, forged, bossKills, reducedMotion, onTriple, onRestart, onExit }: WinProps) {
   const [busy, setBusy] = useState(false);
   const { rewards, tripled } = settlement;
   const triple = 3 * (rewards.baseCoins + rewards.bonusCoins);
@@ -107,6 +111,7 @@ export function WinModal({ settlement, time, forged, bossKills, reducedMotion, o
       <Ribbon tone="win" text={t('result.win')} />
       <p className="wave-line">WAVE {WAVE_COUNT}</p>
       <RewardTray settlement={settlement} reduced={reducedMotion} />
+      <Extras settlement={settlement} event={eventReward} />
       <div className="stat-chips">
         <span title={t('result.time')}><GameIcon name="clock" size={18} /><FitText text={`${t('result.time')} ${clock(time)}`} /></span>
         <span><GameIcon name="anvil" size={18} /><FitText text={`${t('rarity.mythic')} ${forged}`} /></span>
@@ -129,6 +134,7 @@ export function WinModal({ settlement, time, forged, bossKills, reducedMotion, o
 
 interface LoseProps {
   settlement: Settlement;
+  eventReward: RewardBundle | null;
   wave: number;
   reason: LoseReason;
   bossPercent: number | null;
@@ -141,7 +147,7 @@ interface LoseProps {
   onExit: () => void;
 }
 
-export function LoseModal({ settlement, wave, reason, bossPercent, nearMiss, canRevive, reducedMotion, onRevive, onRestart, onCards, onExit }: LoseProps) {
+export function LoseModal({ settlement, eventReward, wave, reason, bossPercent, nearMiss, canRevive, reducedMotion, onRevive, onRestart, onCards, onExit }: LoseProps) {
   const tips: [MessageKey, 'cards' | 'anvil' | 'up'][] = [['result.tipCards', 'cards'], ['result.tipRecipe', 'anvil'], ['result.tipMove', 'up']];
   const [tip, tipIcon] = tips[wave % tips.length]!;
   const crown = <div className="crown badge-crown"><GameIcon name={nearMiss ? 'shield' : 'crackdie'} size={76} /></div>;
@@ -157,6 +163,7 @@ export function LoseModal({ settlement, wave, reason, bossPercent, nearMiss, can
         <small>{t(reason === 'overrun' ? 'battle.overrun' : 'battle.timeout')}</small>
       </div>
       <RewardTray settlement={settlement} reduced={reducedMotion} />
+      <Extras settlement={settlement} event={eventReward} />
       <p className="tip-line"><GameIcon name={tipIcon} size={22} /><span>{t(tip)}</span></p>
       {canRevive && (
         <button className="btn wide revive" onClick={onRevive}>

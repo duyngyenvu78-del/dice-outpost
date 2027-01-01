@@ -2,9 +2,12 @@
 // PRNG, `now` (ms) và `today` (YYYY-MM-DD) đều truyền từ ngoài vào để test xác định.
 // Nguyên tắc: skin và đặc quyền chỉ đổi ngoại hình, tiện ích và tốc độ tiến độ, KHÔNG cộng sát thương/máu.
 import {
-  addChest, addShards, bumpQuests, chestState, emptyBundle, grant, rollChestRewards, weekKey, CHESTS,
-  type MatchRewards, type MetaSave, type QuestScope, type RewardBundle, type Rng,
+  addShards, bumpQuests, emptyBundle, grant, mergeBundle, weekKey,
+  type ChestTier, type MatchRewards, type MetaSave, type QuestScope, type RewardBundle, type Rng,
 } from './meta.ts';
+import { breakPiggy, feedPiggy, piggyFull, piggyGain, randomRelic, type PiggySave, type WheelSave } from './outpost.ts';
+import type { FundSave } from './fund.ts';
+import { EVENT_GOALS, isWeekend, type EventId } from './events.ts';
 import { mulberry32 } from './rng.ts';
 import { unitsOfRarity } from './units.ts';
 import type { UnitRarity } from './types.ts';
@@ -15,7 +18,7 @@ export type SkinSlot = 'dice' | 'board' | 'mascot' | 'fx' | 'mythic' | 'frame';
 /** Ô chỉ mặc 1 món; `mythic` mặc riêng cho từng Thần Thoại. */
 export type SingleSlot = Exclude<SkinSlot, 'mythic'>;
 export type SkinRarity = 'common' | 'rare' | 'epic' | 'legendary';
-export type UnlockSource = 'default' | 'gems' | 'pass' | 'badge' | 'pass_or_gems' | 'vip_or_gems' | 'collector';
+export type UnlockSource = 'default' | 'gems' | 'pass' | 'badge' | 'pass_or_gems' | 'vip_or_gems' | 'collector' | 'charter' | 'season' | 'patron';
 
 export interface SkinDef {
   id: string;
@@ -94,6 +97,9 @@ export const SKINS: readonly SkinDef[] = [
   skin('frame', 'frame_aurora', 'epic', 360),
   skin('frame', 'frame_dragon', 'legendary', 500),
   skin('frame', 'frame_galaxy', 'legendary', 0, 'collector'),
+  skin('frame', 'frame_charter', 'legendary', 0, 'charter'),
+  skin('frame', 'frame_season', 'legendary', 0, 'season'),
+  skin('frame', 'frame_patron', 'legendary', 0, 'patron'),
 ];
 
 const SKIN_BY_ID = new Map(SKINS.map((s) => [s.id, s]));
@@ -109,6 +115,7 @@ export interface BundleDef {
   /** Giá VNĐ khi chưa sở hữu món nào trong bộ (đã giảm). */
   price: number;
   /** % giảm ghi trên thẻ (30–40). */
+  // `keys` = số Chìa Ngọc tặng kèm.
   discount: number;
   skins: string[];
   keys: number;
@@ -137,8 +144,7 @@ export interface MarketState {
   bought: number[];
 }
 
-export interface ShopSave extends MetaSave {
-  goldenKeys: number;
+export interface ShopSave extends MetaSave, WheelSave, PiggySave, FundSave {
   /** Skin đã sở hữu (không cần ghi 4 món mặc định). */
   skins: string[];
   equippedDiceSkin: string;
@@ -152,13 +158,17 @@ export interface ShopSave extends MetaSave {
   trialSkin: string;
   /** SKU đã mua (gói một lần, gói Đá đã ăn thưởng ×2 lần đầu). */
   purchases: string[];
-  /** Ngày cuối còn hiệu lực của Thẻ Tháng, '' = chưa mua. */
+  /** Ngày cuối còn hiệu lực của Thẻ Tuần / Thẻ Tháng, '' = chưa mua. */
+  weeklyUntil: string;
   monthlyUntil: string;
-  /** Mốc đã nhận theo ngày/tuần: monthly, noads, keys, weekly, insurance. */
+  /** Mốc đã nhận theo ngày/tuần: weekly, monthly, noads, charter, patron, chest, insurance, weekend, trial.<skin>. */
   claims: Record<string, string>;
   /** Số lượt bảo hiểm Gamble đã dùng trong ngày `claims.insurance`. */
   insuranceUsed: number;
+  /** Điểm Bậc Hội Viên. */
   perkPoints: number;
+  /** Bậc đã nhận thưởng. */
+  patronClaimed: number[];
   passXp: number;
   /** "f5" = mốc 5 nhánh Miễn Phí, "g5" = nhánh Vàng. */
   passClaimed: string[];
@@ -166,15 +176,31 @@ export interface ShopSave extends MetaSave {
   pityMythic: number;
   market: MarketState;
   collectorClaimed: number[];
+  winStreak: number;
+  /** Chuỗi trước trận đang kết toán (để hồi sinh rồi thắng không mất chuỗi). */
+  streakHeld: number;
+  eventWeek: string;
+  eventClaimed: number[];
+  /** Ưu đãi chớp nhoáng đang chạy; id '' = không có. */
+  flash: { id: string; until: number };
+  flashSeen: string[];
+  mythicForged: boolean;
+  /** Số rương/chìa cũ vừa đổi thành Chìa Ấn, chờ báo 1 lần. */
+  notice: number;
 }
 
-export const emptyShop = (): Omit<ShopSave, keyof MetaSave> => ({
-  goldenKeys: 0, skins: [],
+type MetaOnly = Exclude<keyof MetaSave, 'keys' | 'spins' | 'relicLevels' | 'relicShards' | 'equippedRelics'>;
+/** Trường do Cửa Hàng quản lý. `bestWave`/`totalClears` thuộc hồ sơ nên không nằm ở đây. */
+export const emptyShop = (): Omit<ShopSave, MetaOnly | 'bestWave' | 'totalClears'> => ({
+  skins: [],
   equippedDiceSkin: DEFAULT_SKINS.dice, equippedBoardSkin: DEFAULT_SKINS.board,
   equippedMascotSkin: DEFAULT_SKINS.mascot, equippedFxSkin: DEFAULT_SKINS.fx,
   equippedMythicSkin: {}, equippedFrameSkin: DEFAULT_SKINS.frame,
-  trialSkin: '', purchases: [], monthlyUntil: '', claims: {}, insuranceUsed: 0, perkPoints: 0, passXp: 0, passClaimed: [],
-  pityLegend: 0, pityMythic: 0, market: { day: '', refresh: 0, bought: [] }, collectorClaimed: [],
+  trialSkin: '', purchases: [], weeklyUntil: '', monthlyUntil: '', claims: {}, insuranceUsed: 0, perkPoints: 0, patronClaimed: [],
+  passXp: 0, passClaimed: [], pityLegend: 0, pityMythic: 0, market: { day: '', refresh: 0, bought: [] }, collectorClaimed: [],
+  keys: { stone: 0, jade: 0, royal: 0 }, spins: 0, relicLevels: {}, relicShards: {}, equippedRelics: [],
+  luck: 0, piggy: { gems: 0, coins: 0 }, piggyWeek: '', fundClaimed: [], bestStreak: 0, winStreak: 0, streakHeld: 0,
+  eventWeek: '', eventClaimed: [], flash: { id: '', until: 0 }, flashSeen: [], mythicForged: false, notice: 0,
 });
 
 export function addDays(day: string, n: number): string {
@@ -186,61 +212,96 @@ const dayNumber = (day: string): number => Date.parse(`${day}T00:00:00Z`) / 86_4
 // ---------------------------------------------------------------- Đặc Quyền
 
 export const hasNoAds = (save: ShopSave): boolean => save.purchases.includes('no_ads_vip');
-export const hasPass = (save: ShopSave): boolean => save.purchases.includes('dice_pass');
+export const hasCharter = (save: ShopSave): boolean => save.purchases.includes('lifetime_charter');
+export const hasPassPlus = (save: ShopSave): boolean => save.purchases.includes('dice_pass_plus');
+export const hasPass = (save: ShopSave): boolean => save.purchases.includes('dice_pass') || hasPassPlus(save);
 export const monthlyActive = (save: ShopSave, today: string): boolean => save.monthlyUntil >= today;
-export const monthlyDaysLeft = (save: ShopSave, today: string): number =>
-  (monthlyActive(save, today) ? dayNumber(save.monthlyUntil) - dayNumber(today) + 1 : 0);
+export const weeklyActive = (save: ShopSave, today: string): boolean => save.weeklyUntil >= today;
+const daysLeft = (until: string, today: string): number => (until >= today ? dayNumber(until) - dayNumber(today) + 1 : 0);
+export const monthlyDaysLeft = (save: ShopSave, today: string): number => daysLeft(save.monthlyUntil, today);
+export const weeklyDaysLeft = (save: ShopSave, today: string): number => daysLeft(save.weeklyUntil, today);
 
-export const BADGE_POINTS = [50, 150, 350, 700, 1200, 2200] as const;
-export const badgeLevel = (points: number): number => BADGE_POINTS.filter((p) => points >= p).length;
-/** Điểm huy hiệu nhỏ cho người chơi miễn phí. */
-export const FREE_POINTS = { quest: 1, login: 2 };
+// ---------------------------------------------------------------- Bậc Hội Viên 1–8
 
-export const CHEST_TIME_FLOOR = 0.6;
+export const PATRON_POINTS = [30, 100, 250, 500, 900, 1500, 2400, 3600] as const;
+export const patronRank = (points: number): number => PATRON_POINTS.filter((p) => points >= p).length;
+/** Điểm cho người chơi miễn phí; mỗi lượt quay Cổ Vật +1. */
+export const FREE_POINTS = { daily: 1, weekly: 3, login: 2 };
+export const PATRON_SKIN = 'frame_patron';
+
+export interface PatronReward {
+  spins?: number;
+  gems?: number;
+  keys?: Partial<Record<ChestTier, number>>;
+  relics?: Record<string, number>;
+  skin?: string;
+}
+
+/** Thưởng nhận 1 lần khi đạt bậc. */
+export const PATRON_REWARDS: readonly PatronReward[] = [
+  { spins: 3 },
+  { relics: { relic_rust_coin: 2 } },
+  { spins: 3, keys: { jade: 1 } },
+  { relics: { relic_silver_die: 3 }, gems: 100 },
+  { spins: 5, keys: { royal: 1 } },
+  { skin: BADGE_SKIN, relics: { relic_ally_gear: 3 } },
+  { spins: 10, keys: { royal: 2 }, gems: 300 },
+  { skin: PATRON_SKIN, relics: { relic_ivory_crown: 5 }, gems: 600 },
+];
+
+export const canClaimPatron = (save: ShopSave, rank: number): boolean =>
+  rank >= 1 && rank <= patronRank(save.perkPoints) && !save.patronClaimed.includes(rank);
+export const anyPatronClaimable = (save: ShopSave): boolean => PATRON_REWARDS.some((_, i) => canClaimPatron(save, i + 1));
+
+export function claimPatron(save: ShopSave, rank: number): RewardBundle | null {
+  const reward = PATRON_REWARDS[rank - 1];
+  if (!reward || !canClaimPatron(save, rank)) return null;
+  const bundle: RewardBundle = { coins: 0, gems: reward.gems ?? 0, shards: {}, spins: reward.spins, keys: reward.keys, relics: reward.relics };
+  if (reward.skin) {
+    if (owns(save, reward.skin)) bundle.gems += getSkin(reward.skin)!.price || 300;
+    else own(save, reward.skin);
+  }
+  grant(save, bundle);
+  save.patronClaimed = [...save.patronClaimed, rank];
+  return bundle;
+}
 
 export interface Perks {
   level: number;
+  weekly: boolean;
   monthly: boolean;
+  charter: boolean;
   noAds: boolean;
   pass: boolean;
   speeds: (1 | 2 | 3)[];
-  /** Hệ số thời gian mở rương (1 = gốc, sàn 0.6). */
-  chestFactor: number;
   /** % Xu thưởng thêm cuối trận. */
   coinBonus: number;
-  autoQueue: boolean;
   /** Số lượt bảo hiểm Gamble mỗi ngày. */
   insurance: number;
-  dailyKeys: number;
+  /** Vé Quay/ngày theo Bậc Hội Viên. */
+  patronSpins: number;
   freeRefreshes: number;
   refreshCost: number;
   marketDiscount: number;
 }
 
 export function perksOf(save: ShopSave, today: string): Perks {
-  const level = badgeLevel(save.perkPoints);
+  const level = patronRank(save.perkPoints);
+  const weekly = weeklyActive(save, today);
   const monthly = monthlyActive(save, today);
+  const charter = hasCharter(save);
   const noAds = hasNoAds(save);
   const pass = hasPass(save);
-  const triple = monthly || level >= 4;
-  const speeds: (1 | 2 | 3)[] = triple ? [1, 2, 3] : noAds ? [1, 2] : [1];
-  const cut = (noAds ? 0.15 : 0) + (level >= 3 ? 0.1 : 0);
+  const speeds: (1 | 2 | 3)[] = monthly || charter || level >= 4 ? [1, 2, 3] : noAds ? [1, 2] : [1];
   return {
-    level, monthly, noAds, pass, speeds,
-    chestFactor: Math.max(CHEST_TIME_FLOOR, Math.round((1 - cut) * 100) / 100),
-    coinBonus: (level >= 4 ? 20 : level >= 1 ? 10 : 0) + (monthly ? 20 : 0),
-    autoQueue: monthly,
-    insurance: (monthly ? 1 : 0) + (level >= 5 ? 1 : 0),
-    dailyKeys: level >= 6 ? 2 : level >= 5 ? 1 : 0,
+    level, weekly, monthly, charter, noAds, pass, speeds,
+    coinBonus: (weekly ? 10 : 0) + (monthly ? 20 : 0) + (level >= 3 ? 10 : 0) + (level >= 7 ? 10 : 0),
+    insurance: (monthly ? 1 : 0) + (level >= 6 ? 1 : 0),
+    patronSpins: level >= 7 ? 2 : level >= 5 ? 1 : 0,
     freeRefreshes: 1 + (pass ? 1 : 0) + (level >= 2 ? 1 : 0),
     refreshCost: noAds ? 16 : 20,
-    marketDiscount: level >= 6 ? 0.1 : 0,
+    marketDiscount: Math.round(((charter ? 0.15 : 0) + (level >= 8 ? 0.1 : 0)) * 100) / 100,
   };
-}
-
-function addPerkPoints(save: ShopSave, points: number): void {
-  save.perkPoints += points;
-  if (badgeLevel(save.perkPoints) >= 6) own(save, BADGE_SKIN);
 }
 
 export function clampSpeed(speed: 1 | 2 | 3, perks: Perks): 1 | 2 | 3 {
@@ -255,34 +316,35 @@ export function boostRewards(rewards: MatchRewards, percent: number): MatchRewar
 
 // ------------------------------------------------ Quà ngày của đặc quyền
 
-export type DailyKind = 'monthly' | 'noads' | 'keys' | 'weekly';
-export const MONTHLY = { days: 30, gemsNow: 300, keysNow: 2, dailyGems: 60, dailyCoins: 250 };
+export type DailyKind = 'weekly' | 'monthly' | 'noads' | 'charter' | 'patron' | 'chest';
+export const DAILY_KINDS: readonly DailyKind[] = ['weekly', 'monthly', 'noads', 'charter', 'patron', 'chest'];
+export const WEEKLY = { days: 7, gemsNow: 100, dailyGems: 30, dailySpins: 1, coins: 10 };
+export const MONTHLY = { days: 30, gemsNow: 300, dailyGems: 60, dailyKeys: 1, coins: 20 };
+export const CHARTER = { gemsNow: 800, dailySpins: 2 };
 export const NOADS_DAILY_GEMS = 40;
 
+/** `chest` = Chìa Đá quà tuần của Bậc Hội Viên 2 trở lên. */
 export function canClaimPerk(save: ShopSave, kind: DailyKind, today: string): boolean {
   const perks = perksOf(save, today);
-  const open = kind === 'monthly' ? perks.monthly : kind === 'noads' ? perks.noAds : kind === 'keys' ? perks.dailyKeys > 0 : perks.level >= 2;
-  const stamp = kind === 'weekly' ? weekKey(today) : today;
+  const open = { weekly: perks.weekly, monthly: perks.monthly, noads: perks.noAds, charter: perks.charter, patron: perks.patronSpins > 0, chest: perks.level >= 2 }[kind];
+  const stamp = kind === 'chest' ? weekKey(today) : today;
   // So chuỗi ngày: vặn lùi đồng hồ không nhận lại được.
   return open && (save.claims[kind] ?? '') < stamp;
 }
 
-export const anyPerkClaimable = (save: ShopSave, today: string): boolean =>
-  (['monthly', 'noads', 'keys', 'weekly'] as const).some((kind) => canClaimPerk(save, kind, today));
+export const anyPerkClaimable = (save: ShopSave, today: string): boolean => DAILY_KINDS.some((kind) => canClaimPerk(save, kind, today));
 
-export function claimPerk(save: ShopSave, kind: DailyKind, today: string, rng: Rng): (RewardBundle & { keys: number }) | null {
+export function claimPerk(save: ShopSave, kind: DailyKind, today: string): RewardBundle | null {
   if (!canClaimPerk(save, kind, today)) return null;
-  const bundle = { ...emptyBundle(), keys: 0 };
-  if (kind === 'monthly') Object.assign(bundle, { gems: MONTHLY.dailyGems, coins: MONTHLY.dailyCoins });
+  const bundle = emptyBundle();
+  if (kind === 'weekly') Object.assign(bundle, { gems: WEEKLY.dailyGems, spins: WEEKLY.dailySpins });
+  else if (kind === 'monthly') Object.assign(bundle, { gems: MONTHLY.dailyGems, keys: { stone: MONTHLY.dailyKeys } });
   else if (kind === 'noads') bundle.gems = NOADS_DAILY_GEMS;
-  else if (kind === 'keys') bundle.keys = perksOf(save, today).dailyKeys;
-  else {
-    // Rương Đá quà tuần: kho đầy thì mở thẳng để không mất quà.
-    if (addChest(save, 'stone').trayFull) Object.assign(bundle, rollChestRewards('stone', rng));
-  }
+  else if (kind === 'charter') bundle.spins = CHARTER.dailySpins;
+  else if (kind === 'patron') bundle.spins = perksOf(save, today).patronSpins;
+  else bundle.keys = { stone: 1 };
   grant(save, bundle);
-  save.goldenKeys += bundle.keys;
-  save.claims[kind] = kind === 'weekly' ? weekKey(today) : today;
+  save.claims[kind] = kind === 'chest' ? weekKey(today) : today;
   return bundle;
 }
 
@@ -299,39 +361,6 @@ export function spendInsurance(save: ShopSave, today: string): void {
     save.insuranceUsed = 0;
   }
   save.insuranceUsed += 1;
-}
-
-// ---------------------------------------------------------------- Rương & Chìa Khóa
-
-/** Thẻ Tháng: tự kích hoạt rương kế tiếp. Rương trước xong lúc nào thì rương sau tính từ lúc đó. */
-export function autoQueue(save: ShopSave, now: number, today: string): boolean {
-  const perks = perksOf(save, today);
-  if (!perks.autoQueue) return false;
-  let changed = false;
-  let cursor = now;
-  for (;;) {
-    if (save.chests.some((c) => c && chestState(c, now) === 'unlocking')) return changed;
-    save.chests.forEach((c, i) => {
-      if (c?.state === 'unlocking') {
-        cursor = Math.min(cursor, c.unlockAt);
-        save.chests[i] = { tier: c.tier, state: 'ready', unlockAt: 0 };
-        changed = true;
-      }
-    });
-    const next = save.chests.findIndex((c) => c?.state === 'locked');
-    if (next < 0) return changed;
-    const tier = save.chests[next]!.tier;
-    save.chests[next] = { tier, state: 'unlocking', unlockAt: cursor + CHESTS[tier].duration * perks.chestFactor };
-    changed = true;
-  }
-}
-
-export function spendKey(save: ShopSave, index: number, now: number): boolean {
-  const chest = save.chests[index];
-  if (save.goldenKeys < 1 || !chest || chestState(chest, now) === 'ready') return false;
-  save.goldenKeys -= 1;
-  save.chests[index] = { tier: chest.tier, state: 'ready', unlockAt: 0 };
-  return true;
 }
 
 // ---------------------------------------------------------------- Sở hữu & Tủ Đồ
@@ -423,8 +452,12 @@ export function resetDefaultSkins(save: ShopSave): void {
   save.trialSkin = '';
 }
 
+/** Thẻ Hoàng Gia: mỗi skin được dùng thử không quảng cáo 1 lần/ngày. */
+export const freeTrial = (save: ShopSave, id: string, today: string): boolean => hasCharter(save) && (save.claims[`trial.${id}`] ?? '') < today;
+
 export function startTrial(save: ShopSave, id: string, today: string): boolean {
   if (!getSkin(id) || canUse(save, id, today)) return false;
+  if (freeTrial(save, id, today)) save.claims[`trial.${id}`] = today;
   save.trialSkin = id;
   return true;
 }
@@ -465,7 +498,7 @@ export function claimCollector(save: ShopSave, points: number): boolean {
   const step = COLLECTOR_TRACK.find((s) => s.points === points);
   if (!step || collectorPoints(save) < points || save.collectorClaimed.includes(points)) return false;
   save.gems += step.gems;
-  save.goldenKeys += step.keys;
+  save.keys.jade += step.keys;
   if (step.skin) own(save, step.skin);
   save.collectorClaimed = [...save.collectorClaimed, points];
   return true;
@@ -479,19 +512,46 @@ export interface Product {
   price: number;
   gems?: number;
   coins?: number;
-  keys?: number;
+  spins?: number;
+  keys?: Partial<Record<ChestTier, number>>;
+  passXp?: number;
+  /** Mảnh Bùa ngẫu nhiên thuộc bậc này. */
+  relic?: { rarity: 'rare' | 'epic'; shards: number };
+  /** Nhãn giá trị ×3 / ×4 / ×5. */
+  value?: 3 | 4 | 5;
   once?: boolean;
   /** Phải mua gói này trước. */
   after?: string;
 }
 
+/** Gói Tướng Huyền Thoại: chọn 1 trong 3. */
+export const LEGEND_CHOICES = ['magma_anvil', 'silver_gambit', 'chronos_owl'] as const;
+export const LEGEND_SHARDS = 10;
+
 export const PRODUCTS: readonly Product[] = [
-  { sku: 'monthly_vip', price: 79000 },
+  { sku: 'weekly_pass', price: 29000, gems: WEEKLY.gemsNow, value: 4 },
+  { sku: 'monthly_vip', price: 79000, gems: MONTHLY.gemsNow, value: 5 },
   { sku: 'no_ads_vip', price: 119000, once: true },
-  { sku: 'dice_pass', price: 199000, once: true },
-  { sku: 'starter_1', price: 29000, gems: 200, coins: 1500, keys: 1, once: true },
-  { sku: 'starter_2', price: 59000, gems: 450, coins: 4000, keys: 2, once: true, after: 'starter_1' },
-  { sku: 'keys_3', price: 39000, keys: 3 },
+  { sku: 'lifetime_charter', price: 249000, gems: CHARTER.gemsNow, once: true, value: 5 },
+  { sku: 'dice_pass', price: 199000, once: true, value: 4 },
+  { sku: 'dice_pass_plus', price: 299000, once: true, value: 4 },
+  { sku: 'starter_1', price: 19000, gems: 150, coins: 1500, spins: 3, keys: { stone: 2 }, once: true, value: 5 },
+  { sku: 'starter_2', price: 49000, gems: 400, coins: 4000, spins: 6, keys: { jade: 2 }, once: true, after: 'starter_1', value: 4 },
+  { sku: 'starter_3', price: 99000, gems: 900, coins: 9000, spins: 10, keys: { royal: 2 }, relic: { rarity: 'epic', shards: 4 }, once: true, after: 'starter_2', value: 4 },
+  { sku: 'wave_fund', price: 99000, once: true, value: 5 },
+  { sku: 'piggy_silver', price: 29000, value: 3 },
+  { sku: 'piggy_royal', price: 69000, value: 4 },
+  { sku: 'wheel_pack_10', price: 49000, spins: 10, value: 3 },
+  { sku: 'wheel_pack_30', price: 119000, spins: 30, value: 4 },
+  { sku: 'relic_bundle', price: 79000, coins: 1000, relic: { rarity: 'epic', shards: 4 }, value: 3 },
+  { sku: 'legend_choice_pack', price: 129000, value: 3 },
+  { sku: 'key_pack_5', price: 39000, keys: { stone: 2, jade: 2, royal: 1 }, value: 3 },
+  { sku: 'key_pack_15', price: 99000, keys: { stone: 6, jade: 6, royal: 3 }, value: 4 },
+  { sku: 'weekend_dice_bundle', price: 89000, gems: 300, spins: 8, keys: { jade: 2 }, passXp: 500, value: 4 },
+  { sku: 'flash_wave15', price: 19000, gems: 100, spins: 8, value: 5 },
+  { sku: 'flash_mythic', price: 49000, gems: 200, keys: { jade: 2, royal: 1 }, value: 4 },
+  { sku: 'flash_piggy', price: 39000, gems: 400, spins: 5, value: 3 },
+  { sku: 'flash_weekend', price: 29000, gems: 150, spins: 6, keys: { stone: 2 }, value: 4 },
   { sku: 'gems_s', price: 22000, gems: 120 },
   { sku: 'gems_m', price: 59000, gems: 360 },
   { sku: 'gems_l', price: 119000, gems: 800 },
@@ -511,36 +571,88 @@ export function bundlePrice(save: ShopSave, bundleId: string): number {
   return Math.max(1000, Math.round((bundle.price * value(missing)) / value(bundle.skins) / 1000) * 1000);
 }
 
-export function canPurchase(save: ShopSave, sku: string): boolean {
+// ------------------------------------------------ Flash Deal 24 giờ
+
+export const FLASH_MS = 24 * 60 * 60 * 1000;
+export const FLASH_SKUS = ['flash_wave15', 'flash_mythic', 'flash_piggy', 'flash_weekend'] as const;
+
+export const flashActive = (save: ShopSave, now: number): string => (save.flash.id && save.flash.until > now ? save.flash.id : '');
+
+/** Bật ưu đãi đúng cột mốc: mỗi mốc 1 lần (cuối tuần: mỗi tuần 1 lần), mỗi lúc 1 ưu đãi. */
+export function refreshFlash(save: ShopSave, today: string, now: number): boolean {
+  if (flashActive(save, now)) return false;
+  const triggers: [string, string, boolean][] = [
+    ['flash_wave15', 'flash_wave15', save.bestWave >= 15],
+    ['flash_mythic', 'flash_mythic', save.mythicForged],
+    ['flash_piggy', 'flash_piggy', piggyFull(save)],
+    ['flash_weekend', `flash_weekend:${weekKey(today)}`, isWeekend(today)],
+  ];
+  const next = triggers.find(([, seen, ready]) => ready && !save.flashSeen.includes(seen));
+  if (!next) return false;
+  save.flash = { id: next[0], until: now + FLASH_MS };
+  save.flashSeen = [...save.flashSeen, next[1]];
+  return true;
+}
+
+// ------------------------------------------------ Mua
+
+export interface PurchaseOptions {
+  /** Đồng hồ máy (ms) để kiểm Flash Deal. */
+  now?: number;
+  rng?: Rng;
+  /** Tướng chọn trong Gói Huyền Thoại. */
+  choice?: string;
+}
+
+export function canPurchase(save: ShopSave, sku: string, today: string, now = 0): boolean {
   const product = getProduct(sku);
   if (!product) return false;
   if (getBundle(sku)) return !isComboFullyOwned(save, sku);
   if (product.once && save.purchases.includes(sku)) return false;
+  // Đã có Cao Cấp thì không bán lại Vé thường.
+  if (sku === 'dice_pass' && hasPassPlus(save)) return false;
+  if (sku.startsWith('piggy_')) return piggyFull(save);
+  if (sku.startsWith('flash_')) return flashActive(save, now) === sku;
+  if (sku === 'weekend_dice_bundle') return isWeekend(today) && (save.claims.weekend ?? '') < weekKey(today);
   return !product.after || save.purchases.includes(product.after);
 }
 
 /** Trao hàng sau khi cổng thanh toán báo thành công. */
-export function applyPurchase(save: ShopSave, sku: string, today: string): boolean {
-  if (!canPurchase(save, sku)) return false;
+export function applyPurchase(save: ShopSave, sku: string, today: string, options: PurchaseOptions = {}): boolean {
+  const { now = 0, choice } = options;
+  if (!canPurchase(save, sku, today, now)) return false;
+  if (sku === 'legend_choice_pack' && !LEGEND_CHOICES.some((id) => id === choice)) return false;
+  const rng = options.rng ?? mulberry32(hash(`${today}#${sku}#${save.purchases.length}#${save.gems}`));
   const product = getProduct(sku)!;
   const bundle = getBundle(sku);
   const paid = bundle ? bundlePrice(save, sku) : product.price;
   const double = firstBuyDoubles(save, sku) ? 2 : 1;
-  save.gems += (product.gems ?? 0) * double;
-  save.coins += product.coins ?? 0;
-  save.goldenKeys += product.keys ?? 0;
+  grant(save, {
+    gems: (product.gems ?? 0) * double, coins: product.coins ?? 0, shards: {},
+    spins: product.spins, keys: product.keys,
+    relics: product.relic ? randomRelic(product.relic.rarity, product.relic.shards, rng) : undefined,
+  });
+  if (product.passXp) addPassXp(save, product.passXp);
   if (bundle) {
     for (const id of bundle.skins) own(save, id);
-    save.goldenKeys += bundle.keys;
+    save.keys.jade += bundle.keys;
   }
   if (sku === 'monthly_vip') {
     const from = monthlyActive(save, today) ? save.monthlyUntil : addDays(today, -1);
     save.monthlyUntil = addDays(from, MONTHLY.days);
-    save.gems += MONTHLY.gemsNow;
-    save.goldenKeys += MONTHLY.keysNow;
   }
+  if (sku === 'weekly_pass') {
+    const from = weeklyActive(save, today) ? save.weeklyUntil : addDays(today, -1);
+    save.weeklyUntil = addDays(from, WEEKLY.days);
+  }
+  if (sku === 'lifetime_charter') own(save, 'frame_charter');
+  if (sku === 'dice_pass_plus') own(save, 'frame_season');
+  if (sku === 'legend_choice_pack') addShards(save.cardShards, choice!, LEGEND_SHARDS);
+  if (sku === 'piggy_silver' || sku === 'piggy_royal') breakPiggy(save, sku === 'piggy_royal', rng);
+  if (sku.startsWith('flash_')) save.flash = { id: '', until: 0 };
+  if (sku === 'weekend_dice_bundle') save.claims.weekend = weekKey(today);
   if (!save.purchases.includes(sku)) save.purchases = [...save.purchases, sku];
-  addPerkPoints(save, Math.round(paid / 1000));
+  save.perkPoints += Math.round(paid / 1000);
   return true;
 }
 
@@ -550,7 +662,7 @@ export const COIN_TRADES: readonly { gems: number; coins: number }[] = [{ gems: 
 export function buyKey(save: ShopSave): boolean {
   if (save.gems < KEY_PRICE_GEMS) return false;
   save.gems -= KEY_PRICE_GEMS;
-  save.goldenKeys += 1;
+  save.keys.jade += 1;
   return true;
 }
 
@@ -672,7 +784,7 @@ export function buyOffer(save: ShopSave, slot: number, today: string): boolean {
   if (!offer || state.bought.includes(slot) || save[offer.currency] < offer.price) return false;
   save[offer.currency] -= offer.price;
   if (offer.kind === 'coins') save.coins += offer.amount;
-  else if (offer.kind === 'key') save.goldenKeys += offer.amount;
+  else if (offer.kind === 'key') save.keys.jade += offer.amount;
   else addShards(save.cardShards, offer.unitId!, offer.amount);
   save.market = { ...state, bought: [...state.bought, slot] };
   return true;
@@ -694,59 +806,65 @@ export function refreshMarket(save: ShopSave, today: string): boolean {
 
 // ---------------------------------------------------------------- Vé Mùa Đồng Hồ
 
-export const PASS_TIERS = 20;
+export const PASS_TIERS = 30;
+export const PASS_PLUS_TIERS = 10;
 export const PASS_STEP = 100;
 export const PASS_XP = { win: 60, wave: 2, daily: 20, weekly: 60 };
 
 export interface PassReward {
   coins?: number;
   gems?: number;
-  keys?: number;
+  spins?: number;
+  keys?: Partial<Record<ChestTier, number>>;
   shards?: { rarity: UnitRarity; amount: number };
   skin?: string;
 }
 
 export function passReward(tier: number, gold: boolean): PassReward {
   if (gold) {
-    if (tier === 5 || tier === 15) return { keys: 2 };
+    if (tier === 5 || tier === 15 || tier === 25) return { keys: { jade: 2 } };
     if (tier === 10) return { skin: 'fx_stardust' };
     if (tier === 20) return { skin: 'dice_royal_crown' };
-    const cycle: PassReward[] = [{ gems: 40 }, { shards: { rarity: 'legendary', amount: 5 } }, { coins: 800 }, { shards: { rarity: 'mythic', amount: 3 } }];
+    if (tier === 30) return { keys: { royal: 3 } };
+    if (tier === 40) return { spins: 10 };
+    const cycle: PassReward[] = [{ gems: 40 }, { shards: { rarity: 'legendary', amount: 5 } }, { spins: 2 }, { shards: { rarity: 'mythic', amount: 3 } }];
     return cycle[tier % cycle.length]!;
   }
-  if (tier === 5 || tier === 15) return { keys: 1 };
-  const cycle: PassReward[] = [{ coins: 200 }, { shards: { rarity: 'rare', amount: 6 } }, { gems: 10 }, { shards: { rarity: 'epic', amount: 3 } }];
+  if (tier === 5 || tier === 15 || tier === 25) return { keys: { stone: 1 } };
+  const cycle: PassReward[] = [{ coins: 200 }, { shards: { rarity: 'rare', amount: 6 } }, { gems: 10 }, { spins: 1 }];
   return cycle[tier % cycle.length]!;
 }
 
-export const passTier = (xp: number): number => Math.min(PASS_TIERS, Math.floor(xp / PASS_STEP));
+export const passMax = (save: ShopSave): number => PASS_TIERS + (hasPassPlus(save) ? PASS_PLUS_TIERS : 0);
+export const passTier = (save: ShopSave): number => Math.min(passMax(save), Math.floor(save.passXp / PASS_STEP));
 
 export function addPassXp(save: ShopSave, xp: number): void {
   const gain = Math.round(xp * (hasPass(save) ? 1.15 : 1));
-  save.passXp = Math.min(PASS_TIERS * PASS_STEP, save.passXp + gain);
+  // Điểm vượt 30 mốc vẫn được giữ cho người nâng lên Cao Cấp sau.
+  save.passXp = Math.min((PASS_TIERS + PASS_PLUS_TIERS) * PASS_STEP, save.passXp + gain);
 }
 export const matchPassXp = (wave: number, won: boolean): number => wave * PASS_XP.wave + (won ? PASS_XP.win : 0);
 
 export function onQuestClaimed(save: ShopSave, scope: QuestScope): void {
   addPassXp(save, PASS_XP[scope]);
-  addPerkPoints(save, FREE_POINTS.quest);
+  save.perkPoints += FREE_POINTS[scope];
 }
 
 export function onLoginClaimed(save: ShopSave): void {
-  addPerkPoints(save, FREE_POINTS.login);
+  save.perkPoints += FREE_POINTS.login;
 }
 
 export const passKey = (tier: number, gold: boolean): string => `${gold ? 'g' : 'f'}${tier}`;
 
 export function canClaimPass(save: ShopSave, tier: number, gold: boolean): boolean {
-  return tier >= 1 && tier <= passTier(save.passXp) && (!gold || hasPass(save)) && !save.passClaimed.includes(passKey(tier, gold));
+  return tier >= 1 && tier <= passTier(save) && (!gold || hasPass(save)) && !save.passClaimed.includes(passKey(tier, gold));
 }
 
-export type PassGain = RewardBundle & { keys: number; skins: string[] };
+export type PassGain = RewardBundle & { skins: string[] };
 
 function grantPass(save: ShopSave, tier: number, gold: boolean, rng: Rng, into: PassGain): void {
   const reward = passReward(tier, gold);
-  const bundle: RewardBundle = { coins: reward.coins ?? 0, gems: reward.gems ?? 0, shards: {} };
+  const bundle: RewardBundle = { coins: reward.coins ?? 0, gems: reward.gems ?? 0, shards: {}, spins: reward.spins, keys: reward.keys };
   if (reward.shards) {
     const pool = unitsOfRarity(reward.shards.rarity);
     addShards(bundle.shards, pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]!.id, reward.shards.amount);
@@ -760,19 +878,15 @@ function grantPass(save: ShopSave, tier: number, gold: boolean, rng: Rng, into: 
     }
   }
   grant(save, bundle);
-  save.goldenKeys += reward.keys ?? 0;
   save.passClaimed = [...save.passClaimed, passKey(tier, gold)];
-  into.coins += bundle.coins;
-  into.gems += bundle.gems;
-  into.keys += reward.keys ?? 0;
-  for (const [id, n] of Object.entries(bundle.shards)) addShards(into.shards, id, n);
+  mergeBundle(into, bundle);
 }
 
 /** Nhận một mốc, hoặc mọi mốc đang chờ khi không truyền `only`. */
 export function claimPass(save: ShopSave, rng: Rng, only?: { tier: number; gold: boolean }): PassGain | null {
-  const gain: PassGain = { ...emptyBundle(), keys: 0, skins: [] };
+  const gain: PassGain = { ...emptyBundle(), skins: [] };
   let any = false;
-  for (let tier = 1; tier <= PASS_TIERS; tier++) {
+  for (let tier = 1; tier <= passMax(save); tier++) {
     for (const gold of [false, true]) {
       if ((only && (only.tier !== tier || only.gold !== gold)) || !canClaimPass(save, tier, gold)) continue;
       grantPass(save, tier, gold, rng, gain);
@@ -783,4 +897,39 @@ export function claimPass(save: ShopSave, rng: Rng, only?: { tier: number; gold:
 }
 
 export const anyPassClaimable = (save: ShopSave): boolean =>
-  Array.from({ length: passTier(save.passXp) }, (_, i) => i + 1).some((tier) => canClaimPass(save, tier, false) || canClaimPass(save, tier, true));
+  Array.from({ length: passTier(save) }, (_, i) => i + 1).some((tier) => canClaimPass(save, tier, false) || canClaimPass(save, tier, true));
+
+// ---------------------------------------------------------------- Kết toán thêm sau trận
+
+export interface MatchTally {
+  wave: number;
+  won: boolean;
+}
+
+/** Ống Tiết Kiệm, Chuỗi Thắng và điểm Vé Mùa; sau hồi sinh chỉ bù phần chênh so với `previous`. */
+export function settleExtras(save: ShopSave, now: MatchTally, previous: MatchTally | null): void {
+  const gain = piggyGain(now.wave, now.won);
+  const held = previous ? piggyGain(previous.wave, previous.won) : { gems: 0, coins: 0 };
+  feedPiggy(save, gain.gems - held.gems, gain.coins - held.coins);
+  addPassXp(save, Math.max(0, matchPassXp(now.wave, now.won) - (previous ? matchPassXp(previous.wave, previous.won) : 0)));
+  if (!previous) save.streakHeld = save.winStreak;
+  save.winStreak = now.won ? save.streakHeld + 1 : 0;
+  save.bestStreak = Math.max(save.bestStreak, save.winStreak);
+}
+
+// ---------------------------------------------------------------- Sự Kiện Tuần
+
+export const eventGoalsClaimed = (save: ShopSave, today: string): number[] => (weekKey(today) > save.eventWeek ? [] : save.eventClaimed);
+
+/** Trao mọi mốc sự kiện vừa đạt; mỗi mốc 1 lần/tuần. */
+export function claimEventGoals(save: ShopSave, today: string, event: EventId, wave: number): RewardBundle | null {
+  const claimed = eventGoalsClaimed(save, today);
+  const due = EVENT_GOALS[event].filter((g) => wave >= g.wave && !claimed.includes(g.wave));
+  if (!due.length) return null;
+  const gain = emptyBundle();
+  for (const g of due) mergeBundle(gain, { coins: g.coins, gems: 0, shards: {}, spins: g.spins, keys: { jade: g.jadeKeys } });
+  grant(save, gain);
+  save.eventWeek = weekKey(today);
+  save.eventClaimed = [...claimed, ...due.map((g) => g.wave)];
+  return gain;
+}

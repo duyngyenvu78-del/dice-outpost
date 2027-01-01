@@ -4,9 +4,9 @@ import { BOTS } from './bots.mjs';
 
 const MAX_SECONDS = 60 * 60;
 
-export function runMatch({ bot, profile, seed }) {
+export function runMatch({ bot, profile, seed, equippedRelics, relicLevels, event }) {
   const player = BOTS[bot];
-  const state = createGame({ seed, aiProfile: profile });
+  const state = createGame({ seed, aiProfile: profile, equippedRelics, relicLevels, event });
   let nextThink = 0;
   let turn = 0;
   let nanSeen = false;

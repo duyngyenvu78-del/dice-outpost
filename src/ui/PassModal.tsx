@@ -1,28 +1,32 @@
-// Vé Mùa Đồng Hồ: 20 mốc, nhánh Miễn Phí + Nhánh Vàng, Nhận Tất Cả.
+// Vé Mùa Đồng Hồ: 30 mốc (+10 bản Cao Cấp), nhánh Miễn Phí + Nhánh Vàng, Nhận Tất Cả.
 import { GameIcon } from '../components/Icon.tsx';
 import {
-  PASS_STEP, PASS_TIERS, anyPassClaimable, canClaimPass, getProduct, hasPass, passKey, passReward, passTier, type PassReward, type ShopSave,
+  PASS_STEP, anyPassClaimable, canClaimPass, getProduct, hasPass, hasPassPlus, passKey, passMax, passReward, passTier, type PassReward, type ShopSave,
 } from '../game/shop.ts';
 import { t } from '../i18n/index.ts';
 import { Dialog } from './Dialog.tsx';
 import { SkinThumb, money, skinName } from './SkinCards.tsx';
+import { KeyIcon, SpinIcon } from '../art/MetaIcons.tsx';
+import { KEY_TIERS } from '../game/meta.ts';
 
 interface Props {
   save: ShopSave;
   onClaim: (only?: { tier: number; gold: boolean }) => void;
-  onBuy: () => void;
+  onBuy: (sku: string) => void;
   onClose: () => void;
 }
 
 function Reward({ reward }: { reward: PassReward }) {
   if (reward.skin) return <><SkinThumb id={reward.skin} size={34} /><small>{skinName(reward.skin)}</small></>;
-  if (reward.keys) return <><GameIcon name="key" size={30} /><b>×{reward.keys}</b></>;
+  if (reward.keys) return <>{KEY_TIERS.map((tier) => (reward.keys![tier] ? <span key={tier}><KeyIcon tier={tier} size={30} /><b>×{reward.keys![tier]}</b></span> : null))}</>;
+  if (reward.spins) return <><SpinIcon size={30} /><b>×{reward.spins}</b></>;
   if (reward.shards) return <><GameIcon name="shard" size={30} /><b>×{reward.shards.amount}</b><small>{t(`rarity.${reward.shards.rarity}`)}</small></>;
   return <><GameIcon name={reward.gems ? 'stone' : 'coin'} size={30} /><b>+{reward.gems ?? reward.coins}</b></>;
 }
 
 export function PassModal({ save, onClaim, onBuy, onClose }: Props) {
-  const tier = passTier(save.passXp);
+  const tier = passTier(save);
+  const max = passMax(save);
   const gold = hasPass(save);
   const cell = (n: number, isGold: boolean) => {
     const claimed = save.passClaimed.includes(passKey(n, isGold));
@@ -39,13 +43,13 @@ export function PassModal({ save, onClaim, onBuy, onClose }: Props) {
   return (
     <Dialog title={t('pass.title')} onClose={onClose} className="pass-modal">
       <div className="felt pass-head">
-        <p><span>{t('pass.tier', { n: tier, max: PASS_TIERS })}</span><b>{save.passXp}/{PASS_TIERS * PASS_STEP}</b></p>
-        <span className="bar gold"><i style={{ width: `${tier >= PASS_TIERS ? 100 : save.passXp % PASS_STEP}%` }} /></span>
+        <p><span>{t('pass.tier', { n: tier, max })}</span><b>{Math.min(save.passXp, max * PASS_STEP)}/{max * PASS_STEP}</b></p>
+        <span className="bar gold"><i style={{ width: `${tier >= max ? 100 : save.passXp % PASS_STEP}%` }} /></span>
         <small>{t('pass.how')}</small>
       </div>
       <div className="pass-cols"><span>{t('pass.free')}</span><span /><span>{t('pass.gold')}</span></div>
       <ol className="pass-list">
-        {Array.from({ length: PASS_TIERS }, (_, i) => i + 1).map((n) => (
+        {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
           <li key={n} data-tier={n} className={n <= tier ? 'reached' : ''}>
             {cell(n, false)}<span className="num">{n}</span>{cell(n, true)}
           </li>
@@ -53,7 +57,8 @@ export function PassModal({ save, onClaim, onBuy, onClose }: Props) {
       </ol>
       <div className="pass-foot">
         <button className="btn teal wide" disabled={!anyPassClaimable(save)} onClick={() => onClaim()}>{t('pass.claimAll')}</button>
-        {!gold && <button className="btn gold wide" onClick={onBuy}>{t('pass.unlock', { price: money(getProduct('dice_pass')!.price) })}</button>}
+        {!gold && <button className="btn gold wide" onClick={() => onBuy('dice_pass')}>{t('pass.unlock', { price: money(getProduct('dice_pass')!.price) })}</button>}
+        {!hasPassPlus(save) && <button className="btn wide plus-buy" onClick={() => onBuy('dice_pass_plus')}>{t('sku.dice_pass_plus')} · {money(getProduct('dice_pass_plus')!.price)}</button>}
       </div>
     </Dialog>
   );

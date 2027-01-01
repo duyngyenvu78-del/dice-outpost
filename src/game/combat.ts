@@ -5,6 +5,8 @@ import { getEnemy } from './waves.ts';
 import { getUnit } from './units.ts';
 import { UPGRADES, trackOf } from './actions.ts';
 import { cardMultiplier } from './meta.ts';
+import { BELL_LAST_WAVE, relicValue } from './relics.ts';
+import { EVENT_RULES } from './events.ts';
 import type { BoardCell, Enemy, Projectile, Side, SideState, SimState, UnitDef } from './types.ts';
 
 export const MAX_PROJECTILES = 160;
@@ -197,11 +199,22 @@ function rollDice(state: SimState, sideId: Side, index: number, unit: UnitDef): 
     side.stones += 1;
     state.events.push({ type: 'dice_roll', side: sideId, cell: index, outcome: 'jackpot' });
   }
+  // Vương Miện Ngà: chỉ rút thêm số ngẫu nhiên khi có bùa để trận không bùa giữ nguyên.
+  const crown = side.relics?.relic_ivory_crown;
+  if (crown && nextFloat(state) * 100 < relicValue('relic_ivory_crown', crown)) {
+    side.stones += 1;
+    state.events.push({ type: 'relic_proc', relic: 'relic_ivory_crown', amount: 1 });
+  }
 }
 
 export function stepUnits(state: SimState, dt: number): void {
+  const relics = state.sides.player.relics;
+  const gear = relics?.relic_ally_gear;
+  const allyRate = gear ? 1 + relicValue('relic_ally_gear', gear) / 100 : 1;
   for (const sideId of SIDES) {
     const side = state.sides[sideId];
+    const eagle = side.relics?.relic_eagle_eye;
+    const rareRange = eagle ? 1 + relicValue('relic_eagle_eye', eagle) / 100 : 1;
     side.hasteTime = Math.max(0, side.hasteTime - dt);
     for (let i = 0; i < CELL_COUNT; i++) {
       const cell = side.board[i] as BoardCell;
@@ -217,13 +230,13 @@ export function stepUnits(state: SimState, dt: number): void {
       cell.cooldown -= dt;
       if (cell.cooldown > 0) continue;
       const pos = cellPosition(sideId, i);
-      const target = pickTarget(state, pos.x, pos.y, unit.attack.range);
+      const target = pickTarget(state, pos.x, pos.y, unit.attack.range * (unit.rarity === 'rare' ? rareRange : 1));
       if (!target) {
         cell.cooldown = 0.1;
         continue;
       }
       const a = unit.attack;
-      cell.cooldown += 1 / Math.max(0.1, a.rate * (1 + hasteFor(side, i)));
+      cell.cooldown += 1 / Math.max(0.1, a.rate * (1 + hasteFor(side, i)) * (sideId === 'ally' ? allyRate : 1));
       cell.cooldown = Math.max(cell.cooldown, 0);
       let damage = a.damage * cell.count * damageMultiplier(side, unit);
       if (a.critChance && nextFloat(state) < a.critChance) damage *= a.critMultiplier ?? 2;
@@ -256,6 +269,8 @@ export function stepProjectiles(state: SimState, dt: number): void {
 
 export function stepEnemies(state: SimState, dt: number): void {
   const frozen = state.freezeTime > 0;
+  const bell = state.wave <= BELL_LAST_WAVE ? state.sides.player.relics?.relic_stone_bell : undefined;
+  const pace = (bell ? 1 - relicValue('relic_stone_bell', bell) / 100 : 1) * (state.event ? EVENT_RULES[state.event].enemySpeed : 1);
   for (const e of state.enemies) {
     if (e.dead) continue;
     if (e.dotTime > 0) {
@@ -265,7 +280,7 @@ export function stepEnemies(state: SimState, dt: number): void {
     } else e.dotDps = 0;
     if (!frozen && e.stunTime <= 0) {
       const slow = e.slowTime > 0 ? Math.min(0.75, e.slow) : 0;
-      e.dist += e.speed * (1 - slow) * dt;
+      e.dist += e.speed * pace * (1 - slow) * dt;
     }
     e.stunTime = Math.max(0, e.stunTime - dt);
     e.slowTime = Math.max(0, e.slowTime - dt);

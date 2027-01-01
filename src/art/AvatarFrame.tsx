@@ -76,6 +76,35 @@ const ART: Record<string, ReactNode> = {
   ),
 };
 
+// 3 khung độc quyền: Hoàng Kim (Thẻ Hoàng Gia), Mùa (Vé Cao Cấp), Hội Viên (Bậc 8).
+ART.frame_charter = (
+  <>
+    {Array.from({ length: 16 }, (_, i) => <path key={i} d="M50-6l5 14H45z" fill="#fff0a8" stroke={INK} strokeWidth="2" strokeLinejoin="round" transform={`rotate(${i * 22.5} 50 50)`} />)}
+    {ring('#ffc53d', 40, 12)}
+    <path d="M36 12l-3-16 10 8 7-12 7 12 10-8-3 16z" fill="#ffd45a" stroke={INK} strokeWidth="2.500" strokeLinejoin="round" />
+    {gem(50, 91, 9, '#ff4a5a')}
+  </>
+);
+ART.frame_season = (
+  <>
+    {ring('#244a63', 40, 12)}
+    {ring('#5fe6d4', 40, 4)}
+    {[0, 72, 144, 216, 288].map((a) => <path key={a} d="M50-2l4 9 10 1-8 7 3 10-9-6-9 6 3-10-8-7 10-1z" fill="#ffe08a" stroke={INK} strokeWidth="1.800" strokeLinejoin="round" transform={`rotate(${a} 50 50)`} />)}
+  </>
+);
+ART.frame_patron = (
+  <>
+    {[1, -1].map((side) => (
+      <g key={side} transform={side < 0 ? 'translate(100 0) scale(-1 1)' : undefined} fill="#3fbf8a" stroke={INK} strokeWidth="2.200">
+        {[20, 45, 70, 95].map((a) => <path key={a} d="M50 96q12-2 16 8q-12 4-16-8z" transform={`rotate(${-a} 50 50)`} />)}
+      </g>
+    ))}
+    {ring('#e6ecf2', 40, 10)}
+    {gem(50, 9, 11, '#b06bff')}
+    {gem(50, 91, 9, '#ffc53d')}
+  </>
+);
+
 export const FRAME_IDS = Object.keys(ART);
 
 export function AvatarFrame({ id = 'frame_sandstone', size = 40, children }: { id?: string; size?: number; children?: ReactNode }) {

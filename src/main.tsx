@@ -5,6 +5,7 @@ import './index.css';
 import './screens/lobby.css';
 import './screens/meta.css';
 import './screens/shop.css';
+import './screens/outpost.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

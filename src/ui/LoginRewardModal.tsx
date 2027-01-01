@@ -1,6 +1,6 @@
 // Đăng Nhập 7 Ngày: 6 ô gọn + 1 ô lớn cho ngày 7.
 import { useState } from 'react';
-import { Chest } from '../art/Chest.tsx';
+import { KeyIcon, SpinIcon } from '../art/MetaIcons.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import { LOGIN_REWARDS, canClaimLogin, loginClaimedDays, nextLoginDay, type LoginClaim, type LoginReward } from '../game/meta.ts';
 import { t } from '../i18n/index.ts';
@@ -11,7 +11,8 @@ import { BundleCells } from './Rewards.tsx';
 function DayItems({ reward, size }: { reward: LoginReward; size: number }) {
   return (
     <span className="items">
-      {reward.chest && <span><Chest tier={reward.chest} size={size + 8} /></span>}
+      {reward.chest && <span><KeyIcon tier={reward.chest} size={size + 8} /></span>}
+      {reward.spins && <span><SpinIcon size={size} />{reward.spins}</span>}
       {reward.coins && <span><GameIcon name="coin" size={size} />{reward.coins}</span>}
       {reward.gems && <span><GameIcon name="stone" size={size} />{reward.gems}</span>}
       {reward.shards && <span className={`r-${reward.shards.rarities.at(-1)}`}><GameIcon name="shard" size={size} />{reward.shards.amount}<i className="pip" /></span>}
@@ -42,8 +43,7 @@ export function LoginRewardModal({ save, today, onClaim, onClose }: { save: Save
       </ol>
       {claim && (
         <div className="felt got" role="status">
-          <BundleCells bundle={claim.bundle} chest={claim.openedChest ? null : claim.award.chest} />
-          {claim.openedChest && <p className="note">{t('login.full')}</p>}
+          <BundleCells bundle={claim.bundle} />
         </div>
       )}
       {ready

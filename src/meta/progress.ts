@@ -38,3 +38,11 @@ export const UNIT_ROLE: Record<string, Role> = {
   chronos_owl: 'support', magma_anvil: 'splash', silver_gambit: 'boss',
   myth_tempest_rook: 'splash', myth_glacier_king: 'control', myth_solar_alchemist: 'boss', myth_dice_sovereign: 'boss',
 };
+
+/** Đồng hồ đếm ngược h:mm:ss / mm:ss. */
+export function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const mmss = `${String(Math.floor(total / 60) % 60).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  return h ? `${h}:${mmss}` : mmss;
+}

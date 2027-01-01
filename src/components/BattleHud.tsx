@@ -58,7 +58,7 @@ export function TopBar({ state, allowed, vip, onSpeed, onPause }: TopBarProps) {
             <span>BOSS {Math.ceil(state.boss.timeLeft)}s</span>
           </div>
         ) : (
-          <div className="stage-pill">{t(`stage.${getWave(state.wave).stage}` as MessageKey)}</div>
+          <div className={`stage-pill${state.event ? ' event' : ''}`}>{t((state.event ? `event.${state.event}.name` : `stage.${getWave(state.wave).stage}`) as MessageKey)}</div>
         )}
       </div>
     </header>

@@ -1,82 +1,120 @@
-// Mục Đặc Quyền: Huy Hiệu Gác Đêm, Thẻ Tháng, Bỏ QC, Vé Mùa.
+// Mục Đặc Quyền: Bậc Hội Viên 1–8, Thẻ Tuần/Tháng, Bỏ QC, Thẻ Hoàng Gia, Vé Mùa.
+import { SpinIcon } from '../../art/MetaIcons.tsx';
 import { GameIcon } from '../../components/Icon.tsx';
 import {
-  BADGE_POINTS, MONTHLY, NOADS_DAILY_GEMS, PASS_TIERS, canClaimPerk, claimPerk, getProduct, monthlyDaysLeft, passTier, perksOf, type DailyKind,
+  CHARTER, MONTHLY, NOADS_DAILY_GEMS, PASS_PLUS_TIERS, PASS_TIERS, PATRON_POINTS, PATRON_REWARDS, WEEKLY, canClaimPatron, canClaimPerk, canPurchase,
+  claimPatron, claimPerk, getProduct, hasPassPlus, monthlyDaysLeft, passMax, passTier, perksOf, weeklyDaysLeft, type DailyKind,
 } from '../../game/shop.ts';
-import { mulberry32 } from '../../game/rng.ts';
 import { t, type MessageKey } from '../../i18n/index.ts';
-import { money } from '../../ui/SkinCards.tsx';
+import { RewardChips } from '../../ui/Rewards.tsx';
+import { SkinThumb, money, skinName } from '../../ui/SkinCards.tsx';
 import type { ShopProps } from './ShopTab.tsx';
 
 const Lines = ({ keys }: { keys: MessageKey[] }) => <ul className="ticks">{keys.map((k) => <li key={k}>{t(k)}</li>)}</ul>;
 
-export function PerksView({ save, today, run, say, onBuySku, onPass }: ShopProps) {
+function Value({ sku }: { sku: string }) {
+  const value = getProduct(sku)!.value;
+  return value ? <span className="value-badge">{t('pack.value', { n: value })}</span> : null;
+}
+
+export function PerksView({ save, today, now, run, say, onBuySku, onPass }: ShopProps) {
   const perks = perksOf(save, today);
-  const next = BADGE_POINTS[perks.level];
-  const days = monthlyDaysLeft(save, today);
-  const claim = (kind: DailyKind) => {
-    const got = run((s) => claimPerk(s, kind, today, mulberry32(Date.now() >>> 0)));
-    if (got) say(t('shop.got'));
-  };
+  const next = PATRON_POINTS[perks.level];
+  const got = (ok: unknown) => { if (ok) say(t('shop.got')); };
+  const claim = (kind: DailyKind) => got(run((s) => claimPerk(s, kind, today)));
   const price = (sku: string) => money(getProduct(sku)!.price);
+
+  const buy = (sku: string, extend = false) => (
+    <button className="btn teal wide buy" disabled={!canPurchase(save, sku, today, now)} onClick={() => onBuySku(sku)}>
+      {t(extend ? 'perk.extend' : 'shop.buyFor', { price: price(sku) })}
+    </button>
+  );
+  const daily = (kind: DailyKind, reward: React.ReactNode) => (
+    <button className="btn gold wide claim-today" data-claim={kind} disabled={!canClaimPerk(save, kind, today)} onClick={() => claim(kind)}>
+      {t(canClaimPerk(save, kind, today) ? 'perk.claimToday' : 'shop.claimed')}<span className="price">{reward}</span>
+    </button>
+  );
+
   return (
     <>
-      <section className="frame offer badge-box">
-        <h2><GameIcon name="shield" size={22} />{t('badge.title', { n: perks.level })}</h2>
-        <span className="bar gold"><i style={{ width: `${next ? (save.perkPoints / next) * 100 : 100}%` }} /><span>{next ? `${save.perkPoints}/${next}` : t('battle.max')}</span></span>
-        <small>{t('badge.how')}</small>
-        <ol className="badge-list">
-          {BADGE_POINTS.map((points, i) => (
-            <li key={points} className={perks.level > i ? 'on' : ''}>
-              <b>{perks.level > i ? '✓' : i + 1}</b>
-              <span>{t(`badge.${i + 1}` as MessageKey)}</span>
-              <small>{points}</small>
-            </li>
-          ))}
-        </ol>
-        {perks.dailyKeys > 0 && (
-          <button className="btn gold wide" disabled={!canClaimPerk(save, 'keys', today)} onClick={() => claim('keys')}>
-            <GameIcon name="key" size={18} />{t('badge.dailyKeys', { n: perks.dailyKeys })}
-          </button>
-        )}
-        {perks.level >= 2 && (
-          <button className="btn teal wide" disabled={!canClaimPerk(save, 'weekly', today)} onClick={() => claim('weekly')}>{t('badge.weekly')}</button>
-        )}
+      <section className={`frame offer hero-card${perks.weekly ? ' owned' : ''}`} data-sku="weekly_pass">
+        <Value sku="weekly_pass" />
+        <h2><GameIcon name="gift" size={26} />{t('sku.weekly_pass')}</h2>
+        <p className="prices"><span><GameIcon name="stone" size={24} />+{WEEKLY.gemsNow}</span><span>{t('perk.days', { n: WEEKLY.days })}</span></p>
+        <Lines keys={['weekly.daily', 'weekly.coins']} />
+        {perks.weekly && <><span className="left">{t('perk.left', { n: weeklyDaysLeft(save, today) })}</span>
+          {daily('weekly', <><GameIcon name="stone" size={16} />{WEEKLY.dailyGems}<SpinIcon size={16} />{WEEKLY.dailySpins}</>)}</>}
+        {buy('weekly_pass', perks.weekly)}
       </section>
 
       <section className={`frame offer hero-card${perks.monthly ? ' owned' : ''}`} data-sku="monthly_vip">
+        <Value sku="monthly_vip" />
         <h2><GameIcon name="calendar" size={26} />{t('sku.monthly_vip')}</h2>
-        <p className="prices"><span><GameIcon name="stone" size={24} />+{MONTHLY.gemsNow}</span><span><GameIcon name="key" size={24} />+{MONTHLY.keysNow}</span></p>
-        <Lines keys={['monthly.daily', 'monthly.queue', 'monthly.speed', 'monthly.coins', 'monthly.insurance', 'monthly.pip']} />
-        {perks.monthly && (
-          <>
-            <span className="left">{t('perk.left', { n: days })}</span>
-            <button className="btn gold wide claim-today" disabled={!canClaimPerk(save, 'monthly', today)} onClick={() => claim('monthly')}>
-              {t(canClaimPerk(save, 'monthly', today) ? 'perk.claimToday' : 'shop.claimed')}
-              <span className="price"><GameIcon name="stone" size={16} />{MONTHLY.dailyGems}<GameIcon name="coin" size={16} />{MONTHLY.dailyCoins}</span>
-            </button>
-          </>
-        )}
-        <button className="btn teal wide buy" onClick={() => onBuySku('monthly_vip')}>
-          {t(perks.monthly ? 'perk.extend' : 'shop.buyFor', { price: price('monthly_vip') })}
-        </button>
+        <p className="prices"><span><GameIcon name="stone" size={24} />+{MONTHLY.gemsNow}</span><span>{t('perk.days', { n: MONTHLY.days })}</span></p>
+        <Lines keys={['monthly.daily', 'monthly.speed', 'monthly.coins', 'monthly.insurance', 'monthly.pip']} />
+        {perks.monthly && <><span className="left">{t('perk.left', { n: monthlyDaysLeft(save, today) })}</span>
+          {daily('monthly', <><GameIcon name="stone" size={16} />{MONTHLY.dailyGems}</>)}</>}
+        {buy('monthly_vip', perks.monthly)}
       </section>
 
       <section className={`frame offer${perks.noAds ? ' owned' : ''}`} data-sku="no_ads_vip">
         <h2><GameIcon name="video" size={26} />{t('sku.no_ads_vip')}</h2>
-        <Lines keys={['noads.skip', 'noads.speed', 'noads.gems', 'noads.chest', 'noads.market', 'noads.trial', 'noads.frame']} />
-        {perks.noAds ? (
-          <button className="btn gold wide" disabled={!canClaimPerk(save, 'noads', today)} onClick={() => claim('noads')}>
-            {t(canClaimPerk(save, 'noads', today) ? 'perk.claimToday' : 'shop.claimed')}<span className="price"><GameIcon name="stone" size={16} />{NOADS_DAILY_GEMS}</span>
-          </button>
-        ) : <button className="btn teal wide buy" onClick={() => onBuySku('no_ads_vip')}>{t('shop.buyFor', { price: price('no_ads_vip') })}</button>}
+        <Lines keys={['noads.skip', 'noads.speed', 'noads.gems', 'noads.market', 'noads.trial', 'noads.frame']} />
+        {perks.noAds ? daily('noads', <><GameIcon name="stone" size={16} />{NOADS_DAILY_GEMS}</>) : buy('no_ads_vip')}
+      </section>
+
+      <section className={`frame offer charter${perks.charter ? ' owned' : ''}`} data-sku="lifetime_charter">
+        <Value sku="lifetime_charter" />
+        <h2><SkinThumb id="frame_charter" size={40} />{t('sku.lifetime_charter')}</h2>
+        <p className="prices"><span><GameIcon name="stone" size={24} />+{CHARTER.gemsNow}</span></p>
+        <Lines keys={['charter.spins', 'charter.speed', 'charter.market', 'charter.trial', 'charter.frame']} />
+        {perks.charter ? daily('charter', <><SpinIcon size={16} />{CHARTER.dailySpins}</>) : buy('lifetime_charter')}
       </section>
 
       <section className={`frame offer${perks.pass ? ' owned' : ''}`} data-sku="dice_pass">
+        <Value sku="dice_pass" />
         <h2><GameIcon name="clock" size={26} />{t('sku.dice_pass')}</h2>
         <Lines keys={['pass.perkKeys', 'pass.perkSkins', 'pass.perkBonus']} />
-        <span className="left">{t('pass.tier', { n: passTier(save.passXp), max: PASS_TIERS })}</span>
-        <button className="btn gold wide open-pass" onClick={onPass}>{t('pass.open')}</button>
+        <span className="left">{t('pass.tier', { n: passTier(save), max: passMax(save) })}</span>
+        <button className="btn gold wide open-pass" onClick={onPass}>{t('pass.open', { n: passMax(save) })}</button>
+        {!perks.pass && buy('dice_pass')}
+      </section>
+
+      <section className={`frame offer plus${hasPassPlus(save) ? ' owned' : ''}`} data-sku="dice_pass_plus">
+        <Value sku="dice_pass_plus" />
+        <h2><SkinThumb id="frame_season" size={40} />{t('sku.dice_pass_plus')}</h2>
+        <Lines keys={['passplus.all', 'passplus.tiers', 'passplus.frame']} />
+        <span className="left">{PASS_TIERS} + {PASS_PLUS_TIERS}</span>
+        {hasPassPlus(save) ? <button className="btn wide" disabled>{t('pack.bought')}</button> : buy('dice_pass_plus')}
+      </section>
+
+      <section className="frame offer badge-box patron-box">
+        <h2><GameIcon name="shield" size={22} />{t('patron.title', { n: perks.level })}</h2>
+        <span className="bar gold"><i style={{ width: `${next ? (save.perkPoints / next) * 100 : 100}%` }} /><span>{next ? `${save.perkPoints}/${next}` : t('battle.max')}</span></span>
+        <small>{t('patron.how')}</small>
+        <ol className="badge-list">
+          {PATRON_REWARDS.map((reward, i) => {
+            const rank = i + 1;
+            const ready = canClaimPatron(save, rank);
+            return (
+              <li key={rank} className={perks.level >= rank ? 'on' : ''} data-rank={rank}>
+                <b>{save.patronClaimed.includes(rank) ? '✓' : rank}</b>
+                <span>
+                  {t(`patron.${rank}` as MessageKey)}
+                  <span className="patron-reward">
+                    <RewardChips gems={reward.gems} spins={reward.spins} keys={reward.keys} relics={reward.relics} size={16} />
+                    {reward.skin && <span title={skinName(reward.skin)}><SkinThumb id={reward.skin} size={26} /></span>}
+                  </span>
+                </span>
+                {ready ? <button className="btn gold claim-rank" onClick={() => got(run((s) => claimPatron(s, rank)))}>{t('shop.claim')}</button> : <small>{PATRON_POINTS[i]}</small>}
+              </li>
+            );
+          })}
+        </ol>
+        {perks.patronSpins > 0 && daily('patron', <><SpinIcon size={16} />{perks.patronSpins}</>)}
+        {perks.level >= 2 && (
+          <button className="btn teal wide" disabled={!canClaimPerk(save, 'chest', today)} onClick={() => claim('chest')}>{t('patron.weekly')}</button>
+        )}
       </section>
     </>
   );

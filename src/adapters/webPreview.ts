@@ -3,8 +3,10 @@ import type { AdPlacement, PlatformAdapter } from './types.ts';
 
 /** SKU đăng ký với nền tảng; `npm test` kiểm khớp với bảng giá trong `game/shop.ts`. */
 export const WEB_SKUS: readonly string[] = [
-  'monthly_vip', 'no_ads_vip', 'dice_pass',
-  'starter_1', 'starter_2', 'keys_3',
+  'weekly_pass', 'monthly_vip', 'no_ads_vip', 'lifetime_charter', 'dice_pass', 'dice_pass_plus',
+  'starter_1', 'starter_2', 'starter_3',
+  'wave_fund', 'piggy_silver', 'piggy_royal', 'wheel_pack_10', 'wheel_pack_30', 'relic_bundle', 'legend_choice_pack', 'key_pack_5', 'key_pack_15',
+  'weekend_dice_bundle', 'flash_wave15', 'flash_mythic', 'flash_piggy', 'flash_weekend',
   'gems_s', 'gems_m', 'gems_l', 'gems_xl',
   'bundle_brass', 'bundle_frost', 'bundle_sky', 'bundle_astral', 'bundle_royal',
   'bundle_sakura', 'bundle_forge', 'bundle_galaxy', 'bundle_lantern', 'bundle_detective',

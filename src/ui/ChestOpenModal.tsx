@@ -6,7 +6,10 @@ import { cardLevel, upgradeCardCost, type RewardBundle } from '../game/meta.ts';
 import { getUnit } from '../game/units.ts';
 import { t } from '../i18n/index.ts';
 import type { SaveData } from '../storage.ts';
-import { ShardIcon, unitName } from './Rewards.tsx';
+import { KeyIcon, RelicIcon, SpinIcon } from '../art/MetaIcons.tsx';
+import { KEY_TIERS } from '../game/meta.ts';
+import { getRelic } from '../game/relics.ts';
+import { ShardIcon, relicName, unitName } from './Rewards.tsx';
 
 interface Props {
   tier: ChestArt;
@@ -62,6 +65,13 @@ export function ChestOpenModal({ tier, title, save, onOpen, onClose }: Props) {
                   </li>
                 );
               })}
+              {Object.entries(bundle.relics ?? {}).map(([id, n], i) => (
+                <li key={id} className="flip r-epic" style={delay(shards.length + i + 2)}>
+                  <RelicIcon id={id} rarity={getRelic(id)!.rarity} size={46} /><b>+{n}</b><small>{relicName(id)}</small>
+                </li>
+              ))}
+              {Boolean(bundle.spins) && <li className="flip" style={delay(shards.length + 3)}><SpinIcon size={46} /><b>+{bundle.spins}</b><small>{t('res.spins')}</small></li>}
+              {KEY_TIERS.map((key) => (bundle.keys?.[key] ? <li key={key} className="flip" style={delay(shards.length + 4)}><KeyIcon tier={key} size={46} /><b>+{bundle.keys[key]}</b><small>{t(`key.${key}`)}</small></li> : null))}
             </ul>
             <button className="btn gold wide take" onClick={onClose}>{t('chest.takeAll')}</button>
           </>

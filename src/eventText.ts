@@ -43,6 +43,7 @@ export function feedLine(e: SimEvent): Line | null {
     case 'wave_start': return e.wave % 10 === 1 && e.wave > 1 ? { icon: 'up', tone: 'info', text: t('feed.stage', { stage: e.stage, wave: e.wave }) } : null;
     case 'cap_warning': return { icon: 'broken', tone: 'danger', text: t(e.level === 'critical' ? 'feed.critical' : 'feed.warning', { n: e.alive }) };
     case 'revive': return { icon: 'stone', tone: 'rare', text: t('feed.revive', { n: e.removed }) };
+    case 'relic_proc': return { icon: 'shield', tone: 'epic', text: t('feed.relic', { name: t(`relic.${e.relic}.name` as MessageKey) }) };
     default: return null;
   }
 }

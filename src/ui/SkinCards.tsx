@@ -87,6 +87,9 @@ interface GridProps extends SkinActions {
 function sourceLine(def: SkinDef): string | null {
   if (def.unlockSource === 'pass') return t('skin.fromPass', { n: 20 });
   if (def.unlockSource === 'badge') return t('skin.fromBadge', { n: 6 });
+  if (def.unlockSource === 'patron') return t('skin.fromBadge', { n: 8 });
+  if (def.unlockSource === 'charter') return t('skin.fromCharter');
+  if (def.unlockSource === 'season') return t('skin.fromSeason');
   if (def.unlockSource === 'collector') return t('skin.fromCollector', { n: 150 });
   if (def.unlockSource === 'pass_or_gems') return t('skin.fromPass', { n: 10 });
   if (def.id === VIP_MASCOT) return t('skin.fromVip');

@@ -1,17 +1,12 @@
-// Lõi Meta ngoài trận: Thẻ Bài, Kho Rương, Đăng Nhập 7 Ngày, Nhiệm Vụ, thưởng cuối trận.
+// Lõi Meta ngoài trận: Thẻ Bài, Kho Ấn, Đăng Nhập 7 Ngày, Nhiệm Vụ, thưởng cuối trận.
 // Thuần TS: không DOM, không đồng hồ máy. PRNG, `now` (ms) và `today` (YYYY-MM-DD) đều truyền từ ngoài vào.
 import type { SimEvent, UnitRarity } from './types.ts';
 import { UNITS, getUnit, unitsOfRarity } from './units.ts';
+import { addRelicShards, relicsOfRarity, type RelicRarity } from './relics.ts';
 
 export type Rng = () => number;
 
 export type ChestTier = 'stone' | 'jade' | 'royal';
-export interface Chest {
-  tier: ChestTier;
-  state: 'locked' | 'unlocking' | 'ready';
-  /** Mốc mở xong (ms epoch), chỉ dùng khi `unlocking`. */
-  unlockAt: number;
-}
 
 export interface LoginStreak {
   /** Mốc đã nhận gần nhất trong chu kỳ (0 = chưa nhận mốc nào). */
@@ -41,7 +36,13 @@ export interface MetaSave {
   gems: number;
   cardLevels: Record<string, number>;
   cardShards: Record<string, number>;
-  chests: (Chest | null)[];
+  /** Chìa Ấn đang giữ theo bậc. */
+  keys: Record<ChestTier, number>;
+  /** Vé Quay của Bàn Quay Cổ Vật. */
+  spins: number;
+  relicLevels: Record<string, number>;
+  relicShards: Record<string, number>;
+  equippedRelics: string[];
   loginStreak: LoginStreak;
   quests: QuestState;
 }
@@ -50,6 +51,10 @@ export interface RewardBundle {
   coins: number;
   gems: number;
   shards: Record<string, number>;
+  spins?: number;
+  keys?: Partial<Record<ChestTier, number>>;
+  /** Mảnh Bùa Cổ Vật. */
+  relics?: Record<string, number>;
 }
 
 export const emptyBundle = (): RewardBundle => ({ coins: 0, gems: 0, shards: {} });
@@ -62,6 +67,23 @@ export function grant(save: MetaSave, bundle: RewardBundle): void {
   save.coins += bundle.coins;
   save.gems += bundle.gems;
   for (const [id, n] of Object.entries(bundle.shards)) addShards(save.cardShards, id, n);
+  save.spins += bundle.spins ?? 0;
+  for (const [tier, n] of Object.entries(bundle.keys ?? {})) save.keys[tier as ChestTier] += n;
+  for (const [id, n] of Object.entries(bundle.relics ?? {})) addRelicShards(save, id, n);
+}
+
+/** Cộng dồn `more` vào `into` (dùng khi gộp nhiều phần thưởng). */
+export function mergeBundle(into: RewardBundle, more: RewardBundle): RewardBundle {
+  into.coins += more.coins;
+  into.gems += more.gems;
+  for (const [id, n] of Object.entries(more.shards)) addShards(into.shards, id, n);
+  if (more.spins) into.spins = (into.spins ?? 0) + more.spins;
+  for (const [tier, n] of Object.entries(more.keys ?? {})) {
+    into.keys ??= {};
+    into.keys[tier as ChestTier] = (into.keys[tier as ChestTier] ?? 0) + n;
+  }
+  for (const [id, n] of Object.entries(more.relics ?? {})) addShards((into.relics ??= {}), id, n);
+  return into;
 }
 
 const pickFrom = <T>(list: readonly T[], rng: Rng): T => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!;
@@ -161,21 +183,21 @@ export function upgradeCard(save: MetaSave, unitId: string, today: string, pay: 
 
 export const anyCardUpgradable = (save: MetaSave): boolean => UNITS.some((u) => canUpgrade(save, u.id));
 
-// ---------------------------------------------------------------- Kho Rương
-
-const MINUTE = 60_000;
+// ---------------------------------------------------------------- Kho Ấn Tức Thì
 
 interface ChestDef {
-  duration: number;
   coins: [number, number];
   gems: [number, number];
   /** Mỗi gói mảnh: các bậc được rút và số mảnh. */
   packs: { rarities: UnitRarity[]; amount: [number, number] }[];
+  /** % rơi thêm mảnh Bùa Cổ Vật và bậc bùa. */
+  relic: { percent: number; rarity: RelicRarity; amount: number };
 }
 
+/** Chìa Đá · Chìa Ngọc · Chìa Hoàng Gia mở ngay ấn cùng bậc, không đếm giờ. */
 export const CHESTS: Record<ChestTier, ChestDef> = {
   stone: {
-    duration: 15 * MINUTE, coins: [50, 80], gems: [1, 3],
+    coins: [50, 80], gems: [1, 3], relic: { percent: 8, rarity: 'rare', amount: 1 },
     packs: [
       { rarities: ['common'], amount: [4, 7] },
       { rarities: ['common'], amount: [3, 5] },
@@ -183,7 +205,7 @@ export const CHESTS: Record<ChestTier, ChestDef> = {
     ],
   },
   jade: {
-    duration: 60 * MINUTE, coins: [160, 220], gems: [4, 7],
+    coins: [160, 220], gems: [4, 7], relic: { percent: 30, rarity: 'rare', amount: 1 },
     packs: [
       { rarities: ['common'], amount: [8, 12] },
       { rarities: ['rare'], amount: [6, 9] },
@@ -192,7 +214,7 @@ export const CHESTS: Record<ChestTier, ChestDef> = {
     ],
   },
   royal: {
-    duration: 180 * MINUTE, coins: [450, 600], gems: [10, 15],
+    coins: [450, 600], gems: [10, 15], relic: { percent: 100, rarity: 'epic', amount: 1 },
     packs: [
       { rarities: ['rare'], amount: [10, 16] },
       { rarities: ['epic'], amount: [6, 9] },
@@ -202,91 +224,31 @@ export const CHESTS: Record<ChestTier, ChestDef> = {
     ],
   },
 };
+export const KEY_TIERS: readonly ChestTier[] = ['stone', 'jade', 'royal'];
+export const emptyKeys = (): Record<ChestTier, number> => ({ stone: 0, jade: 0, royal: 0 });
+export const keyCount = (save: MetaSave): number => KEY_TIERS.reduce((n, tier) => n + save.keys[tier], 0);
 
 export function rollChestRewards(tier: ChestTier, rng: Rng): RewardBundle {
   const def = CHESTS[tier];
   const used = new Set<string>();
   const bundle: RewardBundle = { coins: between(rng, ...def.coins), gems: between(rng, ...def.gems), shards: {} };
   for (const pack of def.packs) addShards(bundle.shards, drawUnit(pack.rarities, used, rng), between(rng, ...pack.amount));
+  if (rng() * 100 < def.relic.percent) bundle.relics = { [pickFrom(relicsOfRarity(def.relic.rarity), rng).id]: def.relic.amount };
   return bundle;
 }
 
-export function chestState(chest: Chest, now: number): Chest['state'] {
-  return chest.state === 'unlocking' && now >= chest.unlockAt ? 'ready' : chest.state;
-}
-
-export const isUnlockBusy = (save: MetaSave, now: number): boolean => save.chests.some((c) => c && chestState(c, now) === 'unlocking');
-
-/** Mỗi lúc chỉ một rương được đếm giờ. */
-export function startUnlock(save: MetaSave, index: number, now: number, factor = 1): boolean {
-  const chest = save.chests[index];
-  if (!chest || chest.state !== 'locked' || isUnlockBusy(save, now)) return false;
-  save.chests[index] = { ...chest, state: 'unlocking', unlockAt: now + CHESTS[chest.tier].duration * factor };
-  return true;
-}
-
-export function speedUpUnlock(save: MetaSave, index: number, ms: number, now: number): boolean {
-  const chest = save.chests[index];
-  if (!chest || chestState(chest, now) !== 'unlocking') return false;
-  const unlockAt = chest.unlockAt - ms;
-  save.chests[index] = unlockAt <= now ? { tier: chest.tier, state: 'ready', unlockAt: 0 } : { ...chest, unlockAt };
-  return true;
-}
-
-/** 1 Đá cho mỗi 10 phút còn lại (làm tròn lên). */
-export function instantUnlockCostGems(chest: Chest, now: number, factor = 1): number {
-  const state = chestState(chest, now);
-  if (state === 'ready') return 0;
-  const left = state === 'locked' ? CHESTS[chest.tier].duration * factor : chest.unlockAt - now;
-  return Math.max(1, Math.ceil(left / (10 * MINUTE)));
-}
-
-export function instantUnlock(save: MetaSave, index: number, now: number, factor = 1): boolean {
-  const chest = save.chests[index];
-  if (!chest || chestState(chest, now) === 'ready') return false;
-  const cost = instantUnlockCostGems(chest, now, factor);
-  if (save.gems < cost) return false;
-  save.gems -= cost;
-  save.chests[index] = { tier: chest.tier, state: 'ready', unlockAt: 0 };
-  return true;
-}
-
-export function openChest(save: MetaSave, index: number, now: number, today: string, rng: Rng): RewardBundle | null {
-  const chest = save.chests[index];
-  if (!chest || chestState(chest, now) !== 'ready') return null;
-  const bundle = rollChestRewards(chest.tier, rng);
-  save.chests[index] = null;
+/** Dùng 1 Chìa: nổ ấn ngay. */
+export function openKey(save: MetaSave, tier: ChestTier, today: string, rng: Rng): RewardBundle | null {
+  if (save.keys[tier] < 1) return null;
+  save.keys[tier] -= 1;
+  const bundle = rollChestRewards(tier, rng);
   grant(save, bundle);
   bumpQuests(save, today, { chests: 1, cardOrChest: 1 });
   return bundle;
 }
 
-export interface ChestAward {
-  addedSlot: number | null;
-  chest: ChestTier | null;
-  /** Đủ mốc nhận rương nhưng không còn ô trống. */
-  trayFull: boolean;
-}
-
 export function chestForResult(wave: number, won: boolean): ChestTier | null {
   return won ? 'royal' : wave >= 25 ? 'jade' : wave >= 10 ? 'stone' : null;
-}
-
-export function addChest(save: MetaSave, tier: ChestTier | null): ChestAward {
-  if (!tier) return { addedSlot: null, chest: null, trayFull: false };
-  const slot = save.chests.indexOf(null);
-  if (slot < 0) return { addedSlot: null, chest: tier, trayFull: true };
-  save.chests[slot] = { tier, state: 'locked', unlockAt: 0 };
-  return { addedSlot: slot, chest: tier, trayFull: false };
-}
-
-export const awardChest = (save: MetaSave, wave: number, won: boolean): ChestAward => addChest(save, chestForResult(wave, won));
-
-export function formatCountdown(ms: number): string {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const mmss = `${String(Math.floor(total / 60) % 60).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-  return h ? `${h}:${mmss}` : mmss;
 }
 
 // ---------------------------------------------------------------- Đăng Nhập 7 Ngày
@@ -297,14 +259,15 @@ export interface LoginReward {
   /** Số mảnh, chia cho các đơn vị thuộc `rarities`. */
   shards?: { rarities: UnitRarity[]; amount: number; units: number };
   chest?: ChestTier;
+  spins?: number;
 }
 
 export const LOGIN_REWARDS: readonly LoginReward[] = [
-  { coins: 150 },
+  { coins: 150, spins: 1 },
   { gems: 5 },
   { shards: { rarities: ['common', 'rare'], amount: 15, units: 3 } },
   { chest: 'jade' },
-  { gems: 10, coins: 300 },
+  { gems: 10, coins: 300, spins: 2 },
   { shards: { rarities: ['epic'], amount: 8, units: 2 } },
   { chest: 'royal', gems: 20, shards: { rarities: ['legendary'], amount: 5, units: 1 } },
 ];
@@ -321,9 +284,6 @@ export function loginClaimedDays(streak: LoginStreak, today: string): number {
 export interface LoginClaim {
   day: number;
   bundle: RewardBundle;
-  award: ChestAward;
-  /** Kho đầy: ruột rương được mở thẳng vào `bundle` để không mất quà. */
-  openedChest: ChestTier | null;
 }
 
 export function claimLogin(save: MetaSave, today: string, rng: Rng): LoginClaim | null {
@@ -340,18 +300,11 @@ export function claimLogin(save: MetaSave, today: string, rng: Rng): LoginClaim 
       addShards(bundle.shards, drawUnit(rarities, used, rng), Math.floor(amount / units) + (i < amount % units ? 1 : 0));
     }
   }
-  const award = addChest(save, reward.chest ?? null);
-  let openedChest: ChestTier | null = null;
-  if (award.trayFull) {
-    openedChest = award.chest;
-    const inside = rollChestRewards(openedChest!, rng);
-    bundle.coins += inside.coins;
-    bundle.gems += inside.gems;
-    for (const [id, n] of Object.entries(inside.shards)) addShards(bundle.shards, id, n);
-  }
+  if (reward.chest) bundle.keys = { [reward.chest]: 1 };
+  if (reward.spins) bundle.spins = reward.spins;
   grant(save, bundle);
   save.loginStreak = { day, lastClaimDate: today, cycle };
-  return { day, bundle, award, openedChest };
+  return { day, bundle };
 }
 
 // ---------------------------------------------------------------- Nhiệm Vụ
@@ -367,10 +320,11 @@ export interface QuestDef {
   gems: number;
   shards: number;
   points: number;
+  spins?: number;
 }
 
 export const DAILY_QUESTS: readonly QuestDef[] = [
-  { id: 'd_play', metric: 'matches', target: 1, coins: 60, gems: 0, shards: 0, points: 20 },
+  { id: 'd_play', metric: 'matches', target: 1, coins: 60, gems: 0, shards: 0, points: 20, spins: 1 },
   { id: 'd_summon', metric: 'summons', target: 25, coins: 80, gems: 0, shards: 0, points: 20 },
   { id: 'd_merge', metric: 'merges', target: 5, coins: 0, gems: 0, shards: 5, points: 20 },
   { id: 'd_wave', metric: 'wave', target: 20, coins: 0, gems: 3, shards: 0, points: 20 },
@@ -378,9 +332,9 @@ export const DAILY_QUESTS: readonly QuestDef[] = [
 ];
 
 export const WEEKLY_QUESTS: readonly QuestDef[] = [
-  { id: 'w_wave', metric: 'wave', target: 40, coins: 400, gems: 0, shards: 0, points: 0 },
+  { id: 'w_wave', metric: 'wave', target: 40, coins: 400, gems: 0, shards: 0, points: 0, spins: 2 },
   { id: 'w_forge', metric: 'forged', target: 2, coins: 0, gems: 10, shards: 0, points: 0 },
-  { id: 'w_boss', metric: 'bosses', target: 3, coins: 300, gems: 0, shards: 10, points: 0 },
+  { id: 'w_boss', metric: 'bosses', target: 3, coins: 300, gems: 0, shards: 10, points: 0, spins: 2 },
   { id: 'w_gamble', metric: 'gambles', target: 5, coins: 0, gems: 8, shards: 0, points: 0 },
   { id: 'w_chest', metric: 'chests', target: 5, coins: 500, gems: 0, shards: 15, points: 0 },
 ];
@@ -390,12 +344,13 @@ export interface Milestone {
   coins: number;
   gems: number;
   shards: number;
+  spins?: number;
 }
 
 export const DAILY_MILESTONES: readonly Milestone[] = [
   { points: 30, coins: 100, gems: 0, shards: 0 },
   { points: 60, coins: 0, gems: 5, shards: 5 },
-  { points: 100, coins: 200, gems: 8, shards: 10 },
+  { points: 100, coins: 200, gems: 8, shards: 10, spins: 2 },
 ];
 
 export const questDefs = (scope: QuestScope): readonly QuestDef[] => (scope === 'daily' ? DAILY_QUESTS : WEEKLY_QUESTS);
@@ -459,8 +414,9 @@ export function questEntry(quests: QuestState, scope: QuestScope, id: string): Q
   return quests[scope][id] ?? { value: 0, claimed: false };
 }
 
-function rewardBundle(source: { coins: number; gems: number; shards: number }, rng: Rng): RewardBundle {
+function rewardBundle(source: { coins: number; gems: number; shards: number; spins?: number }, rng: Rng): RewardBundle {
   const bundle: RewardBundle = { coins: source.coins, gems: source.gems, shards: {} };
+  if (source.spins) bundle.spins = source.spins;
   if (source.shards) addShards(bundle.shards, drawUnit(['common', 'rare', 'epic'], new Set(), rng), source.shards);
   return bundle;
 }
@@ -522,6 +478,8 @@ export interface MatchRewards {
   gems: number;
   shards: Record<string, number>;
   chestDrop: ChestTier | null;
+  /** Vé Quay nhặt được trong trận. */
+  spins: number;
   stars: 0 | 1 | 2 | 3;
 }
 
@@ -541,13 +499,15 @@ export function calcMatchRewards(result: MatchResult, rng: Rng): MatchRewards {
     gems: Math.floor(wave / 10) + (won ? 3 : 0),
     shards,
     chestDrop: chestForResult(wave, won),
+    spins: (wave >= 10 ? 1 : 0) + (wave >= 25 ? 1 : 0) + (won ? 1 : 0),
     stars,
   };
 }
 
 export interface Settlement {
   rewards: MatchRewards;
-  award: ChestAward;
+  /** Chìa Ấn đã trao cho trận này. */
+  key: ChestTier | null;
   /** Đã nhận ×3 Xu. */
   tripled: boolean;
 }
@@ -559,6 +519,7 @@ export function settleMatch(save: MetaSave, rewards: MatchRewards, previous: Set
   const delta: RewardBundle = {
     coins: Math.max(0, coins(rewards) - (previous ? coins(previous.rewards) : 0)) * (tripled ? 3 : 1),
     gems: Math.max(0, rewards.gems - (previous?.rewards.gems ?? 0)),
+    spins: Math.max(0, rewards.spins - (previous?.rewards.spins ?? 0)),
     shards: {},
   };
   for (const [id, n] of Object.entries(rewards.shards)) {
@@ -567,16 +528,14 @@ export function settleMatch(save: MetaSave, rewards: MatchRewards, previous: Set
   }
   grant(save, delta);
 
-  let award = previous?.award ?? { addedSlot: null, chest: null, trayFull: false };
-  const slot = award.addedSlot;
-  const held = slot === null ? null : save.chests[slot];
-  if (slot === null) award = addChest(save, rewards.chestDrop);
-  else if (rewards.chestDrop && rewards.chestDrop !== award.chest && held?.state === 'locked' && held.tier === award.chest) {
-    // Đi xa hơn sau hồi sinh: nâng bậc chính cái rương đã nhận.
-    save.chests[slot] = { tier: rewards.chestDrop, state: 'locked', unlockAt: 0 };
-    award = { ...award, chest: rewards.chestDrop };
+  let key = previous?.key ?? null;
+  if (rewards.chestDrop && rewards.chestDrop !== key) {
+    // Đi xa hơn sau hồi sinh: đổi Chìa vừa nhận lấy Chìa bậc cao hơn.
+    if (key && save.keys[key] > 0) save.keys[key] -= 1;
+    key = rewards.chestDrop;
+    save.keys[key] += 1;
   }
-  return { rewards, award, tripled };
+  return { rewards, key, tripled };
 }
 
 /** Xem quảng cáo nhận ×3 Xu của trận. Trả số Xu cộng thêm. */
