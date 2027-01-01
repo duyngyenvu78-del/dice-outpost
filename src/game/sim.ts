@@ -1,0 +1,249 @@
+// Engine simulation fixed-timestep. Lớp Render/Audio chỉ đọc SimState và SimEvent.
+import { AI_PROFILES, aiThink } from './ai.ts';
+import { ECONOMY, emptyCell } from './actions.ts';
+import { finite, stepEnemies, stepProjectiles, stepUnits } from './combat.ts';
+import { CELL_COUNT, LANE_LENGTH, pathPoint } from './path.ts';
+import { seedRng } from './rng.ts';
+import { WAVE_COUNT, WAVE_TUNING, getEnemy, getWave, leaderHp } from './waves.ts';
+import type { AiProfileId, Enemy, LoseReason, SideState, SimEvent, SimState } from './types.ts';
+
+export * from './actions.ts';
+export { MAX_PROJECTILES } from './combat.ts';
+
+export const FIXED_DT = 0.05;
+export const ENEMY_CAP = 100;
+export const CAP_WARNING = 75;
+export const CAP_CRITICAL = 90;
+export const MAX_REVIVES = 1;
+const MAX_FRAME = 0.25;
+
+export interface GameOptions {
+  seed: number;
+  aiProfile?: AiProfileId;
+  aiEnabled?: boolean;
+}
+
+function newSide(): SideState {
+  return {
+    coins: ECONOMY.startCoins,
+    stones: ECONOMY.startStones,
+    summonCount: 0,
+    board: Array.from({ length: CELL_COUNT }, emptyCell),
+    upgrades: { common_rare: 0, epic: 0, legendary_mythic: 0 },
+    pity: { safe: 0, risky: 0, all_in: 0 },
+    bounties: [],
+    stats: { sold: 0, merges: 0, upgrades: 0, forged: 0, summons: 0, gambles: 0 },
+    coinFraction: 0,
+    hasteTime: 0,
+  };
+}
+
+export function createGame(options: GameOptions): SimState {
+  const state: SimState = {
+    seed: options.seed >>> 0,
+    rngState: seedRng(options.seed),
+    time: 0,
+    accumulator: 0,
+    speed: 1,
+    paused: false,
+    status: 'playing',
+    loseReason: null,
+    wave: 0,
+    waveTime: 0,
+    spawnQueue: [],
+    spawnTimer: 0,
+    boss: null,
+    enemies: [],
+    projectiles: [],
+    sides: { player: newSide(), ally: newSide() },
+    events: [],
+    nextUid: 1,
+    capLevel: 0,
+    freezeTime: 0,
+    revivesUsed: 0,
+    aiProfile: options.aiProfile ?? 'balanced',
+    aiEnabled: options.aiEnabled ?? true,
+    aiTimer: 0.5,
+  };
+  startWave(state, 1);
+  return state;
+}
+
+export function spawnEnemy(state: SimState, enemyId: string): Enemy {
+  const def = getEnemy(enemyId);
+  const wave = getWave(Math.max(1, state.wave));
+  const hp = def.kind === 'boss' || def.kind === 'miniboss'
+    ? leaderHp(wave.index, def.kind) * def.hpScale
+    : wave.baseHp * WAVE_TUNING.normalHp * def.hpScale;
+  const uid = state.nextUid++;
+  // Quái vào luân phiên từ 2 góc đối diện để hai bàn công bằng.
+  const dist = uid % 2 === 0 ? LANE_LENGTH / 2 : 0;
+  const pos = pathPoint(dist);
+  const enemy: Enemy = {
+    uid, defId: def.id, kind: def.kind, wave: wave.index,
+    hp, maxHp: hp, dist, x: pos.x, y: pos.y, speed: def.speed, armor: def.armor,
+    slow: 0, slowTime: 0, stunTime: 0, vulnerable: 0, vulnerableTime: 0, armorBreakTime: 0,
+    dotDps: 0, dotTime: 0, dotSide: 'player', dead: false,
+  };
+  state.enemies.push(enemy);
+  return enemy;
+}
+
+function startWave(state: SimState, index: number): void {
+  const wave = getWave(index);
+  state.wave = index;
+  state.waveTime = 0;
+  state.events.push({ type: 'wave_start', wave: index, stage: wave.stage });
+  const queue: string[] = [];
+  for (const group of wave.groups) for (let i = 0; i < group.count; i++) queue.push(group.enemyId);
+  // Quái còn sót của wave trước vẫn được sinh đủ.
+  state.spawnQueue.push(...queue);
+  if (wave.miniBossId) {
+    spawnEnemy(state, wave.miniBossId);
+    state.events.push({ type: 'boss_spawn', wave: index, enemyId: wave.miniBossId, mini: true });
+  }
+  if (wave.bossId) {
+    const boss = spawnEnemy(state, wave.bossId);
+    state.boss = { uid: boss.uid, timeLeft: wave.bossTimeLimit ?? 45 };
+    state.events.push({ type: 'boss_spawn', wave: index, enemyId: wave.bossId, mini: false, timeLimit: wave.bossTimeLimit });
+  }
+}
+
+function finishWave(state: SimState): void {
+  const wave = getWave(state.wave);
+  for (const side of [state.sides.player, state.sides.ally]) {
+    side.coins += wave.clearCoins;
+    side.stones += wave.clearStones;
+  }
+}
+
+function lose(state: SimState, reason: LoseReason): void {
+  state.status = 'lost';
+  state.loseReason = reason;
+  state.events.push({ type: 'match_lose', wave: state.wave, time: state.time, reason });
+}
+
+function updateCap(state: SimState): void {
+  const alive = state.enemies.length;
+  if (alive >= ENEMY_CAP) {
+    lose(state, 'overrun');
+    return;
+  }
+  const level = alive >= CAP_CRITICAL ? 2 : alive >= CAP_WARNING ? 1 : 0;
+  if (level > state.capLevel) {
+    state.events.push({ type: 'cap_warning', level: level === 2 ? 'critical' : 'warning', alive });
+    if (state.capLevel === 0) state.events.push({ type: 'ai_emote', emote: 'danger_cap' });
+    state.capLevel = level;
+  } else if (level === 0 && alive < CAP_WARNING - 10) {
+    state.capLevel = 0;
+  } else if (level === 1 && alive < CAP_CRITICAL - 5) {
+    state.capLevel = 1;
+  }
+}
+
+function step(state: SimState, dt: number): void {
+  state.time += dt;
+  state.waveTime += dt;
+
+  state.spawnTimer -= dt;
+  if (state.spawnTimer <= 0 && state.spawnQueue.length > 0) {
+    spawnEnemy(state, state.spawnQueue.shift()!);
+    state.spawnTimer = getWave(state.wave).spawnInterval;
+  }
+
+  stepEnemies(state, dt);
+  stepUnits(state, dt);
+  stepProjectiles(state, dt);
+  state.enemies = state.enemies.filter((e) => !e.dead);
+
+  const wave = getWave(state.wave);
+  if (wave.bossId) {
+    if (state.boss) {
+      if (state.freezeTime <= 0) state.boss.timeLeft -= dt;
+      if (state.boss.timeLeft <= 0) {
+        state.boss.timeLeft = 0;
+        lose(state, 'boss_timeout');
+        return;
+      }
+    } else if (wave.index === WAVE_COUNT) {
+      state.status = 'won';
+      state.events.push({ type: 'match_win', wave: state.wave, time: state.time });
+      return;
+    }
+  }
+  state.freezeTime = Math.max(0, state.freezeTime - dt);
+
+  updateCap(state);
+  if (state.status !== 'playing') return;
+
+  const cleared = state.spawnQueue.length === 0 && state.enemies.length === 0 && state.waveTime >= 3;
+  const done = wave.bossId ? !state.boss : cleared || state.waveTime >= wave.duration;
+  if (done && wave.index < WAVE_COUNT) {
+    finishWave(state);
+    startWave(state, wave.index + 1);
+  }
+
+  if (state.aiEnabled) {
+    state.aiTimer -= dt;
+    if (state.aiTimer <= 0) {
+      const profile = AI_PROFILES[state.aiProfile];
+      state.aiTimer += profile.thinkInterval;
+      aiThink(state, 'ally', profile);
+    }
+  }
+}
+
+/** Lấy và xóa các sự kiện đang chờ (kể cả sự kiện do action sinh ra khi đang pause). */
+export function drainEvents(state: SimState): SimEvent[] {
+  const events = state.events;
+  state.events = [];
+  return events;
+}
+
+/** Tiến simulation `dt` giây thực (đã nhân tốc độ bên trong), trả về sự kiện mới. */
+export function tick(state: SimState, dt: number): SimEvent[] {
+  if (!state.paused && state.status === 'playing') {
+    state.accumulator += Math.min(MAX_FRAME, Math.max(0, finite(dt))) * state.speed;
+    while (state.accumulator >= FIXED_DT - 1e-9 && state.status === 'playing') {
+      state.accumulator -= FIXED_DT;
+      step(state, FIXED_DT);
+    }
+  }
+  return drainEvents(state);
+}
+
+export function setSpeed(state: SimState, speed: 1 | 2 | 3): void {
+  state.speed = speed;
+}
+
+export function setPaused(state: SimState, paused: boolean): void {
+  state.paused = paused;
+}
+
+export function canRevive(state: SimState): boolean {
+  return state.status !== 'won' && state.revivesUsed < MAX_REVIVES;
+}
+
+/** Phần thưởng Rewarded Ad: đẩy lùi + đóng băng quái, xóa 25% quái thường, +15s nếu đang đánh Boss. */
+export function reviveKnockback(state: SimState): { ok: boolean; removed: number; bonusTime: number } {
+  if (!canRevive(state)) return { ok: false, removed: 0, bonusTime: 0 };
+  state.revivesUsed += 1;
+  const normals = state.enemies.filter((e) => e.kind === 'normal');
+  const toRemove = new Set(normals.slice(0, Math.ceil(normals.length * 0.25)).map((e) => e.uid));
+  state.enemies = state.enemies.filter((e) => !toRemove.has(e.uid));
+  for (const e of state.enemies) {
+    e.dist = Math.max(0, e.dist - 4);
+    Object.assign(e, pathPoint(e.dist));
+  }
+  state.freezeTime = 3;
+  let bonusTime = 0;
+  if (state.boss) {
+    bonusTime = 15;
+    state.boss.timeLeft += bonusTime;
+  }
+  state.status = 'playing';
+  state.loseReason = null;
+  state.capLevel = state.enemies.length >= CAP_CRITICAL ? 2 : state.enemies.length >= CAP_WARNING ? 1 : 0;
+  state.events.push({ type: 'revive', removed: toRemove.size, bonusTime });
+  return { ok: true, removed: toRemove.size, bonusTime };
+}
