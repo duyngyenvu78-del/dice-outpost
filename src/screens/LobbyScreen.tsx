@@ -1,7 +1,11 @@
 // Sảnh chính: dải tài nguyên · Đảo Nổi (thẻ Chặng + Quick-Action) · XUẤT TRẬN · 3 thẻ trạm · Bottom Nav.
 import { useEffect, useRef, useState } from 'react';
 import { formatCountdown } from '../meta/progress.ts';
-import { createPlatformAdapter, watchAd } from '../adapters/index.ts';
+import { adapter } from '../adapters/platform.ts';
+import type { AdPlacement, PurchaseResult } from '../adapters/types.ts';
+import { adPaid, applyPaid, watchAd } from '../ui/purchase.ts';
+import { TRIAL_GEMS, boostSpeed, breakPiggyByAd, buyBundleWithGems, buySpin, supplyWait, unlockWithGems, type GemUnlock } from '../game/f2p.ts';
+import { Dialog } from '../ui/Dialog.tsx';
 import { AvatarFrame } from '../art/AvatarFrame.tsx';
 import { PipHead } from '../art/Pip.tsx';
 import { IsleScene } from '../art/IsleScene.tsx';
@@ -19,8 +23,8 @@ import { MYTHIC_UNITS } from '../game/units.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { STAGE_COUNT, currentStage, localDay, stageStatus } from '../meta/progress.ts';
 import {
-  GACHA, activeLoadout, anyPassClaimable, anyPatronClaimable, anyPerkClaimable, applyPurchase, buyGacha, buySkin, claimPass, collectorFrame, equip,
-  equipCombo, flashActive, freeTrial, getBundle, hasNoAds, onLoginClaimed, onQuestClaimed, perksOf, randomizeEquipped, refreshFlash, resetDefaultSkins, startTrial, wear,
+  GACHA, activeLoadout, anyPassClaimable, anyPatronClaimable, anyPerkClaimable, buyGacha, buySkin, claimPass, collectorFrame, equip,
+  equipCombo, flashActive, freeTrial, getBundle, canUse, hasNoAds, onLoginClaimed, onQuestClaimed, perksOf, randomizeEquipped, refreshFlash, resetDefaultSkins, startTrial, wear,
   type GachaId,
 } from '../game/shop.ts';
 import type { SaveData } from '../storage.ts';
@@ -71,7 +75,6 @@ interface Props {
 
 export type Popup = 'days' | 'quests' | 'wheel' | 'vault' | 'fund' | 'event' | null;
 
-const adapter = createPlatformAdapter();
 const newRng = () => mulberry32(Date.now() >>> 0);
 
 /** Thứ tự mặc định khi chưa nâng thẻ nào: Vua Băng bên trái, Giả Kim bên phải. */
@@ -86,7 +89,11 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   const [opening, setOpening] = useState<ChestTier | null>(initialOpening ?? null);
   const [vaultFocus, setVaultFocus] = useState<'piggy' | 'keys'>('piggy');
   const [cardView, setCardView] = useState<'cards' | 'relics'>(initialRelics ? 'relics' : 'cards');
-  const [section, setSection] = useState<ShopSection>(initialSection);
+  const iap = adapter.capabilities.iap;
+  const [section, setSection] = useState<ShopSection>(!iap && initialSection === 'packs' ? 'deals' : initialSection);
+  /** Skin đang chờ dùng thử bằng Đá vì không có quảng cáo. */
+  const [trialOffer, setTrialOffer] = useState<string | null>(null);
+  const watching = useRef(false);
   const [pass, setPass] = useState(initialPass);
   const [wardrobe, setWardrobe] = useState<WardrobeTab | null>(initialWardrobe);
   const [buying, setBuying] = useState<string | null>(null);
@@ -96,17 +103,18 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   const [now, setNow] = useState(Date.now);
   const toastTimer = useRef(0);
   const stage = currentStage(save.bestWave, save.totalClears);
-  const flash = flashActive(save, now);
+  const flash = iap ? flashActive(save, now) : '';
+  const ticking = Boolean(flash) || boostSpeed(save, now) > 0 || supplyWait(save, now) > 0;
   const fx = useRewardFx();
   const paying = useRef(false);
   const demoRan = useRef(false);
 
-  // Đồng hồ chỉ chạy khi có ưu đãi đang đếm ngược.
+  // Đồng hồ chỉ chạy khi có thứ đang đếm ngược.
   useEffect(() => {
-    if (!flash) return;
+    if (!ticking) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [flash]);
+  }, [ticking]);
 
   function say(message: string) {
     setToast(message);
@@ -121,7 +129,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   const reduced = save.settings.reducedMotion;
 
   // Flash Deal bật đúng lúc chạm cột mốc.
-  const flashDue = !flash && refreshFlash(structuredClone(save), today, now);
+  const flashDue = iap && !flash && refreshFlash(structuredClone(save), today, now);
   useEffect(() => {
     if (flashDue) run((s) => refreshFlash(s, today, Date.now()));
   }, [flashDue]);
@@ -173,8 +181,9 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   }
 
   /** Giao hàng một gói đã thanh toán và ăn mừng. */
-  function deliver(sku: string, choice?: string): boolean {
-    const { result, items } = withLoot(run, (s: SaveData) => applyPurchase(s, sku, today, { now: Date.now(), rng: newRng(), choice }));
+  function deliver(payment: PurchaseResult, choice?: string): boolean {
+    const { sku } = payment;
+    const { result, items } = withLoot(run, (s: SaveData) => applyPaid(adapter, payment, s, today, { now: Date.now(), rng: newRng(), choice }));
     if (!result) return false;
     const bundle = getBundle(sku);
     // Combo mua lẻ phần còn thiếu vẫn trưng cả bộ.
@@ -187,14 +196,43 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   useEffect(() => {
     if (!fxDemo || demoRan.current) return;
     demoRan.current = true;
-    runFxDemo(fxDemo, { run, deliver, fx, today });
+    runFxDemo(fxDemo, { run, deliver: (sku) => deliver({ ok: true, sku, simulated: true }), fx, today });
   }, []);
 
   // Đồng hành trên đảo: 2 Thần Thoại cấp thẻ cao nhất, mặc đúng skin đang chọn.
   const allies = MYTHIC_UNITS.map((u) => u.id)
     .sort((a, b) => (save.cardLevels[b] ?? 0) - (save.cardLevels[a] ?? 0) || ALLY_ORDER.indexOf(a) - ALLY_ORDER.indexOf(b))
     .slice(0, 2).map((id) => loadout.mythic[id] ?? id);
-  const openShop = (next: ShopSection) => { setSection(next); setTab('shop'); setToast(''); };
+  const openShop = (next: ShopSection) => { setSection(!iap && next === 'packs' ? 'deals' : next); setTab('shop'); setToast(''); };
+
+  /** Xem một quảng cáo thưởng. Không có quảng cáo thì báo nhẹ và không cấp gì. */
+  async function rewarded(placement: AdPlacement, skip = false): Promise<boolean> {
+    if (watching.current) return false;
+    watching.current = true;
+    try {
+      const ad = await watchAd(adapter, placement, skip);
+      if (ad.reason === 'ad_unavailable') say(t('adUnavailable'));
+      return adPaid(ad);
+    } finally {
+      watching.current = false;
+    }
+  }
+
+  function startSkinTrial(id: string) {
+    if (run((s) => startTrial(s, id, today))) say(t('skin.trialToast'));
+  }
+
+  /** Bộ Đồ bằng Đá ở nơi không bán bằng tiền thật. */
+  function buyCombo(id: string) {
+    if (iap) { setBuying(id); return; }
+    const { result, items } = withLoot(run, (s: SaveData) => buyBundleWithGems(s, id));
+    if (result) celebrate(productName(id), [...getBundle(id)!.skins.map(skinLoot), ...items.filter((i) => i.kind !== 'skin')], { skins: getBundle(id)!.skins, bundleId: id });
+    else say(t('shop.notEnough'));
+  }
+
+  function unlock(id: GemUnlock) {
+    say(t(run((s) => unlockWithGems(s, id)) ? 'f2p.unlocked' : 'shop.notEnough'));
+  }
 
   const skinActions = {
     onEquip: (id: string) => { run((s) => equip(s, id, today)); say(t('skin.equippedToast')); },
@@ -205,11 +243,13 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
       else say(t('shop.notEnough'));
     },
     onTrial: async (id: string) => {
-      const ad = await watchAd(adapter, 'between_matches', hasNoAds(save) || freeTrial(save, id, today));
-      if (ad.rewarded && run((s) => startTrial(s, id, today))) say(t('skin.trialToast'));
+      const skip = hasNoAds(save) || freeTrial(save, id, today);
+      if (await rewarded('skin_trial', skip)) startSkinTrial(id);
+      // Không có SDK quảng cáo thì mời thử bằng ít Đá.
+      else if (!skip && !adapter.capabilities.rewardedAds) setTrialOffer(id);
     },
     onCombo: (id: string) => { run((s) => equipCombo(s, id, today)); say(t('skin.equippedToast')); },
-    onBuyCombo: setBuying,
+    onBuyCombo: buyCombo,
   };
 
   async function confirmPurchase(sku: string, choice?: string) {
@@ -218,8 +258,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
     if (paying.current) return;
     paying.current = true;
     try {
-      const result = await adapter.purchase(sku);
-      if (result.ok) deliver(sku, choice);
+      deliver(await adapter.purchase(sku), choice);
     } finally {
       paying.current = false;
     }
@@ -228,7 +267,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   const vipDot = anyPerkClaimable(save, today) || anyPatronClaimable(save);
   const shopDots: ShopSection[] = [
     ...(flash ? ['deals' as const] : []),
-    ...(piggyFull(save) ? ['packs' as const] : []),
+    ...(iap && piggyFull(save) ? ['packs' as const] : []),
     ...(vipDot || anyPassClaimable(save) ? ['perks' as const] : []),
   ];
   const gachaDef = GACHA.find((g) => g.id === gacha);
@@ -317,7 +356,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
       {tab === 'shop' && (
         <ShopTab section={section} onSection={setSection} dots={shopDots} save={save} today={today} reduced={reduced} run={run} say={say}
           onBuySku={setBuying} onWardrobe={() => setWardrobe('combo')} onPass={() => setPass(true)} actions={skinActions}
-          onGacha={setGacha} onFund={() => setPopup('fund')} now={now} earn={earn} />
+          onGacha={setGacha} onFund={() => setPopup('fund')} now={now} earn={earn} rewarded={rewarded} onUnlock={unlock} />
       )}
       {tab === 'cards' && <CardsTab save={save} onPick={setCard} view={cardView} onView={setCardView} run={run} say={say} />}
       {tab === 'forge' && <ForgeTab save={save} onPick={setCard} />}
@@ -351,14 +390,17 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
           // Giữ số trên TopBar tới khi bánh dừng.
           return result && { ...result, hold: fx.hold(items) };
         }}
-          onBuy={() => { setPopup(null); setSection('packs'); setTab('shop'); }} />
+          onBuy={() => {
+            if (iap) { setPopup(null); openShop('packs'); } else run(buySpin);
+          }} />
       )}
       {popup === 'vault' && (
         <VaultModal save={save} today={today} focus={vaultFocus} onClose={() => setPopup(null)} onBreak={setBuying}
+          onAdBreak={(source) => { void rewarded('break_piggy').then((ok) => { if (ok) earn(source, (s) => breakPiggyByAd(s, newRng())); }); }}
           onWeekly={(source) => { earn(source, (s) => claimPiggyWeekly(s, today)); }} onOpen={setOpening} />
       )}
       {popup === 'fund' && (
-        <FundModal save={save} onClose={() => setPopup(null)} onBuy={() => setBuying('wave_fund')}
+        <FundModal save={save} onClose={() => setPopup(null)} onBuy={() => setBuying('wave_fund')} onUnlock={unlock}
           onClaim={(source, only) => { earn(source, (s) => claimFund(s, only)); }} />
       )}
       {popup === 'event' && <EventModal save={save} today={today} onClose={() => setPopup(null)} onPlay={() => onSortie(true)} />}
@@ -375,8 +417,24 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
           onReset={() => run(resetDefaultSkins)} onRandom={() => run((s) => randomizeEquipped(s, newRng(), today))} />
       )}
       {pass && (
-        <PassModal save={save} onClose={() => setPass(false)} onBuy={setBuying}
+        <PassModal save={save} onClose={() => setPass(false)} onBuy={setBuying} onUnlock={unlock}
           onClaim={(source, only) => { earn(source, (s) => claimPass(s, newRng(), only)); }} />
+      )}
+      {trialOffer && !canUse(save, trialOffer, today) && (
+        <Dialog title={t('trial.gemTitle')} onClose={() => setTrialOffer(null)} className="trial-offer">
+          <p className="note">{skinName(trialOffer)}</p>
+          <button className="btn gold wide" disabled={save.gems < TRIAL_GEMS} onClick={() => {
+            const id = trialOffer;
+            setTrialOffer(null);
+            if (run((s) => {
+              if (s.gems < TRIAL_GEMS || !startTrial(s, id, today)) return false;
+              s.gems -= TRIAL_GEMS;
+              return true;
+            })) say(t('skin.trialToast'));
+          }}>
+            {t('trial.gemConfirm')}<span className="price"><GameIcon name="stone" size={18} />{TRIAL_GEMS}</span>
+          </button>
+        </Dialog>
       )}
       {buying && <PurchaseModal save={save} sku={buying} onClose={() => setBuying(null)} onConfirm={(choice) => void confirmPurchase(buying, choice)} />}
     </div>

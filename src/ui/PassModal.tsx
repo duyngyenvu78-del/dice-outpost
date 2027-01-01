@@ -1,11 +1,14 @@
 // Vé Mùa Đồng Hồ: 30 mốc (+10 bản Cao Cấp), nhánh Miễn Phí + Nhánh Vàng, Nhận Tất Cả.
+import { adapter } from '../adapters/platform.ts';
 import { GameIcon } from '../components/Icon.tsx';
 import {
-  PASS_STEP, anyPassClaimable, canClaimPass, getProduct, hasPass, hasPassPlus, passKey, passMax, passReward, passTier, type PassReward, type ShopSave,
+  PASS_STEP, anyPassClaimable, canClaimPass, hasPass, hasPassPlus, passKey, passMax, passReward, passTier, type PassReward, type ShopSave,
 } from '../game/shop.ts';
 import { t } from '../i18n/index.ts';
 import { Dialog } from './Dialog.tsx';
-import { SkinThumb, money, skinName } from './SkinCards.tsx';
+import { SkinThumb, skinName } from './SkinCards.tsx';
+import { GemUnlockButton } from '../screens/tabs/ShopFree.tsx';
+import type { GemUnlock } from '../game/f2p.ts';
 import { KeyIcon, SpinIcon } from '../art/MetaIcons.tsx';
 import { KEY_TIERS } from '../game/meta.ts';
 
@@ -13,6 +16,7 @@ interface Props {
   save: ShopSave;
   onClaim: (source: Element, only?: { tier: number; gold: boolean }) => void;
   onBuy: (sku: string) => void;
+  onUnlock: (id: GemUnlock) => void;
   onClose: () => void;
 }
 
@@ -24,10 +28,13 @@ function Reward({ reward }: { reward: PassReward }) {
   return <><GameIcon name={reward.gems ? 'stone' : 'coin'} size={30} /><b>+{reward.gems ?? reward.coins}</b></>;
 }
 
-export function PassModal({ save, onClaim, onBuy, onClose }: Props) {
+export function PassModal({ save, onClaim, onBuy, onUnlock, onClose }: Props) {
   const tier = passTier(save);
   const max = passMax(save);
   const gold = hasPass(save);
+  const iap = adapter.capabilities.iap;
+  const passPrice = iap ? adapter.getProductPrice('dice_pass')?.label : undefined;
+  const plusPrice = iap ? adapter.getProductPrice('dice_pass_plus')?.label : undefined;
   const cell = (n: number, isGold: boolean) => {
     const claimed = save.passClaimed.includes(passKey(n, isGold));
     const ready = canClaimPass(save, n, isGold);
@@ -57,8 +64,9 @@ export function PassModal({ save, onClaim, onBuy, onClose }: Props) {
       </ol>
       <div className="pass-foot">
         <button className="btn teal wide" disabled={!anyPassClaimable(save)} onClick={(e) => onClaim(e.currentTarget)}>{t('pass.claimAll')}</button>
-        {!gold && <button className="btn gold wide" onClick={() => onBuy('dice_pass')}>{t('pass.unlock', { price: money(getProduct('dice_pass')!.price) })}</button>}
-        {!hasPassPlus(save) && <button className="btn wide plus-buy" onClick={() => onBuy('dice_pass_plus')}>{t('sku.dice_pass_plus')} · {money(getProduct('dice_pass_plus')!.price)}</button>}
+        {!gold && passPrice && <button className="btn gold wide" onClick={() => onBuy('dice_pass')}>{t('pass.unlock', { price: passPrice })}</button>}
+        {!hasPassPlus(save) && plusPrice && <button className="btn wide plus-buy" onClick={() => onBuy('dice_pass_plus')}>{t('sku.dice_pass_plus')} · {plusPrice}</button>}
+        {!iap && !gold && <GemUnlockButton save={save} id="dice_pass" onUnlock={onUnlock} label="pass.unlockGems" />}
       </div>
     </Dialog>
   );

@@ -1,4 +1,5 @@
 // Chọn tốc độ ×1/×2/×3; mức chưa mở bấm vào thì gợi ý đúng gói mở khóa.
+import { adapter } from '../adapters/platform.ts';
 import { useState } from 'react';
 import { t } from '../i18n/index.ts';
 import { GameIcon } from './Icon.tsx';
@@ -22,7 +23,7 @@ export function SpeedPicker({ speed, allowed, onSpeed }: Props) {
           </button>
         );
       })}
-      {locked && <p className="speed-hint" role="status">{t(locked === 2 ? 'speed.need2' : 'speed.need3')}</p>}
+      {locked && <p className="speed-hint" role="status">{t(!adapter.capabilities.iap ? 'speed.needBoost' : locked === 2 ? 'speed.need2' : 'speed.need3')}</p>}
     </div>
   );
 }

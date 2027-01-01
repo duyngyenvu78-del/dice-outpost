@@ -10,7 +10,8 @@ export type FxDemo = (typeof FX_DEMOS)[number];
 
 interface Tools {
   run: <T>(change: (save: SaveData) => T) => T;
-  deliver: (sku: string) => boolean;
+  /** Qua đúng cửa chặn mua hàng: bản không bán được thì không làm gì. */
+  deliver: (sku: string) => unknown;
   fx: RewardFx;
   today: string;
 }

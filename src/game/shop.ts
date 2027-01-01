@@ -185,6 +185,10 @@ export interface ShopSave extends MetaSave, WheelSave, PiggySave, FundSave {
   flash: { id: string; until: number };
   flashSeen: string[];
   mythicForged: boolean;
+  /** Lượt Tiếp Tế Quảng Cáo trong ngày; `readyAt` = lúc hết hồi (ms). */
+  supply: { day: string; counts: Record<string, number>; readyAt: number };
+  /** Tăng Tốc Phiên đang mượn; speed 2/3, `until` = ms. */
+  boost: { speed: 2 | 3; until: number };
   /** Số rương/chìa cũ vừa đổi thành Chìa Ấn, chờ báo 1 lần. */
   notice: number;
 }
@@ -200,7 +204,7 @@ export const emptyShop = (): Omit<ShopSave, MetaOnly | 'bestWave' | 'totalClears
   passXp: 0, passClaimed: [], pityLegend: 0, pityMythic: 0, market: { day: '', refresh: 0, bought: [] }, collectorClaimed: [],
   keys: { stone: 0, jade: 0, royal: 0 }, spins: 0, relicLevels: {}, relicShards: {}, equippedRelics: [],
   luck: 0, piggy: { gems: 0, coins: 0 }, piggyWeek: '', fundClaimed: [], bestStreak: 0, winStreak: 0, streakHeld: 0,
-  eventWeek: '', eventClaimed: [], flash: { id: '', until: 0 }, flashSeen: [], mythicForged: false, notice: 0,
+  eventWeek: '', eventClaimed: [], supply: { day: '', counts: {}, readyAt: 0 }, boost: { speed: 2, until: 0 }, flash: { id: '', until: 0 }, flashSeen: [], mythicForged: false, notice: 0,
 });
 
 export function addDays(day: string, n: number): string {
@@ -654,6 +658,21 @@ export function applyPurchase(save: ShopSave, sku: string, today: string, option
   if (!save.purchases.includes(sku)) save.purchases = [...save.purchases, sku];
   save.perkPoints += Math.round(paid / 1000);
   return true;
+}
+
+/** Khôi phục quyền sở hữu gói mua 1 lần và Bộ Đồ; không phát lại Đá/Xu/Vé. Gói có hạn cần cửa hàng trả ngày hết hạn. */
+export function restoreEntitlements(save: ShopSave, skus: readonly string[]): number {
+  let restored = 0;
+  for (const sku of skus) {
+    const bundle = getBundle(sku);
+    if ((!bundle && !getProduct(sku)?.once) || save.purchases.includes(sku)) continue;
+    save.purchases = [...save.purchases, sku];
+    for (const id of bundle?.skins ?? []) own(save, id);
+    if (sku === 'lifetime_charter') own(save, 'frame_charter');
+    if (sku === 'dice_pass_plus') own(save, 'frame_season');
+    restored += 1;
+  }
+  return restored;
 }
 
 export const KEY_PRICE_GEMS = 80;

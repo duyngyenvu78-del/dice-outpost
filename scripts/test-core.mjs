@@ -23,7 +23,10 @@ import * as fund from '../src/game/fund.ts';
 import * as relics from '../src/game/relics.ts';
 import * as events from '../src/game/events.ts';
 import { WEB_SKUS, createWebPreviewAdapter } from '../src/adapters/webPreview.ts';
-import { watchAd } from '../src/adapters/index.ts';
+import { createHtml5PortalAdapter } from '../src/adapters/html5Portal.ts';
+import { createAndroidPlayAdapter } from '../src/adapters/androidPlay.ts';
+import { applyPaid, applyRestore, watchAd } from '../src/ui/purchase.ts';
+import * as f2p from '../src/game/f2p.ts';
 import { UNIT_ROLE, claimGift, currentStage, stageStatus } from '../src/meta/progress.ts';
 
 const game = (seed = 1) => sim.createGame({ seed, aiEnabled: false });
@@ -421,7 +424,7 @@ test('storage: mặc định sạch, migration an toàn với dữ liệu hỏng
   assert.equal(old.bestWave, 12);
   assert.deepEqual(old.settings, { sound: false, music: true, vibration: true, speed: 3, reducedMotion: false, languageOverride: null });
   assert.equal(old.version, '0.1.0');
-  assert.equal(old.schema, 6);
+  assert.equal(old.schema, 7);
 });
 
 test('storage: ?debug / ?play / ?seed không ghi đè save; save bản mới hơn được giữ', () => {
@@ -803,7 +806,7 @@ test('Thần Thoại & khung: mặc riêng từng Thần Thoại, dùng thử, p
 test('storage v5: save v4 giữ nguyên đồ đang mặc, thêm 2 ô mới; dữ liệu Thần Thoại sai bị loại', () => {
   const v4 = { schema: 4, gems: 7, skins: ['dice_cobalt', 'pip_sailor'], equippedDiceSkin: 'dice_cobalt', equippedMascotSkin: 'pip_sailor', collectorClaimed: [6, 14] };
   const old = migrate(v4);
-  assert.deepEqual([old.schema, old.gems, old.equippedDiceSkin, old.equippedMascotSkin, old.equippedFrameSkin], [6, 7, 'dice_cobalt', 'pip_sailor', 'frame_sandstone']);
+  assert.deepEqual([old.schema, old.gems, old.equippedDiceSkin, old.equippedMascotSkin, old.equippedFrameSkin], [7, 7, 'dice_cobalt', 'pip_sailor', 'frame_sandstone']);
   assert.deepEqual([old.equippedMythicSkin, old.collectorClaimed], [{}, [6, 14]]);
   const bad = migrate({ equippedMythicSkin: { myth_tempest_rook: 'myth_glacier_king_aurora', myth_glacier_king: 'dice_cobalt', x: 'myth_dice_sovereign_dragon' }, equippedFrameSkin: 'dice_ivory' });
   assert.deepEqual([bad.equippedMythicSkin, bad.equippedFrameSkin], [{}, 'frame_sandstone']);
@@ -1443,4 +1446,150 @@ test('loot: Bùa mới mở tính đủ mảnh; chia hạt bay không hụt số
   addRelicShards(save, 'relic_ivory_crown', 4);
   assert.deepEqual(loot.diffLoot(before, save).map((i) => [i.kind, i.amount]), [['relic', 4]]);
   for (const [total, parts] of [[900, 8], [3, 3], [7, 5]]) assert.equal(loot.split(total, parts).reduce((a, b) => a + b, 0), total);
+});
+
+// ---- Khóa mua hàng theo bản build (portal | preview | android) ----
+
+const ALL_SKUS = shop.PRODUCTS.map((p) => p.sku);
+const snapshot = (save) => JSON.stringify(save);
+
+test('portal: purchase LUÔN fail-closed với mọi SKU, không có giá, không khôi phục', async () => {
+  const adapter = createHtml5PortalAdapter({});
+  assert.deepEqual([adapter.capabilities.iap, adapter.capabilities.isMockIap], [false, false]);
+  for (const sku of [...ALL_SKUS, 'free_money', '']) {
+    const result = await adapter.purchase(sku);
+    assert.deepEqual([result.ok, result.reason], [false, 'iap_disabled'], sku);
+    assert.equal(adapter.getProductPrice(sku), null, sku);
+  }
+  assert.deepEqual(await adapter.restorePurchases(), []);
+});
+
+test('portal: không SDK / SDK lỗi / xem dở thì không có thưởng; đủ SDK mới có', async () => {
+  const ask = (host) => createHtml5PortalAdapter(host).showRewarded('supply_gems');
+  assert.deepEqual(await ask({}), { ok: false, rewarded: false, reason: 'ad_unavailable' });
+  const crazy = (requestAd) => ({ CrazyGames: { SDK: { ad: { requestAd } } } });
+  assert.equal((await ask(crazy((_t, c) => c.adError('no fill')))).rewarded, false);
+  assert.equal((await ask(crazy(() => { throw new Error('chưa init'); }))).rewarded, false);
+  assert.equal((await ask(crazy((_t, c) => c.adFinished()))).rewarded, true);
+  assert.equal((await ask({ PokiSDK: { rewardedBreak: async () => false } })).rewarded, false);
+  assert.equal((await ask({ PokiSDK: { rewardedBreak: () => Promise.reject(new Error('x')) } })).rewarded, false);
+  assert.equal((await ask({ PokiSDK: { rewardedBreak: async () => true } })).rewarded, true);
+});
+
+test('android: chưa có bridge thì mọi SKU ok:false, không giá, không quảng cáo', async () => {
+  const adapter = createAndroidPlayAdapter(() => undefined);
+  assert.equal(adapter.capabilities.iap, false);
+  for (const sku of ALL_SKUS) {
+    const result = await adapter.purchase(sku);
+    assert.deepEqual([result.ok, result.reason], [false, 'store_unavailable'], sku);
+    assert.equal(adapter.getProductPrice(sku), null);
+  }
+  assert.equal((await adapter.showRewarded('revive')).rewarded, false);
+  assert.deepEqual(await adapter.restorePurchases(), []);
+});
+
+test('android: bridge hủy hoặc ném lỗi vẫn đóng; bridge xác nhận mới giao hàng', async () => {
+  const make = (purchase) => createAndroidPlayAdapter(() => ({ purchase }));
+  assert.equal((await make(async () => ({ ok: false })).purchase('gems_s')).ok, false);
+  assert.equal((await make(async () => ({ ok: 'yes' })).purchase('gems_s')).ok, false);
+  assert.equal((await make(() => Promise.reject(new Error('x'))).purchase('gems_s')).ok, false);
+  const adapter = make(async () => ({ ok: true }));
+  const save = defaultSave();
+  assert.equal(applyPaid(adapter, await adapter.purchase('gems_s'), save, DAY), true);
+  assert.equal(save.gems, 240);
+});
+
+test('cửa chặn: iap === false thì không cộng gì, kể cả khi bịa kết quả ok:true từ code', () => {
+  for (const adapter of [createHtml5PortalAdapter({}), createAndroidPlayAdapter(() => undefined)]) {
+    for (const sku of ALL_SKUS) {
+      const save = rich();
+      const before = snapshot(save);
+      assert.equal(applyPaid(adapter, { ok: true, sku, simulated: false }, save, DAY, { choice: 'magma_anvil' }), false, sku);
+      assert.equal(snapshot(save), before, sku);
+    }
+    assert.equal(applyRestore(adapter, defaultSave(), ALL_SKUS), 0);
+  }
+  // ok:false trên bản bán được cũng không cộng.
+  const save = defaultSave();
+  assert.equal(applyPaid(createWebPreviewAdapter(() => {}), { ok: false, sku: 'gems_s', simulated: true }, save, DAY), false);
+  assert.equal(save.gems, 0);
+});
+
+test('khôi phục: trả quyền sở hữu, không phát lại tiền, không nhân đôi', () => {
+  const save = defaultSave();
+  const skus = ['bundle_frost', 'lifetime_charter', 'gems_xl', 'monthly_vip', 'la_lung'];
+  assert.equal(applyRestore(createWebPreviewAdapter(() => {}), save, skus), 2);
+  assert.ok(shop.isComboFullyOwned(save, 'bundle_frost') && shop.owns(save, 'frame_charter'));
+  assert.deepEqual([save.gems, save.coins, save.monthlyUntil], [0, 0, '']);
+  assert.equal(shop.restoreEntitlements(save, skus), 0);
+});
+
+test('Bộ Đồ bằng Đá: trừ trùng đúng, không âm, không NaN, đủ rồi thì thôi', () => {
+  for (const bundle of shop.BUNDLES) {
+    const save = defaultSave();
+    const full = f2p.bundleGemPrice(save, bundle.id);
+    assert.ok(Number.isInteger(full) && full > 0, bundle.id);
+    save.gems = full - 1;
+    assert.equal(f2p.buyBundleWithGems(save, bundle.id), false);
+    assert.equal(save.gems, full - 1);
+    save.skins = [bundle.skins[0]];
+    const rest = f2p.bundleGemPrice(save, bundle.id);
+    assert.ok(rest < full && rest > 0, bundle.id);
+    save.gems = rest;
+    assert.equal(f2p.buyBundleWithGems(save, bundle.id), true);
+    assert.deepEqual([save.gems, save.keys.jade], [0, bundle.keys]);
+    assert.equal(new Set(save.skins).size, save.skins.length);
+    assert.ok(shop.equipCombo(save, bundle.id, DAY), 'mặc cả bộ');
+    assert.equal(f2p.bundleGemPrice(save, bundle.id), 0);
+    assert.equal(f2p.buyBundleWithGems(save, bundle.id), false);
+  }
+  assert.equal(f2p.bundleGemPrice(defaultSave(), 'khong_co'), 0);
+});
+
+test('Vé Mùa & Quỹ mở bằng Đá: một lần, thiếu Đá không mở, nâng Cao Cấp chỉ bù chênh', () => {
+  const save = defaultSave();
+  assert.equal(f2p.unlockWithGems(save, 'dice_pass'), false);
+  save.gems = 10_000;
+  assert.equal(f2p.unlockWithGems(save, 'dice_pass'), true);
+  assert.equal(f2p.unlockWithGems(save, 'dice_pass'), false);
+  assert.equal(f2p.unlockPrice(save, 'dice_pass_plus'), f2p.PLUS_UPGRADE_GEMS);
+  assert.equal(f2p.unlockWithGems(save, 'dice_pass_plus'), true);
+  assert.ok(shop.owns(save, 'frame_season'));
+  assert.equal(f2p.unlockWithGems(save, 'wave_fund'), true);
+  assert.equal(save.gems, 10_000 - f2p.GEM_UNLOCKS.dice_pass_plus - f2p.GEM_UNLOCKS.wave_fund);
+});
+
+test('Tiếp Tế Quảng Cáo: đúng quà, giới hạn ngày, hồi 60s, vặn lùi ngày không làm mới', () => {
+  const save = defaultSave();
+  let now = 1_000_000;
+  assert.deepEqual(f2p.claimSupply(save, 'gems', DAY, now).gems, 50);
+  assert.equal(f2p.claimSupply(save, 'coins', DAY, now + 1000), null);
+  for (let i = 0; i < 5; i++) f2p.claimSupply(save, 'gems', DAY, (now += f2p.SUPPLY_COOLDOWN_MS));
+  assert.deepEqual([save.gems, f2p.supplyLeft(save, 'gems', DAY)], [150, 0]);
+  assert.equal(f2p.supplyLeft(save, 'gems', '2026-12-31'), 0);
+  assert.equal(f2p.supplyLeft(save, 'gems', '2027-01-02'), 3);
+  f2p.claimSupply(save, 'key', '2027-01-02', (now += f2p.SUPPLY_COOLDOWN_MS));
+  f2p.claimSupply(save, 'coins', '2027-01-02', (now += f2p.SUPPLY_COOLDOWN_MS));
+  assert.deepEqual([save.keys.jade, save.coins], [1, 200]);
+});
+
+test('Tăng Tốc Phiên: 20 phút, trả Đá hoặc quảng cáo, hết hạn hoặc vặn giờ thì tắt', () => {
+  const save = defaultSave();
+  assert.equal(f2p.startBoost(save, 2, 0, false), false);
+  save.gems = 100;
+  assert.equal(f2p.startBoost(save, 3, 5000, false), true);
+  assert.equal(save.gems, 70);
+  assert.deepEqual(f2p.boostedSpeeds(save, [1], 6000), [1, 2, 3]);
+  assert.equal(f2p.startBoost(save, 2, 6000, true), false);
+  assert.deepEqual(f2p.boostedSpeeds(save, [1], 5000 + f2p.BOOST_MS), [1]);
+  assert.equal(f2p.boostSpeed(save, 0), 0);
+  assert.equal(migrate({ ...save, boost: 'hỏng', supply: 7 }).boost.until, 0);
+});
+
+test('VITE_PLATFORM: build không khai env là portal, không đọc URL', () => {
+  const config = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8');
+  assert.match(config, /command === 'serve' \? 'preview' : 'portal'/);
+  const platform = readFileSync(new URL('../src/adapters/platform.ts', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(platform, /location|URLSearchParams|localStorage/);
+  for (const locale of LOCALE_IDS) assert.equal(dict[locale]['shop.sandbox'], undefined);
 });

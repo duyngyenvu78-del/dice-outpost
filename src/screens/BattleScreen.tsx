@@ -1,6 +1,7 @@
 // Màn chiến đấu: vòng lặp game, thao tác chuột/cảm ứng, HUD và 2 cánh tiện ích PC.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { createPlatformAdapter, watchAd } from '../adapters/index.ts';
+import { adapter } from '../adapters/platform.ts';
+import { adPaid, watchAd } from '../ui/purchase.ts';
 import type { Loadout, Perks } from '../game/shop.ts';
 import { ActionBar, Inspector, TopBar } from '../components/BattleHud.tsx';
 import { GameIcon, UnitIcon } from '../components/Icon.tsx';
@@ -22,9 +23,8 @@ import { getUnit } from '../game/units.ts';
 import { BattleRenderer, type RenderUi } from '../render/battleCanvas.ts';
 import { t } from '../i18n/index.ts';
 
-const adapter = createPlatformAdapter();
 const params = new URLSearchParams(window.location.search);
-const DEBUG = params.has('debug');
+const DEBUG = adapter.capabilities.isMockIap && params.has('debug');
 
 function newSeed(): number {
   const fromUrl = Number(params.get('seed'));
@@ -155,10 +155,13 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
     setSettlement(settlementRef.current);
   }
 
+  const adFailed = (reason?: string) => { if (reason === 'ad_unavailable') say(t('adUnavailable')); };
+
   async function triple() {
     const held = settlementRef.current;
     const ad = await watchAd(adapter, 'match_x3_coins', kitRef.current.perks.noAds);
-    if (!ad.rewarded || !held || held !== settlementRef.current) return 0;
+    if (!adPaid(ad)) adFailed(ad.reason);
+    if (!adPaid(ad) || !held || held !== settlementRef.current) return 0;
     const next = onTriple(held);
     settlementRef.current = next;
     setSettlement(next);
@@ -304,7 +307,8 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
   async function revive() {
     const target = stateRef.current;
     const ad = await watchAd(adapter, 'revive_knockback', kitRef.current.perks.noAds);
-    if (!ad.rewarded || target !== stateRef.current) return;
+    if (!adPaid(ad)) adFailed(ad.reason);
+    if (!adPaid(ad) || target !== stateRef.current) return;
     if (sim.reviveKnockback(target).ok) revived.current = true;
     else say(t('battle.reviveUsed'));
     publish(sim.drainEvents(target));

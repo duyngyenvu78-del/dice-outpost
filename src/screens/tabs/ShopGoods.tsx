@@ -1,4 +1,5 @@
 // Mục Ưu Đãi, Gói Nạp, Cổ Vật, Tiền Tệ (kèm Chợ Ngày và Rương Đá Phép).
+import { adapter } from '../../adapters/platform.ts';
 import { useEffect, useState } from 'react';
 import { Chest } from '../../art/Chest.tsx';
 import { GameIcon } from '../../components/Icon.tsx';
@@ -14,7 +15,7 @@ import { t } from '../../i18n/index.ts';
 import { GIFT, claimGift, formatCountdown } from '../../meta/progress.ts';
 import { PackContents } from '../../ui/PackContents.tsx';
 import { relicName } from '../../ui/Rewards.tsx';
-import { money } from '../../ui/SkinCards.tsx';
+import { AdSupply, SpeedBoost } from './ShopFree.tsx';
 import { productName } from '../../ui/PurchaseModal.tsx';
 import { ShardIcon, unitName } from '../../ui/Rewards.tsx';
 import type { SaveData } from '../../storage.ts';
@@ -24,6 +25,9 @@ function PackCard({ sku, save, today, now, onBuy, note, className = '' }: {
   sku: string; onBuy: (sku: string) => void; note?: string; className?: string;
 } & Pick<ShopProps, 'save' | 'today' | 'now'>) {
   const p = getProduct(sku)!;
+  const price = adapter.getProductPrice(sku);
+  // Không bán được (bản cổng, cửa hàng chưa sẵn sàng) thì không bày thẻ.
+  if (!adapter.capabilities.iap || !price) return null;
   const open = canPurchase(save, sku, today, now);
   const bought = Boolean(p.once) && save.purchases.includes(sku);
   return (
@@ -33,7 +37,7 @@ function PackCard({ sku, save, today, now, onBuy, note, className = '' }: {
       <PackContents save={save} sku={sku} />
       {note && !open && !bought && <small className="pack-note">{note}</small>}
       <button className="btn gold wide buy" disabled={!open} onClick={() => onBuy(sku)}>
-        {bought ? t('pack.bought') : t('shop.buyFor', { price: money(p.price) })}
+        {bought ? t('pack.bought') : t('shop.buyFor', { price: price.label })}
       </button>
     </section>
   );
@@ -41,7 +45,8 @@ function PackCard({ sku, save, today, now, onBuy, note, className = '' }: {
 
 const STARTERS = ['starter_1', 'starter_2', 'starter_3'];
 
-export function DealsView({ save, today, now, earn, onBuySku }: ShopProps) {
+export function DealsView(props: ShopProps) {
+  const { save, today, now, earn, onBuySku } = props;
   const claimed = save.dailyGiftDay >= today;
   const flash = flashActive(save, now);
   // Gói Khởi Đầu mở tuần tự: chỉ hiện bậc đang bán.
@@ -56,6 +61,7 @@ export function DealsView({ save, today, now, earn, onBuySku }: ShopProps) {
         </>
       )}
       <i className="awning" />
+      {!adapter.capabilities.iap && <><AdSupply {...props} /><SpeedBoost {...props} /></>}
       <section className="frame offer">
         <GameIcon name="gift" size={64} />
         <h2>{t('shop.gift')}</h2>
@@ -100,7 +106,7 @@ export function RelicShopView({ save, today, now, onBuySku }: ShopProps) {
   return (
     <>
       <PackCard sku="relic_bundle" {...card} />
-      <PackCard sku="starter_3" {...card} note={t('pack.needPrev')} />
+      {adapter.capabilities.iap && <PackCard sku="starter_3" {...card} note={t('pack.needPrev')} />}
       <ul className="felt relic-wall">
         {RELICS.map((r) => (
           <li key={r.id} className={save.relicLevels[r.id] ? '' : 'unowned'}>
@@ -191,16 +197,16 @@ export function CurrencyView(props: ShopProps) {
   const trade = (source: Element, change: (s: SaveData) => boolean) => { if (earn(source, change) === false) say(t('shop.notEnough')); };
   return (
     <>
-      <div className="gem-grid">
-        {PRODUCTS.filter((p) => p.sku.startsWith('gems_')).map((p) => (
+      {adapter.capabilities.iap && <div className="gem-grid">
+        {adapter.capabilities.iap && PRODUCTS.filter((p) => p.sku.startsWith('gems_') && adapter.getProductPrice(p.sku)).map((p) => (
           <section key={p.sku} className="frame offer" data-sku={p.sku}>
             {firstBuyDoubles(save, p.sku) && <span className="ribbon2">{t('shop.double')}</span>}
             <GameIcon name="stone" size={48} />
             <h2>+{p.gems}</h2>
-            <button className="btn gold wide buy" onClick={() => onBuySku(p.sku)}>{money(p.price)}</button>
+            <button className="btn gold wide buy" onClick={() => onBuySku(p.sku)}>{adapter.getProductPrice(p.sku)!.label}</button>
           </section>
         ))}
-      </div>
+      </div>}
       <section className="frame offer">
         <h2>{t('shop.exchange')}</h2>
         {COIN_TRADES.map((deal, i) => (

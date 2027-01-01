@@ -1,27 +1,28 @@
 // Kho Tiền Đồn: Ống Xúc Xắc Tiết Kiệm + Kho Ấn Tức Thì (bấm là mở, không đếm giờ).
+import { adapter } from '../adapters/platform.ts';
 import { useEffect, useRef } from 'react';
 import { Chest } from '../art/Chest.tsx';
 import { KeyIcon, PiggyStation, SpinIcon } from '../art/MetaIcons.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import { KEY_TIERS, type ChestTier } from '../game/meta.ts';
 import { PIGGY_CAP, canPiggyWeekly, piggyContents, piggyFill, piggyFull } from '../game/outpost.ts';
-import { getProduct } from '../game/shop.ts';
 import { t } from '../i18n/index.ts';
 import type { SaveData } from '../storage.ts';
 import { Dialog } from './Dialog.tsx';
-import { money } from './SkinCards.tsx';
 
 interface Props {
   save: SaveData;
   today: string;
   focus: 'piggy' | 'keys';
   onBreak: (sku: string) => void;
+  /** Đập ống Bạc bằng quảng cáo (nơi không bán bằng tiền thật). */
+  onAdBreak: (source: Element) => void;
   onWeekly: (source: Element) => void;
   onOpen: (tier: ChestTier) => void;
   onClose: () => void;
 }
 
-export function VaultModal({ save, today, focus, onBreak, onWeekly, onOpen, onClose }: Props) {
+export function VaultModal({ save, today, focus, onBreak, onAdBreak, onWeekly, onOpen, onClose }: Props) {
   const fill = piggyFill(save);
   const full = piggyFull(save);
   const keys = useRef<HTMLElement>(null);
@@ -37,7 +38,13 @@ export function VaultModal({ save, today, focus, onBreak, onWeekly, onOpen, onCl
           <span><GameIcon name="coin" size={22} />{save.piggy.coins}</span>
         </p>
         <small>{t('vault.piggyHow')}</small>
-        <div className="break-row">
+        {!adapter.capabilities.iap && (
+          <button className="btn gold wide ad-break" disabled={!full} onClick={(e) => onAdBreak(e.currentTarget)}>
+            <GameIcon name="video" size={18} />{t('piggy.adBreak')}
+            <span className="price"><GameIcon name="stone" size={16} />{piggyContents(save, false).gems}<GameIcon name="coin" size={16} />{piggyContents(save, false).coins}</span>
+          </button>
+        )}
+        {adapter.capabilities.iap && <div className="break-row">
           {(['piggy_silver', 'piggy_royal'] as const).map((sku) => {
             const royal = sku === 'piggy_royal';
             const got = piggyContents(save, royal);
@@ -45,11 +52,11 @@ export function VaultModal({ save, today, focus, onBreak, onWeekly, onOpen, onCl
               <button key={sku} data-sku={sku} className={`btn ${royal ? 'gold' : ''}`} disabled={!full} onClick={() => onBreak(sku)}>
                 <span>{t(royal ? 'vault.breakRoyal' : 'vault.breakSilver')}</span>
                 <small><GameIcon name="stone" size={14} />{got.gems}<GameIcon name="coin" size={14} />{got.coins}{royal && <KeyIcon tier="royal" size={16} />}</small>
-                <b>{money(getProduct(sku)!.price)}</b>
+                <b>{adapter.getProductPrice(sku)?.label}</b>
               </button>
             );
           })}
-        </div>
+        </div>}
         {!full && <small>{t('vault.needFull')}</small>}
         <button className="btn teal wide weekly" disabled={!canPiggyWeekly(save, today)} onClick={(e) => onWeekly(e.currentTarget)}>
           {t('vault.weekly')}<span className="price"><SpinIcon size={18} />+1</span>

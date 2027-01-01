@@ -1,25 +1,28 @@
 // Quỹ Tiền Đồn: nhánh Miễn Phí song song Quỹ Hoàng Gia.
+import { adapter } from '../adapters/platform.ts';
 import { useEffect, useRef } from 'react';
 import { GameIcon } from '../components/Icon.tsx';
 import { FUND_SKU, anyFundClaimable, canClaimFund, fundKey, fundProgress, fundSteps, hasFund, type FundStep } from '../game/fund.ts';
-import { getProduct } from '../game/shop.ts';
+import { GemUnlockButton } from '../screens/tabs/ShopFree.tsx';
+import type { GemUnlock } from '../game/f2p.ts';
 import { t } from '../i18n/index.ts';
 import type { SaveData } from '../storage.ts';
 import { Dialog } from './Dialog.tsx';
 import { RewardChips } from './Rewards.tsx';
-import { money } from './SkinCards.tsx';
 
 interface Props {
   save: SaveData;
   onClaim: (source: Element, only?: { id: string; paid: boolean }) => void;
   onBuy: () => void;
+  onUnlock: (id: GemUnlock) => void;
   onClose: () => void;
 }
 
 const label = (s: FundStep) => t(`fund.${s.kind}`, { n: s.target });
 
-export function FundModal({ save, onClaim, onBuy, onClose }: Props) {
+export function FundModal({ save, onClaim, onBuy, onUnlock, onClose }: Props) {
   const royal = hasFund(save);
+  const price = adapter.capabilities.iap ? adapter.getProductPrice(FUND_SKU)?.label : undefined;
   const steps = fundSteps(save);
   const list = useRef<HTMLOListElement>(null);
   // Mở ra là thấy ngay mốc đầu tiên còn nhận được.
@@ -56,7 +59,8 @@ export function FundModal({ save, onClaim, onBuy, onClose }: Props) {
       </ol>
       <div className="pass-foot">
         <button className="btn teal wide" disabled={!anyFundClaimable(save)} onClick={(e) => onClaim(e.currentTarget)}>{t('fund.claimAll')}</button>
-        {!royal && <button className="btn gold wide" onClick={onBuy}>{t('fund.unlock', { price: money(getProduct(FUND_SKU)!.price) })}</button>}
+        {!royal && price && <button className="btn gold wide" onClick={onBuy}>{t('fund.unlock', { price })}</button>}
+        {!royal && !adapter.capabilities.iap && <GemUnlockButton save={save} id="wave_fund" onUnlock={onUnlock} label="fund.unlockGems" />}
       </div>
     </Dialog>
   );

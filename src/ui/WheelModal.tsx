@@ -1,4 +1,6 @@
 // Bàn Quay Cổ Vật: 8 ô, nấc Vận May 10, công khai tỷ lệ.
+import { SPIN_GEMS } from '../game/f2p.ts';
+import { adapter } from '../adapters/platform.ts';
 import { useEffect, useRef, useState } from 'react';
 import { KeyIcon, RelicIcon, SpinIcon } from '../art/MetaIcons.tsx';
 import { GameIcon } from '../components/Icon.tsx';
@@ -88,7 +90,9 @@ export function WheelModal({ save, reduced, onSpin, onBuy, onClose }: Props) {
       <button className="btn gold wide spin" disabled={spinning || save.spins < 1} onClick={spin}>
         {t('wheel.spin')}<span className="price"><SpinIcon size={20} />{save.spins}</span>
       </button>
-      <button className="btn teal wide" onClick={onBuy}>{t('wheel.buy')}</button>
+      <button className="btn teal wide" disabled={!adapter.capabilities.iap && save.gems < SPIN_GEMS} onClick={onBuy}>
+        {adapter.capabilities.iap ? t('wheel.buy') : <>{t('wheel.buyGems')}<span className="price"><GameIcon name="stone" size={18} />{SPIN_GEMS}</span></>}
+      </button>
       <details className="odds-box">
         <summary>{t('wheel.odds')}</summary>
         <ul>{WHEEL.map((slot, i) => <li key={i}><SlotIcon slot={slot} /><span>{slot.kind === 'jackpot' ? t('wheel.jackpot') : `×${slot.amount}`}</span><b>{slot.weight}%</b></li>)}</ul>

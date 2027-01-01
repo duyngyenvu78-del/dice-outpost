@@ -1,11 +1,15 @@
 // Ranh giới giữa game và nền tảng phát hành. Lõi game không biết mình đang chạy ở đâu.
 
-export type PlatformName = 'web_preview' | 'crazygames' | 'poki' | 'android_play';
-export type AdPlacement = 'revive' | 'revive_knockback' | 'double_reward' | 'free_summon' | 'between_matches' | 'match_x3_coins';
+export type PlatformMode = 'portal' | 'preview' | 'android';
+export type AdPlacement =
+  | 'revive' | 'revive_knockback' | 'double_reward' | 'free_summon' | 'between_matches' | 'match_x3_coins'
+  | 'supply_gems' | 'supply_coins' | 'supply_key' | 'speed_boost' | 'skin_trial' | 'break_piggy';
 
 export interface RewardedResult {
-  /** Chỉ trao thưởng khi true. */
+  ok: boolean;
+  /** Chỉ trao thưởng khi `ok` và `rewarded` cùng true. */
   rewarded: boolean;
+  reason?: 'ad_unavailable' | 'ad_skipped';
 }
 
 export interface PurchaseResult {
@@ -13,19 +17,34 @@ export interface PurchaseResult {
   sku: string;
   /** true = giả lập, không có tiền thật. */
   simulated: boolean;
+  reason?: 'iap_disabled' | 'store_unavailable' | 'unknown_sku' | 'cancelled';
+}
+
+export interface Capabilities {
+  iap: boolean;
+  isMockIap: boolean;
+  rewardedAds: boolean;
+  isMockAds: boolean;
+  cloudSave: boolean;
+}
+
+export interface ProductPrice {
+  label: string;
+  currency?: string;
 }
 
 export interface PlatformAdapter {
-  readonly platformName: PlatformName;
+  readonly mode: PlatformMode;
+  readonly capabilities: Capabilities;
   showRewarded(placement: AdPlacement): Promise<RewardedResult>;
-  showInterstitial(placement: AdPlacement): Promise<void>;
+  showInterstitial(placement: AdPlacement): Promise<RewardedResult>;
   purchase(sku: string): Promise<PurchaseResult>;
+  /** SKU người chơi còn quyền sở hữu theo cửa hàng. */
   restorePurchases(): Promise<string[]>;
-  /** Mọi SKU cửa hàng đã đăng ký với nền tảng (bảng giá ở `game/shop.ts` → PRODUCTS).
-   *  Đăng ký định kỳ: weekly_pass (7 ngày), monthly_vip (30 ngày).
-   *  Mua 1 lần: no_ads_vip, lifetime_charter, dice_pass, dice_pass_plus, starter_1..3, wave_fund.
-   *  Còn lại là gói tiêu hao (piggy_*, wheel_pack_*, key_pack_*, flash_*, gems_*, ...). */
-  readonly skus: readonly string[];
+  /** null = không bán được. `amount` là giá đã trừ phần sở hữu (chỉ bản giả lập dùng). */
+  getProductPrice(sku: string, amount?: number): ProductPrice | null;
+  /** Dòng ghi chú cạnh nút xác nhận mua; chỉ bản thử nghiệm có. */
+  testNote?(locale: string): string;
   saveCloud?(data: string): Promise<void>;
   /** Mã quốc gia 2 chữ (vd "VN") nếu đoán được. */
   getLocaleCountryHint(): string | null;

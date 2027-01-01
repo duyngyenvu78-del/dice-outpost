@@ -1,4 +1,5 @@
 // Thẻ skin lẻ và thẻ Bộ Đồ, dùng chung cho Cửa Hàng và Tủ Đồ.
+import { adapter } from '../adapters/platform.ts';
 import { useEffect, useRef } from 'react';
 import { ActorCanvas, type View } from '../art/ActorCanvas.tsx';
 import { AvatarFrame } from '../art/AvatarFrame.tsx';
@@ -14,10 +15,10 @@ import { paintBoardPatch } from '../render/background.ts';
 import { STAGES } from '../render/palette.ts';
 import { fxStyle, paintParticle } from '../render/skins.ts';
 import { drawUnit } from '../render/unitArt.ts';
+import { bundleGemPrice } from '../game/f2p.ts';
 import { FitText } from './FitText.tsx';
 
 export const skinName = (id: string): string => t(`skin.${id}` as MessageKey);
-export const money = (vnd: number): string => `${new Intl.NumberFormat('vi-VN').format(vnd)}₫`;
 
 function Swatch({ id, slot, size }: { id: string; slot: 'board' | 'fx'; size: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -92,14 +93,15 @@ function sourceLine(def: SkinDef): string | null {
   if (def.unlockSource === 'season') return t('skin.fromSeason');
   if (def.unlockSource === 'collector') return t('skin.fromCollector', { n: 150 });
   if (def.unlockSource === 'pass_or_gems') return t('skin.fromPass', { n: 10 });
-  if (def.id === VIP_MASCOT) return t('skin.fromVip');
+  if (def.id === VIP_MASCOT && adapter.capabilities.iap) return t('skin.fromVip');
   return null;
 }
 
 export function SkinGrid({ save, today, slot, ownedOnly, onPreview, onEquip, onBuy, onTrial }: GridProps) {
   const loadout = activeLoadout(save, today);
   // Đồ dùng được lên đầu.
-  const list = SKINS.filter((s) => s.slot === slot && (!ownedOnly || canUse(save, s.id, today)))
+  // Skin chỉ bán kèm gói tiền thật thì không bày ở nơi không bán được.
+  const list = SKINS.filter((s) => s.slot === slot && (adapter.capabilities.iap || s.unlockSource !== 'charter' || owns(save, s.id)) && (!ownedOnly || canUse(save, s.id, today)))
     .sort((a, b) => Number(canUse(save, b.id, today)) - Number(canUse(save, a.id, today)));
   return (
     <ul className="skin-grid">
@@ -147,7 +149,9 @@ export function ComboList({ save, today, ownedOnly, onPreview, onCombo, onBuyCom
       {list.map((bundle) => {
         const usable = isComboUsable(save, bundle.id, today);
         const worn = isComboFullyEquipped(save, bundle.id, today);
-        const price = bundlePrice(save, bundle.id);
+        const iap = adapter.capabilities.iap;
+        const price = iap ? bundlePrice(save, bundle.id) : bundleGemPrice(save, bundle.id);
+        const label = iap && price > 0 ? adapter.getProductPrice(bundle.id, price)?.label : undefined;
         return (
           <li key={bundle.id} className={`combo frame${worn ? ' on' : ''}`} data-bundle={bundle.id}>
             <header><b>{t(`bundle.${bundle.id}` as MessageKey)}</b><span className="off">−{bundle.discount}%</span></header>
@@ -162,7 +166,12 @@ export function ComboList({ save, today, ownedOnly, onPreview, onCombo, onBuyCom
             </button>
             {worn ? <span className="worn wide">✓ {t('combo.worn')}</span>
               : <button className="btn teal wide wear" disabled={!usable} onClick={() => onCombo(bundle.id)}>{t('combo.wear')}</button>}
-            {price > 0 && <button className="btn gold wide buy" onClick={() => onBuyCombo(bundle.id)}>{t('shop.buyFor', { price: money(price) })}</button>}
+            {label && <button className="btn gold wide buy" onClick={() => onBuyCombo(bundle.id)}>{t('shop.buyFor', { price: label })}</button>}
+            {!iap && price > 0 && (
+              <button className="btn gold wide buy gem-buy" disabled={save.gems < price} onClick={() => onBuyCombo(bundle.id)}>
+                {t('buyWithGems')}<span className="price"><GameIcon name="stone" size={18} />{price}</span>
+              </button>
+            )}
           </li>
         );
       })}

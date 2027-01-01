@@ -8,7 +8,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && VITE_PLATFORM=portal vite build",
+    "build:portal": "tsc --noEmit && VITE_PLATFORM=portal vite build",
+    "build:preview": "tsc --noEmit && VITE_PLATFORM=preview vite build",
+    "build:android": "tsc --noEmit && VITE_PLATFORM=android vite build",
     "preview": "vite preview",
     "test": "node scripts/test-core.mjs",
     "validate:data": "node scripts/validate-data.mjs",

@@ -1,4 +1,5 @@
 import { t, type Locale } from '../i18n/index.ts';
+import { useState } from 'react';
 import { APP_VERSION, type Settings } from '../storage.ts';
 import { Dialog } from './Dialog.tsx';
 import { LanguageGrid } from './LanguageGrid.tsx';
@@ -10,11 +11,14 @@ interface Props {
   onLanguage: (next: Locale | null) => void;
   onReplay: () => void;
   onClose: () => void;
+  /** Chỉ truyền khi nền tảng bán được. Trả số giao dịch đã khôi phục. */
+  onRestore?: () => Promise<number>;
 }
 
 const SWITCHES = [['sound', 'settings.sound'], ['music', 'settings.music'], ['reducedMotion', 'settings.motion']] as const;
 
-export function SettingsModal({ settings, locale, onToggle, onLanguage, onReplay, onClose }: Props) {
+export function SettingsModal({ settings, locale, onToggle, onLanguage, onReplay, onClose, onRestore }: Props) {
+  const [restored, setRestored] = useState<number | null>(null);
   return (
     <Dialog title={t('settings.title')} onClose={onClose} className="settings">
       <div className="felt switches">
@@ -29,6 +33,8 @@ export function SettingsModal({ settings, locale, onToggle, onLanguage, onReplay
         <LanguageGrid locale={locale} override={settings.languageOverride} onPick={onLanguage} />
       </div>
       <button className="btn teal wide" onClick={onReplay}>{t('settings.replay')}</button>
+      {onRestore && <button className="btn wide restore" onClick={() => void onRestore().then(setRestored)}>{t('restore')}</button>}
+      {restored !== null && <p className="note" role="status">{restored ? t('restore.done', { n: restored }) : t('restore.none')}</p>}
       <footer className="version">v{APP_VERSION}</footer>
     </Dialog>
   );

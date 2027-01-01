@@ -1,4 +1,7 @@
 // Điều hướng 1 chiều: Splash → (lần đầu: Bìa → Mở đầu) → Sảnh ⇄ Trận. Không có đường quay ra bìa.
+import { adapter } from './adapters/platform.ts';
+import { applyRestore } from './ui/purchase.ts';
+import { boostedSpeeds } from './game/f2p.ts';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { detectLocale } from './i18n/detect.ts';
 import { loadLocale, type Locale } from './i18n/index.ts';
@@ -27,7 +30,9 @@ const SHOP_LINK = SHOP_TABS.find((s) => s === params.get('shopTab')) ?? (params.
 const WARDROBE_LINK: WardrobeTab | null = params.has('wardrobe')
   ? WARDROBE_TABS.find((w) => w === params.get('tab')) ?? 'combo' : null;
 const META_DEMOS = ['wheelDemo', 'vaultDemo', 'relicsDemo', 'fundDemo', 'eventDemo'];
-const FX_DEMO = FX_DEMOS.find((d) => d === params.get('fxDemo'));
+// Link test được phát đồ / đặc quyền giả CHỈ ở bản preview; portal và android không mở được gì bằng URL.
+const MOCK = adapter.capabilities.isMockIap;
+const FX_DEMO = MOCK ? FX_DEMOS.find((d) => d === params.get('fxDemo')) : undefined;
 const DEMO_POPUP = params.has('wheelDemo') ? 'wheel' : params.has('vaultDemo') ? 'vault' : params.has('fundDemo') ? 'fund' : params.has('eventDemo') ? 'event' : null;
 const BATTLE_LINK = ['demoBoard', 'wave', 'debug', 'play', 'seed', 'winDemo', 'loseDemo', 'pauseDemo'].some((flag) => params.has(flag));
 
@@ -39,6 +44,7 @@ type Screen = 'splash' | 'entry' | 'intro' | 'lobby' | 'battle';
 /** Save đầu phiên, kèm dữ liệu giả cho link test (không bao giờ được ghi lại). */
 function initialSave(): SaveData {
   const save = loadSave(browserStore());
+  if (!MOCK) return save;
   if (params.has('mapDemo')) save.bestWave = Math.max(save.bestWave, 23);
   if (params.has('cardsDemo')) demoCards(save);
   if (params.has('loginDemo')) save.loginStreak = { day: 2, lastClaimDate: '2000-01-01', cycle: 0 };
@@ -193,13 +199,25 @@ export default function App() {
     return next;
   };
 
+  /** Đặc quyền của trận, cộng tốc độ đang mượn từ Tăng Tốc Phiên. */
+  const withBoost = (s: SaveData, today: string) => {
+    const perks = perksOf(s, today);
+    return { ...perks, speeds: boostedSpeeds(s, perks.speeds, Date.now()) };
+  };
+  const restore = async () => {
+    const skus = await adapter.restorePurchases();
+    let restored = 0;
+    update((s) => { restored = applyRestore(adapter, s, skus); });
+    return restored;
+  };
+
   const kit = (fresh: boolean) => {
     const today = localDay(new Date());
     let next!: MatchKit;
     const read = (s: SaveData) => {
       if (fresh) endTrial(s);
       next = {
-        loadout: activeLoadout(s, today), perks: perksOf(s, today), insurance: insuranceLeft(s, today),
+        loadout: activeLoadout(s, today), perks: withBoost(s, today), insurance: insuranceLeft(s, today),
         relics: [...s.equippedRelics], relicLevels: { ...s.relicLevels },
       };
     };
@@ -259,7 +277,8 @@ export default function App() {
               onSettings={() => setSettings(true)} onSortie={(withEvent) => { setBattleEvent(withEvent ? eventFor(localDay(new Date())) : undefined); setScreen('battle'); }} />
             {settings && (
               <SettingsModal settings={save.settings} locale={locale} onToggle={toggle} onLanguage={chooseLanguage}
-                onReplay={() => { setSettings(false); setReplay(true); }} onClose={() => setSettings(false)} />
+                onReplay={() => { setSettings(false); setReplay(true); }} onClose={() => setSettings(false)}
+                onRestore={adapter.capabilities.iap ? restore : undefined} />
             )}
             {replay && <div className="overlay"><IntroCutscene onDone={() => setReplay(false)} /></div>}
           </>
