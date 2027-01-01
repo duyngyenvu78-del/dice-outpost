@@ -7,6 +7,7 @@ export const WEB_SKUS: readonly string[] = [
   'starter_1', 'starter_2', 'keys_3',
   'gems_s', 'gems_m', 'gems_l', 'gems_xl',
   'bundle_brass', 'bundle_frost', 'bundle_sky', 'bundle_astral', 'bundle_royal',
+  'bundle_sakura', 'bundle_forge', 'bundle_galaxy', 'bundle_lantern', 'bundle_detective',
 ];
 
 export function createWebPreviewAdapter(log: (message: string) => void = (m) => console.info(m)): PlatformAdapter {

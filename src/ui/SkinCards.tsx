@@ -1,16 +1,19 @@
 // Thẻ skin lẻ và thẻ Bộ Đồ, dùng chung cho Cửa Hàng và Tủ Đồ.
 import { useEffect, useRef } from 'react';
+import { ActorCanvas, type View } from '../art/ActorCanvas.tsx';
+import { AvatarFrame } from '../art/AvatarFrame.tsx';
 import { BigDie } from '../art/BigDie.tsx';
-import { Pip } from '../art/Pip.tsx';
+import { Pip, PipHead } from '../art/Pip.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import {
-  BUNDLES, SKINS, activeLoadout, bundlePrice, canUse, getSkin, isComboFullyEquipped, isComboUsable, owns, VIP_MASCOT,
+  BUNDLES, SKINS, activeLoadout, bundlePrice, canUse, getSkin, isComboFullyEquipped, isComboUsable, isWorn, owns, VIP_MASCOT,
   type ShopSave, type SkinDef, type SkinSlot,
 } from '../game/shop.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { paintBoardPatch } from '../render/background.ts';
 import { STAGES } from '../render/palette.ts';
 import { fxStyle, paintParticle } from '../render/skins.ts';
+import { drawUnit } from '../render/unitArt.ts';
 import { FitText } from './FitText.tsx';
 
 export const skinName = (id: string): string => t(`skin.${id}` as MessageKey);
@@ -52,10 +55,14 @@ function Swatch({ id, slot, size }: { id: string; slot: 'board' | 'fx'; size: nu
   return <canvas ref={ref} style={{ width: size, height: size }} aria-hidden />;
 }
 
+export const MYTH_VIEW: View = [-60, -74, 120, 124];
+
 export function SkinThumb({ id, size = 64 }: { id: string; size?: number }) {
   const slot = getSkin(id)!.slot;
   if (slot === 'dice') return <BigDie size={size} skin={id} />;
-  if (slot === 'mascot') return <Pip size={size * 0.86} skin={id} />;
+  if (slot === 'mascot') return <Pip size={size} skin={id} />;
+  if (slot === 'mythic') return <ActorCanvas id={id} draw={(c, pose) => drawUnit(c, id, pose)} view={MYTH_VIEW} width={size * 1.08} height={size * 1.06} />;
+  if (slot === 'frame') return <AvatarFrame id={id} size={size * 0.86}><PipHead size={size * 0.66} /></AvatarFrame>;
   return <Swatch id={id} slot={slot} size={size} />;
 }
 
@@ -80,6 +87,7 @@ interface GridProps extends SkinActions {
 function sourceLine(def: SkinDef): string | null {
   if (def.unlockSource === 'pass') return t('skin.fromPass', { n: 20 });
   if (def.unlockSource === 'badge') return t('skin.fromBadge', { n: 6 });
+  if (def.unlockSource === 'collector') return t('skin.fromCollector', { n: 150 });
   if (def.unlockSource === 'pass_or_gems') return t('skin.fromPass', { n: 10 });
   if (def.id === VIP_MASCOT) return t('skin.fromVip');
   return null;
@@ -94,13 +102,14 @@ export function SkinGrid({ save, today, slot, ownedOnly, onPreview, onEquip, onB
     <ul className="skin-grid">
       {list.map((def) => {
         const usable = canUse(save, def.id, today);
-        const on = loadout[def.slot] === def.id;
+        const on = isWorn(loadout, def.id);
         const trial = save.trialSkin === def.id;
         const source = usable ? null : sourceLine(def);
         return (
           <li key={def.id} className={`skin-card k-${def.rarity}${on ? ' on' : ''}`} data-skin={def.id}>
             <button className="thumb" onClick={() => onPreview([def.id])} aria-label={skinName(def.id)}><SkinThumb id={def.id} /></button>
             <b><span>{skinName(def.id)}</span></b>
+            <p className="lore">{t(`lore.${def.id}` as MessageKey)}</p>
             <em>{t(`rarity.${def.rarity}`)}</em>
             {usable && !owns(save, def.id) && <small>{t('skin.borrowed')}</small>}
             {source && <small>{source}</small>}
@@ -138,7 +147,7 @@ export function ComboList({ save, today, ownedOnly, onPreview, onCombo, onBuyCom
         const price = bundlePrice(save, bundle.id);
         return (
           <li key={bundle.id} className={`combo frame${worn ? ' on' : ''}`} data-bundle={bundle.id}>
-            <header><b>{t(`bundle.${bundle.id}` as MessageKey)}</b><span className="off">−30%</span></header>
+            <header><b>{t(`bundle.${bundle.id}` as MessageKey)}</b><span className="off">−{bundle.discount}%</span></header>
             <button className="felt items" onClick={() => onPreview(bundle.skins)} aria-label={t('skin.preview')}>
               {bundle.skins.map((id) => (
                 <span key={id} className={owns(save, id) ? 'have' : ''}>
@@ -149,7 +158,7 @@ export function ComboList({ save, today, ownedOnly, onPreview, onCombo, onBuyCom
               {bundle.keys > 0 && <span className="keys"><GameIcon name="key" size={34} /><small>×{bundle.keys}</small></span>}
             </button>
             {worn ? <span className="worn wide">✓ {t('combo.worn')}</span>
-              : usable && <button className="btn teal wide wear" onClick={() => onCombo(bundle.id)}>{t('combo.wear')}</button>}
+              : <button className="btn teal wide wear" disabled={!usable} onClick={() => onCombo(bundle.id)}>{t('combo.wear')}</button>}
             {price > 0 && <button className="btn gold wide buy" onClick={() => onBuyCombo(bundle.id)}>{t('shop.buyFor', { price: money(price) })}</button>}
           </li>
         );

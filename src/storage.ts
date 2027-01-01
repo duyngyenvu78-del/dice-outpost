@@ -1,15 +1,15 @@
 // Save có schema + migration. Mọi link test (TEST_FLAGS) chỉ đọc, không bao giờ ghi đè.
 
-import { emptyShop, getSkin, DEFAULT_SKINS, type ShopSave, type SkinSlot } from './game/shop.ts';
+import { emptyShop, getSkin, mythicUnitOf, DEFAULT_SKINS, type ShopSave, type SingleSlot } from './game/shop.ts';
 import { CARD_MAX_LEVEL, emptyQuests, type Chest, type ChestTier, type LoginStreak, type QuestEntry, type QuestState } from './game/meta.ts';
 
 export const SAVE_KEY = 'dice-outpost/save';
 /** Số schema dùng để migration; `version` là phiên bản app hiển thị cho người chơi. */
-export const SAVE_SCHEMA = 4;
+export const SAVE_SCHEMA = 5;
 export const APP_VERSION = '0.1.0';
 const TEST_FLAGS = ['debug', 'play', 'seed', 'demoBoard', 'wave', 'entry', 'intro', 'mapDemo', 'chestDemo', 'lang', 'country',
   'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'winDemo', 'loseDemo', 'pauseDemo',
-  'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'loadout'];
+  'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'loadout', 'artGallery'];
 export const CHEST_SLOTS = 3;
 
 export type { Chest, ChestTier };
@@ -121,8 +121,20 @@ function toQuests(v: unknown): QuestState {
 const strings = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((s): s is string => typeof s === 'string'))] : []);
 const numbers = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => typeof n === 'number'))] : []);
 
+/** Chỉ giữ biến thể hợp lệ, đúng Thần Thoại. */
+function toMythic(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (isObject(v)) {
+    for (const [unit, id] of Object.entries(v)) {
+      const def = typeof id === 'string' ? getSkin(id) : undefined;
+      if (def?.slot === 'mythic' && def.unlockSource !== 'default' && mythicUnitOf(def.id) === unit) out[unit] = def.id;
+    }
+  }
+  return out;
+}
+
 function toShop(raw: Record<string, unknown>): ReturnType<typeof emptyShop> {
-  const equipped = (v: unknown, slot: SkinSlot): string => (typeof v === 'string' && getSkin(v)?.slot === slot ? v : DEFAULT_SKINS[slot]);
+  const equipped = (v: unknown, slot: SingleSlot): string => (typeof v === 'string' && getSkin(v)?.slot === slot ? v : DEFAULT_SKINS[slot]);
   const claims: Record<string, string> = {};
   if (isObject(raw.claims)) for (const [k, v] of Object.entries(raw.claims)) if (typeof v === 'string') claims[k] = v;
   const market = isObject(raw.market) ? raw.market : {};
@@ -133,6 +145,8 @@ function toShop(raw: Record<string, unknown>): ReturnType<typeof emptyShop> {
     equippedBoardSkin: equipped(raw.equippedBoardSkin, 'board'),
     equippedMascotSkin: equipped(raw.equippedMascotSkin, 'mascot'),
     equippedFxSkin: equipped(raw.equippedFxSkin, 'fx'),
+    equippedMythicSkin: toMythic(raw.equippedMythicSkin),
+    equippedFrameSkin: equipped(raw.equippedFrameSkin, 'frame'),
     trialSkin: getSkin(text(raw.trialSkin))?.id ?? '',
     purchases: strings(raw.purchases),
     monthlyUntil: text(raw.monthlyUntil),

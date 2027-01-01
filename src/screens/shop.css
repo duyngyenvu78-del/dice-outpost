@@ -174,3 +174,20 @@
   .wardrobe .toggle button { min-height: 22px; }
   .wardrobe > footer .btn { min-height: 34px; }
 }
+
+/* Dải lọc Tủ Đồ: cuộn ngang, ẩn thanh cuộn */
+.segments.scrolls { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.segments.scrolls::-webkit-scrollbar { display: none; }
+.segments.scrolls button { flex: 1 0 auto; padding: 2px 9px; white-space: nowrap; }
+.profile-card { position: absolute; left: 6px; top: 6px; display: flex; align-items: center; gap: 5px; max-width: 58%; padding: 2px 9px 2px 3px; border-radius: 24px; border: 2px solid var(--silver); background: rgb(13 28 40 / 0.75); color: var(--ivory); font-size: 10.5px; font-weight: 900; }
+.profile-card > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.skin-card .lore { margin: 0; font-size: 9.5px; font-weight: 700; line-height: 1.2; text-align: center; color: #5a4a3a; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.skin-card .thumb { overflow: hidden; }
+.collector ul { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.combo .wear:disabled { opacity: 0.45; }
+
+/* Dải cuộn không được đẩy rộng hộp thoại */
+.lobby > .veil.wardrobe-veil { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.wardrobe, .segments.scrolls { min-width: 0; max-width: 100%; }
+.avatar { width: 46px; height: 46px; padding: 0; border: 0; background: none; box-shadow: none; }
+.avatar .avatar-frame { filter: drop-shadow(0 2px 0 rgb(60 35 15 / 0.55)); }

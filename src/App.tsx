@@ -1,5 +1,5 @@
 // Điều hướng 1 chiều: Splash → (lần đầu: Bìa → Mở đầu) → Sảnh ⇄ Trận. Không có đường quay ra bìa.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { detectLocale } from './i18n/detect.ts';
 import { loadLocale, type Locale } from './i18n/index.ts';
 import { bumpQuests, questDelta, settleMatch, tripleCoins, type MatchRewards, type Settlement } from './game/meta.ts';
@@ -11,6 +11,7 @@ import {
 import type { MatchKit } from './screens/BattleScreen.tsx';
 import { BattleScreen, EntryGate, IntroCutscene, LobbyScreen, SplashScreen } from './screens/index.ts';
 import { browserStore, isReadOnlySession, loadSave, writeSave, type SaveData } from './storage.ts';
+import { setMythicLook } from './render/unitArt.ts';
 import { SettingsModal } from './ui/SettingsModal.tsx';
 import { SHOP_TABS, } from './screens/tabs/ShopTab.tsx';
 import { WARDROBE_TABS, type WardrobeTab } from './ui/WardrobeModal.tsx';
@@ -21,6 +22,9 @@ const SHOP_LINK = SHOP_TABS.find((s) => s === params.get('shopTab')) ?? (params.
 const WARDROBE_LINK: WardrobeTab | null = params.has('wardrobe')
   ? WARDROBE_TABS.find((w) => w === params.get('tab')) ?? 'combo' : null;
 const BATTLE_LINK = ['demoBoard', 'wave', 'debug', 'play', 'seed', 'winDemo', 'loseDemo', 'pauseDemo'].some((flag) => params.has(flag));
+
+// Phòng trưng bày chỉ tải khi mở ?artGallery=1.
+const ArtGallery = lazy(() => import('./screens/ArtGallery.tsx'));
 
 type Screen = 'splash' | 'entry' | 'intro' | 'lobby' | 'battle';
 
@@ -178,6 +182,9 @@ export default function App() {
     else read(save);
     return next;
   };
+
+  setMythicLook(activeLoadout(save, localDay(new Date())).mythic);
+  if (params.has('artGallery') && locale) return <Suspense><ArtGallery /></Suspense>;
 
   const shellClass = `shell${save.settings.reducedMotion ? ' reduced' : ''}`;
   if (screen === 'splash' || !locale) {

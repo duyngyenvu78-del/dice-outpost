@@ -1,6 +1,7 @@
 // Sảnh chính: TopBar tài nguyên · biển chặng · diorama Trạm Gác · Kho Rương · XUẤT TRẬN · Bottom Nav.
 import { useEffect, useRef, useState } from 'react';
 import { createPlatformAdapter, watchAd } from '../adapters/index.ts';
+import { AvatarFrame } from '../art/AvatarFrame.tsx';
 import { PipHead } from '../art/Pip.tsx';
 import { BigDie } from '../art/BigDie.tsx';
 import { Scene } from '../art/Scene.tsx';
@@ -160,7 +161,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
     <div className="lobby">
       <header className={`resbar frame-${perks.level >= 6 ? 3 : collectorFrame(save)}${perks.noAds ? ' vip' : ''}`}>
         <button className="avatar" onClick={() => setWardrobe('mascot')} aria-label={t('wardrobe.title')}>
-          <PipHead size={34} skin={loadout.mascot} />
+          <AvatarFrame id={loadout.frame} size={44}><PipHead size={34} skin={loadout.mascot} animate={!reduced} /></AvatarFrame>
           {perks.level > 0 && <i className={`medal-lv lv${perks.level}`}>{perks.level}</i>}
         </button>
         <div className="res" title={t('res.coins')}><GameIcon name="coin" size={28} /><b aria-label={t('res.coins')}>{save.coins}</b></div>

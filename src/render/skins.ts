@@ -1,5 +1,5 @@
-// Nguồn hình duy nhất cho Skin: mô tả vector (path SVG) dùng chung cho Sảnh, trận đấu, Shop và Tủ Đồ.
-// SVG vẽ bằng <Shapes/>, canvas vẽ bằng paintShapes() (Path2D), nên hai nơi luôn giống nhau.
+// Nguồn hình cho Skin Xúc Xắc, Bàn Cờ, Hiệu Ứng (Pip ở pipArt.ts, Thần Thoại ở unitArt.ts).
+// Xúc Xắc mô tả bằng path SVG: SVG vẽ bằng <Shapes/>, canvas vẽ bằng paintShapes() nên luôn giống nhau.
 import type { Ctx } from './draw.ts';
 import { INK, type StageTheme } from './palette.ts';
 
@@ -122,6 +122,52 @@ const DICE: Record<string, DieStyle> = {
       { d: 'M50 8l6 7-6 7-6-7z', f: '#5fe0d0', w: 1.6 },
     ],
   },
+  dice_emerald: {
+    top: ['#c8ffe0', '#2fbf7a'], front: ['#4fd694', '#0f6e48'], side: ['#1f9a66', '#06402c'], pipTop: '#fff6c8', pip: '#fff6c8', pipSide: '#ffe07a',
+    under: [line('M12 28l20 30-20 14M32 58l21 36M32 58l21-10', '#b9ffd8', 1.4, 0.8), flat('M53 48l20 12 17-34zM53 48l10 30-10 16z', '#7dffc0', 0.25)],
+    over: [
+      line(OUTLINE, '#e8b84a', 2.2),
+      // Dây leo và hai chiếc lá cổ trên đỉnh.
+      line('M26 22Q30 2 50 6t26 14', '#2f7a3a', 3),
+      { d: 'M36 8Q24 -8 12 0q6 14 24 8z', f: ['#c6f27a', '#3f9a3c', -8, 14], w: 1.8 },
+      { d: 'M58 7Q70 -10 84 -3q-4 16-26 10z', f: ['#c6f27a', '#3f9a3c', -10, 14], w: 1.8 },
+      { d: 'M50 -2l7 8-7 9-7-9z', f: ['#eafff4', '#1fbf7a', -2, 15], w: 1.8 },
+    ],
+  },
+  dice_magma: {
+    top: ['#5a3a42', '#2a161e'], front: ['#4a2430', '#1c0a12'], side: ['#35141e', '#120509'], pipTop: '#ffd23f', pip: '#ffb02e', pipSide: '#ff7a1a',
+    under: [line('M12 44l14 10-6 14 16 12M53 66l12-6 2 16 14-12M26 24l16 6 10-10 14 10', '#ff6a1f', 3.4), line('M12 44l14 10-6 14 16 12M53 66l12-6 2 16 14-12M26 24l16 6 10-10 14 10', '#ffe27a', 1.1)],
+    over: [
+      // Lưỡi lửa bùng khỏi ba đỉnh.
+      { d: 'M14 28Q0 14 10 -2Q12 10 20 12Q18 2 28 -6Q28 10 34 18z', f: ['#ffe36b', '#ff5a14', -6, 28], w: 2 },
+      { d: 'M66 18Q72 8 68 -6Q82 2 82 14Q90 10 96 2Q102 18 90 27z', f: ['#ffe36b', '#ff5a14', -6, 28], w: 2 },
+      { d: 'M40 10Q38 0 50 -8Q48 2 60 10L50 14z', f: ['#fff3a8', '#ff8a1f', -8, 14], w: 1.6 },
+      flat(circle(96, 44, 3), '#ffb02e'), flat(circle(5, 58, 2.4), '#ff7a1a'),
+    ],
+  },
+  dice_galaxy: {
+    top: ['#b48cff', '#4a2a9e'], front: ['#6a3fc8', '#1c0f55'], side: ['#3b2488', '#0b0630'], pipTop: '#ffffff', pip: '#eaf6ff', pipSide: '#8ff0ff',
+    under: [flat('M12 56q16-18 30 0t11 30L40 86Q26 58 12 66z', '#ff7ad9', 0.3), flat(`${circle(20, 40, 1.2)}${circle(44, 78, 1.4)}${circle(62, 62, 1.1)}${circle(78, 70, 1.5)}${circle(84, 40, 1)}${circle(36, 20, 1.1)}`, '#ffffff')],
+    over: [
+      // Vành đai hành tinh ôm quanh khối.
+      line('M8 64C-8 78 22 82 56 70S110 38 92 30', '#ffd76a', 4.2), line('M8 64C-8 78 22 82 56 70S110 38 92 30', '#fff6d0', 1.4),
+      { d: circle(92, 30, 6.5), f: ['#bff6ff', '#3a8ae0', 24, 37], w: 2 },
+      flat(star4(12, 12, 9), '#ffffff'), flat(star4(90, 2, 6), '#e0c8ff'),
+    ],
+  },
+  dice_sakura: {
+    top: ['#ffffff', '#ffd3e0'], front: ['#ffe6ee', '#f3a0bc'], side: ['#f58fb0', '#b83c6c'], pipTop: '#d6336a', pip: '#d6336a', pipSide: '#fff4f8',
+    under: [line('M12 30l41 20v44', '#fff', 2.4, 0.8), line('M18 72q10-14 6-30M21 60l10-4M22 50l-7-6', '#8a4a5a', 2, 0.65), flat(`${circle(31, 55, 3)}${circle(15, 43, 2.6)}${circle(24, 66, 2.4)}`, '#ff86ac', 0.75)],
+    over: [
+      // Cành hoa lớn nở ở góc.
+      line('M64 24Q82 14 86 -4', '#7a3f4a', 3),
+      ...[[78, 10, 11], [93, 25, 7.5], [62, 3, 7]].flatMap(([cx, cy, r]): Shape[] => [
+        ...[0, 1, 2, 3, 4].map((i): Shape => ({ d: el(cx! + Math.cos((i * Math.PI * 2) / 5) * r! * 0.62, cy! + Math.sin((i * Math.PI * 2) / 5) * r! * 0.62, r! * 0.52, r! * 0.52), f: '#ffb3cc', w: 1.4 })),
+        { d: circle(cx!, cy!, r! * 0.34), f: '#ffd45a', w: 1 },
+      ]),
+      { d: 'M4 84q8-6 12 0q-4 9-12 0z', f: '#ff9dbd', w: 1.2 },
+    ],
+  },
 };
 
 const PIP_GRID: Record<number, [number, number][]> = {
@@ -140,6 +186,7 @@ export function dieShapes(id: string, face = 5): Shape[] {
     return { d: el(12 + 41 * u, 28 + 20 * u + v * (44 + 2 * u), r, r * 1.14), f: k.pip, w: 1.6 };
   });
   return [
+    flat(el(53, 95, 36, 5), '#261830', 0.34),
     { d: TOP, f: [k.top[0], k.top[1], 8, 48] },
     { d: SIDE, f: [k.side[0], k.side[1], 26, 94] },
     { d: FRONT, f: [k.front[0], k.front[1], 28, 94] },
@@ -148,186 +195,15 @@ export function dieShapes(id: string, face = 5): Shape[] {
     ...pips,
     ...[[62, 53], [71, 59], [81, 44]].map(([x, y]): Shape => ({ d: el(x!, y!, 3.8, 5), f: k.pipSide, w: 1.4 })),
     line('M17 31l17 8M19 27l24-13', '#fff', 2.4, 0.9),
+    // Viền sáng cạnh trên-trái.
+    line('M14 30v40M14 27l36-17', '#fffbe8', 1.6, 0.6),
     ...(k.over ?? []),
-  ];
-}
-
-// ---------------------------------------------------------------- Pip (khung 120×140)
-
-interface PipStyle {
-  body: [string, string];
-  wing: string;
-  strap: string;
-  eyeRing: string;
-  iris: string;
-  /** Sau lưng (áo choàng, khăn bay). */
-  back?: Shape[];
-  /** Trước ngực, dưới mắt. */
-  chest?: Shape[];
-  /** Mũ và phụ kiện trên đầu. */
-  hat: Shape[];
-  /** Kính, vật cầm tay. */
-  front?: Shape[];
-}
-
-const cape = (top: string, bottom: string, edge: string): Shape[] => [
-  { d: 'M30 70C14 88 6 116 10 132q12-6 20 2 12-10 22 0l8-40 8 40q10-10 22 0 8-8 20-2c4-16-4-44-20-62z', f: [top, bottom, 70, 134] },
-  line('M14 128q9-4 16 2M106 128q-9-4-16 2', edge, 3),
-];
-
-const roundGlasses = (rim: string): Shape[] => [
-  line(circle(45, 64, 17), rim, 3), line(circle(75, 64, 17), rim, 3), line('M59 60q1-3 2 0M28 62l-7-4M92 62l7-4', rim, 3),
-];
-
-const PIPS: Record<string, PipStyle> = {
-  pip_explorer: {
-    body: ['#c99a66', '#6a4026'], wing: '#7d4f30', strap: '#1f8f8a', eyeRing: '#e9a92c', iris: INK,
-    hat: [
-      { d: 'M32 44C32 22 44 12 60 12s28 10 28 32z', f: ['#fdfefe', '#8796a2', 12, 46] },
-      { d: 'M18 46c10-8 74-8 84 0-6 8-78 8-84 0z', f: ['#eef3f6', '#97a6b2', 40, 54] },
-      line('M33 37q27-7 54 0', '#a8620a', 5), { d: circle(60, 28, 7), f: '#ffc53d' }, { d: circle(60, 28, 2.5), f: '#1f8f8a', w: 1 },
-      line('M42 26q4-8 12-10', '#fff', 3),
-    ],
-  },
-  pip_sailor: {
-    body: ['#d7a877', '#75482b'], wing: '#86573a', strap: '#1c4f9c', eyeRing: '#3d7fd0', iris: '#14305e',
-    chest: [
-      { d: 'M30 82q30 16 60 0l-6 20-24 12-24-12z', f: ['#f7fbff', '#c8d8ea', 82, 114] },
-      line('M35 89q25 14 50 0M38 96q22 12 44 0', '#1c4f9c', 3),
-      { d: 'M52 94l8 8 8-8 5 22-13-9-13 9z', f: '#d8343f' },
-    ],
-    hat: [
-      { d: 'M30 40q-6-30 30-30t30 30z', f: ['#ffffff', '#cfdbe6', 10, 40] },
-      { d: 'M30 34q30-10 60 0l1 10q-31-10-62 0z', f: '#1c4f9c' },
-      { d: circle(60, 24, 7), f: '#ffd45a' }, line('M60 19v10M56 27q4 4 8 0', '#1c4f9c', 2),
-      line('M88 40q14 6 10 22M92 40q16 2 18 16', '#1c4f9c', 3.4),
-    ],
-  },
-  pip_alchemist: {
-    body: ['#c58d5c', '#5f3822'], wing: '#6f4429', strap: '#8b46c9', eyeRing: '#ffb01f', iris: '#5a2704',
-    back: cape('#8b46c9', '#3d1a66', '#ffd45a'),
-    hat: [
-      { d: 'M30 44Q46 34 54 4q14-6 34 2-14 4-12 14l14 24z', f: ['#ffc23c', '#a8560a', 2, 46] },
-      { d: 'M14 46c14-11 78-11 92 0-10 10-82 10-92 0z', f: ['#ffd45a', '#b56a0c', 38, 56] },
-      line('M31 38q29-8 58 0', '#6a2fa8', 5),
-      { d: circle(48, 38, 8), f: '#d9f7ff' }, { d: circle(72, 38, 8), f: '#d9f7ff' }, line('M56 37h8', '#7a4a1f', 4),
-      flat(star4(70, 18, 6), '#fff6c2'), flat(circle(88, 6, 4), '#ffd45a'),
-    ],
-    front: [
-      { d: 'M92 88h10v10q10 8 6 20-11 10-22 0-4-12 6-20z', f: ['#e9fbff', '#bfe9f5', 88, 122] },
-      flat('M87 108q10-6 20 0 1 8-10 11-11-3-10-11z', '#3fe0a0'), { d: 'M91 84h12v6H91z', f: '#9a6536' },
-      flat(circle(97, 104, 2.5), '#eafff6'), flat(circle(101, 80, 3), '#8dffcf'), flat(circle(108, 72, 2), '#8dffcf'),
-    ],
-  },
-  pip_scholar: {
-    body: ['#cfa071', '#6d4328'], wing: '#7a4c30', strap: '#85121f', eyeRing: '#c98a1e', iris: INK,
-    chest: [{ d: 'M44 88l16 8 16-8-4 12-12-4-12 4z', f: '#d8343f' }, { d: circle(60, 96, 4), f: '#ffd45a', w: 1.6 }],
-    hat: [
-      { d: 'M34 42q0-18 26-18t26 18z', f: ['#3a4a78', '#1b2444', 24, 42] },
-      { d: 'M60 4l52 18-52 18L8 22z', f: ['#45589a', '#222c55', 4, 40] },
-      { d: circle(60, 21, 5), f: '#ffd45a' }, line('M60 21q30 2 36 14v16', '#ffd45a', 3),
-      { d: 'M92 50h9l3 16-7-4-8 4z', f: '#ffd45a', w: 2 },
-    ],
-    front: [
-      ...roundGlasses('#a8620a'),
-      { d: 'M6 98l20-6v28L6 126z', f: ['#1f8f8a', '#0f5a58', 92, 126] }, { d: 'M26 92l18 8v26l-18-6z', f: ['#27a89f', '#14706c', 92, 126] },
-      line('M10 104l12-4M10 111l12-4M30 103l10 4M30 110l10 4', '#fff6e2', 2),
-    ],
-  },
-  pip_frost: {
-    body: ['#dbe9f5', '#6d8bac'], wing: '#7fa0c2', strap: '#2a6da8', eyeRing: '#5fc8f5', iris: '#0f3a63',
-    back: cape('#8fdcff', '#1f5f9c', '#f4fdff'),
-    chest: [
-      { d: 'M30 82q30 18 60 0l-2 13q-28 17-56 0z', f: ['#6fd4f8', '#2a7fc0', 82, 106] },
-      { d: 'M40 96l-6 24 13-4 3-16z', f: '#3f9bd6' },
-    ],
-    hat: [
-      { d: 'M26 48Q22 14 60 12t34 36q-34-14-68 0z', f: ['#6fd4f8', '#2a6da8', 12, 48] },
-      { d: 'M46 20L40-2l14 15 6-20 6 20 14-15-6 22q-14-6-28 0z', f: ['#ffffff', '#9fe4ff', -4, 22] },
-      { d: 'M22 49q7-10 14-4 5-9 14-5 10-8 20 0 9-4 14 5 7-6 14 4-6 8-12 2-5 7-13 2-13 8-26 0-8 5-13-2-6 6-12-2z', f: ['#ffffff', '#d5ecfa', 38, 56] },
-      { d: 'M60 26l6 8-6 8-6-8z', f: '#eafdff', w: 2 },
-    ],
-    front: [flat(star4(16, 66, 7), '#eafdff'), flat(star4(106, 92, 8), '#eafdff'), flat(star4(100, 34, 5), '#eafdff')],
-  },
-  pip_aviator: {
-    body: ['#d19b62', '#6d3f22'], wing: '#7d4f30', strap: '#7a4a1f', eyeRing: '#c9924a', iris: INK,
-    back: [{ d: 'M74 84q28-10 44 4-10-1-12 5 8 2 10 10-22-12-42-5z', f: ['#ef5560', '#a61828', 78, 104] }],
-    chest: [{ d: 'M30 82q30 18 60 0l-3 12q-27 16-54 0z', f: ['#ef5560', '#a61828', 82, 104] }],
-    hat: [
-      { d: 'M24 58Q18 12 60 12t36 46l-11 14q0-26-6-30-19 6-38 0-6 4-6 30z', f: ['#a86a3a', '#5a3114', 12, 70] },
-      line('M60 13v24M32 30q28-12 56 0', '#f0c690', 2),
-      { d: circle(45, 34, 12), f: '#d9a441' }, { d: circle(75, 34, 12), f: '#d9a441' }, line('M57 34h6M33 34l-9 6M87 34l9 6', '#5a3114', 5),
-      { d: circle(45, 34, 7.5), f: ['#d9fbff', '#3fb0e8', 26, 42], w: 2 }, { d: circle(75, 34, 7.5), f: ['#d9fbff', '#3fb0e8', 26, 42], w: 2 },
-      line('M41 31l4-2M71 31l4-2', '#fff', 2.4),
-    ],
-  },
-  pip_moon_knight: {
-    body: ['#8f86c4', '#37305e'], wing: '#453c74', strap: '#c3cfd8', eyeRing: '#d5dde4', iris: '#3a1f7a',
-    back: [...cape('#3b3a86', '#121235', '#c9d6ff'), flat(star4(20, 112, 5), '#fff3b0'), flat(star4(99, 104, 6), '#fff3b0'), flat(star4(92, 124, 4), '#fff3b0')],
-    chest: [
-      { d: 'M38 90q22 10 44 0l-3 24q-19 16-38 0z', f: ['#f4f8fb', '#8796a8', 90, 124] },
-      { d: 'M65 97a10 10 0 1 0 3 15 8 8 0 1 1-3-15z', f: '#ffe07a', w: 1.6 },
-    ],
-    hat: [
-      { d: 'M27 50Q26 12 60 12t33 38l-9-6q-24-9-48 0z', f: ['#5a62a8', '#1e2250', 12, 50] },
-      { d: 'M72 2a17 17 0 1 0 10 27 13 13 0 1 1-10-27z', f: ['#fff6c2', '#ffc53d', 2, 32] },
-      line('M30 44q30-11 60 0', '#d5dde4', 5), { d: 'M60 32l5 6-5 6-5-6z', f: '#7ef0ff', w: 1.8 },
-      { d: 'M28 46L8 30l16 2-6-14 18 18zM92 46l20-16-16 2 6-14-18 18z', f: ['#eef3f6', '#8796a2', 18, 46], w: 2 },
-    ],
-    front: [flat(star4(14, 58, 6), '#fff3b0'), flat(star4(108, 70, 5), '#fff3b0')],
-  },
-  pip_emperor: {
-    body: ['#d9ab72', '#704226'], wing: '#85532f', strap: '#ffc53d', eyeRing: '#ffd45a', iris: '#7a0f1f',
-    back: cape('#e0303f', '#6a0a16', '#ffd45a'),
-    chest: [
-      { d: 'M27 80q33 22 66 0l4 11q-37 27-74 0z', f: ['#ffffff', '#e9e2d4', 80, 108] },
-      flat(`${circle(36, 91, 2)}${circle(48, 99, 2)}${circle(72, 99, 2)}${circle(84, 91, 2)}`, INK),
-      { d: 'M60 96l8 9-8 10-8-10z', f: ['#ff8f95', '#b3122c', 96, 115] },
-    ],
-    hat: [
-      { d: 'M30 44L24 10l18 14L60-2l18 26 18-14-6 34q-30-10-60 0z', f: ['#fff1a0', '#d99010', 0, 44] },
-      { d: 'M29 36q31-10 62 0l-1 10q-30-9-60 0z', f: ['#ffe07a', '#c8810c', 30, 46] },
-      { d: circle(24, 10, 4), f: '#d8343f', w: 1.8 }, { d: circle(96, 10, 4), f: '#d8343f', w: 1.8 }, { d: circle(60, -2, 4.5), f: '#4ac6f5', w: 1.8 },
-      { d: 'M60 19l6 8-6 8-6-8z', f: '#d8343f', w: 1.8 }, { d: circle(42, 38, 3), f: '#4ac6f5', w: 1.4 }, { d: circle(78, 38, 3), f: '#4ac6f5', w: 1.4 },
-    ],
-    // Quyền trượng đầu xúc xắc.
-    front: [
-      line('M104 130L100 78', INK, 7), line('M104 130L100 78', '#ffd45a', 3.6),
-      { d: 'M90 62l11-5 12 6v14l-11 6-12-7z', f: ['#fff6e2', '#e2c48e', 58, 82] },
-      flat(`${circle(96, 70, 2.2)}${circle(101, 60.5, 2)}${circle(108, 72, 2)}`, '#d8343f'),
-    ],
-  },
-};
-
-export function pipShapes(id: string, raised = false): Shape[] {
-  const k = PIPS[id] ?? PIPS.pip_explorer!;
-  const wings = raised
-    ? 'M26 76C8 66 4 40 14 22c4 10 8 13 12 14 6 10 10 22 10 34zM94 76c18-10 22-36 12-54-4 10-8 13-12 14-6 10-10 22-10 34z'
-    : 'M25 70c-12 14-13 36-4 48 2-7 5-9 8-9 5-10 5-26 2-40zM95 70c12 14 13 36 4 48-2-7-5-9-8-9-5-10-5-26-2-40z';
-  return [
-    flat(el(60, 134, 36, 5), 'rgb(20 10 5)', 0.3),
-    ...(k.back ?? []),
-    { d: 'M44 124l-7 9h8l3-4 2 4h7l-5-10zM76 124l7 9h-8l-3-4-2 4h-7l5-10z', f: '#f0a030' },
-    { d: 'M60 32C33 32 22 55 22 82c0 30 16 46 38 46s38-16 38-46c0-27-11-50-38-50z', f: [k.body[0], k.body[1], 40, 128] },
-    { d: el(60, 101, 23, 24), f: ['#fff6e2', '#e2c48e', 78, 124] },
-    line('M50 95q4 5 8 0M64 95q4 5 8 0M57 107q4 5 8 0', '#b58a55', 2),
-    { d: wings, f: k.wing },
-    line('M32 78Q58 100 84 108', k.strap, 6),
-    { d: circle(84, 109, 9), f: ['#fdfefe', '#8796a2', 100, 118] }, line('M84 104v5l4 2', INK, 2),
-    ...(k.chest ?? []),
-    { d: circle(45, 64, 16), f: k.eyeRing }, { d: circle(75, 64, 16), f: k.eyeRing },
-    { d: circle(45, 64, 11.5), f: '#fffaf0' }, { d: circle(75, 64, 11.5), f: '#fffaf0' },
-    flat(circle(47, 65, 6.5), k.iris), flat(circle(73, 65, 6.5), k.iris),
-    flat(circle(45, 62, 2.4), '#fff'), flat(circle(71, 62, 2.4), '#fff'),
-    { d: 'M60 71l-7 7 7 10 7-10z', f: '#ffc53d' },
-    ...k.hat,
-    ...(k.front ?? []),
   ];
 }
 
 // ---------------------------------------------------------------- Bàn Cờ
 
-export type Motif = 'facet' | 'slate' | 'leaf' | 'gear' | 'astral';
+export type Motif = 'facet' | 'slate' | 'leaf' | 'gear' | 'astral' | 'marble' | 'steam' | 'sakura';
 
 export interface BoardStyle {
   /** Ghi đè màu đá của chặng; rỗng = giữ màu theo chặng. */
@@ -344,6 +220,9 @@ const BOARDS: Record<string, BoardStyle> = {
   board_jade: { theme: { stone: '#a9d8b4', stoneDeep: '#4f8f68', slot: '#3f7a5c', slotDeep: '#1c4533' }, metal: ['#fff3b8', '#b8862a', '#f0d070'], motif: 'leaf' },
   board_amber_hall: { theme: { stone: '#e8b876', stoneDeep: '#a5662c', slot: '#7a4c34', slotDeep: '#3f2418' }, metal: ['#ffd79a', '#8a4e1e', '#e09a52'], motif: 'gear' },
   board_astral: { theme: { stone: '#4a4f86', stoneDeep: '#242750', slot: '#262a5c', slotDeep: '#0c0e2a' }, metal: ['#e9e4ff', '#6a5cb0', '#b9aaf5'], motif: 'astral' },
+  board_marble: { theme: { stone: '#f4f1ee', stoneDeep: '#b9b2c0', slot: '#6d7290', slotDeep: '#33364e' }, metal: ['#fff6c8', '#b98a24', '#ffd45a'], motif: 'marble' },
+  board_steam: { theme: { stone: '#b08a6a', stoneDeep: '#5e4232', slot: '#4f625e', slotDeep: '#1e2c2a' }, metal: ['#e8b070', '#6a3a1c', '#c8813f'], motif: 'steam' },
+  board_sakura: { theme: { stone: '#ffd9e4', stoneDeep: '#d5829e', slot: '#8a5a86', slotDeep: '#45294a' }, metal: ['#ffe6ee', '#b85a7a', '#ff9dbd'], motif: 'sakura' },
 };
 
 export const boardStyle = (id: string): BoardStyle => BOARDS[id] ?? BOARDS.board_sandstone!;
@@ -391,6 +270,36 @@ export function paintMotif(c: Ctx, motif: Motif, seed: number): void {
       c.lineTo(Math.cos(a) * 0.33, Math.sin(a) * 0.33);
     }
     c.stroke();
+  } else if (motif === 'marble') {
+    c.strokeStyle = 'rgba(255,255,255,0.4)';
+    c.lineWidth = 0.018;
+    c.beginPath();
+    const k = (seed % 5) * 0.06;
+    c.moveTo(-0.4, -0.25 + k);
+    c.bezierCurveTo(-0.1, -0.05, -0.05, -0.3 + k, 0.4, 0.2 - k);
+    c.moveTo(-0.08, -0.1 + k * 0.5);
+    c.quadraticCurveTo(0.02, 0.2, -0.16, 0.4);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,212,90,0.4)';
+    c.strokeRect(-0.24, -0.24, 0.48, 0.48);
+  } else if (motif === 'steam') {
+    c.strokeStyle = 'rgba(230,160,90,0.38)';
+    c.lineWidth = 0.075;
+    c.beginPath();
+    c.moveTo(-0.42, 0.14);
+    c.lineTo(-0.05, 0.14);
+    c.arcTo(0.14, 0.14, 0.14, 0.42, 0.14);
+    c.lineTo(0.14, 0.42);
+    c.stroke();
+    c.fillStyle = 'rgba(235,245,245,0.22)';
+    for (const [x, y, r] of [[0.14, -0.06, 0.09], [0.22, -0.18, 0.12], [0.08, -0.25, 0.08]]) {
+      c.beginPath();
+      c.arc(x!, y!, r!, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else if (motif === 'sakura') {
+    blossom(c, ((seed % 3) - 1) * 0.12, 0.06, 0.17, 'rgba(255,170,200,0.5)', seed);
+    blossom(c, 0.24, -0.2, 0.08, 'rgba(255,215,230,0.6)', seed * 2);
   } else {
     c.strokeStyle = 'rgba(180,170,255,0.3)';
     c.lineWidth = 0.014;
@@ -406,9 +315,75 @@ export function paintMotif(c: Ctx, motif: Motif, seed: number): void {
   }
 }
 
+function blossom(c: Ctx, x: number, y: number, r: number, color: string, rot = 0): void {
+  c.fillStyle = color;
+  for (let i = 0; i < 5; i++) {
+    const a = rot + (i * Math.PI * 2) / 5;
+    c.beginPath();
+    c.ellipse(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.55, r * 0.4, a, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = '#ffd45a';
+  c.beginPath();
+  c.arc(x, y, r * 0.24, 0, Math.PI * 2);
+  c.fill();
+}
+
+/** Phụ kiện 4 góc khung bàn: mỗi bàn một dáng riêng nhô ra ngoài viền. */
+export function paintBoardTrim(c: Ctx, motif: Motif, x: number, y: number, w: number, h: number): void {
+  if (motif === 'facet') return;
+  for (const [cx, cy, dx, dy] of [[x, y, -1, -1], [x + w, y, 1, -1], [x, y + h, -1, 1], [x + w, y + h, 1, 1]] as const) {
+    c.save();
+    c.translate(cx - dx * 0.14, cy - dy * 0.14);
+    c.scale(dx * 0.01, dy * 0.01);
+    c.lineJoin = 'round';
+    c.strokeStyle = INK;
+    c.lineWidth = 2.6;
+    const solid = (d: string, fill: string) => {
+      const path = new Path2D(d);
+      c.fillStyle = fill;
+      c.fill(path);
+      c.stroke(path);
+    };
+    const round = (px: number, py: number, r: number, fill: string) => solid(circle(px, py, r), fill);
+    if (motif === 'slate') {
+      solid('M-6 22L-10-6L22-10L14 4L6 2L4 14Z', '#b8d2ec');
+      round(4, 4, 6, '#eef8ff');
+    } else if (motif === 'leaf') {
+      solid('M2 2Q36-4 32 20Q10 24 2 2Z', '#6fd07c');
+      solid('M2 2Q-4 36 20 32Q24 10 2 2Z', '#4fae62');
+      round(4, 4, 9, '#b9f5c8');
+    } else if (motif === 'gear') {
+      solid('M-18 0L-9-4L-12-14L0-11L4-20L12-11L22-13L18-3L26 4L15 7L16 18L6 13L0 22L-5 12L-16 13L-11 5Z', '#e09a42');
+      round(2, 2, 7, '#ffe0a0');
+    } else if (motif === 'astral') {
+      solid(star4(6, 6, 28), '#cbb8ff');
+      round(6, 6, 7, '#ffe9a0');
+    } else if (motif === 'marble') {
+      // Đầu cột cẩm thạch.
+      solid('M-14-14H20V-6H12V14H-6V-6H-14Z', '#fbf8f4');
+      solid('M-10 16H18V24H-10Z', '#ffd45a');
+    } else if (motif === 'steam') {
+      solid('M-4-24H12V6H-4Z', '#c8813f');
+      solid('M-8-28H16V-18H-8Z', '#e8b070');
+      round(4, 6, 13, '#8a5a3a');
+      round(4, 6, 5, '#fff0c0');
+    } else {
+      for (const [px, py, r] of [[0, 2, 12], [22, -4, 8], [-2, 24, 7]] as const) {
+        for (let i = 0; i < 5; i++) round(px + Math.cos((i * Math.PI * 2) / 5) * r * 0.65, py + Math.sin((i * Math.PI * 2) / 5) * r * 0.65, r * 0.55, '#ffb3cc');
+        round(px, py, r * 0.35, '#ffd45a');
+      }
+    }
+    c.restore();
+  }
+}
+
 // ---------------------------------------------------------------- Hiệu Ứng
 
-export type ParticleShape = 'square' | 'spark' | 'snow' | 'petal' | 'comet' | 'star';
+export type ParticleShape = 'square' | 'spark' | 'snow' | 'petal' | 'comet' | 'star' | 'maple' | 'bolt' | 'ripple' | 'burst';
+
+/** Hạt này quay theo hướng bay (không tự xoay). */
+export const DIRECTED: readonly ParticleShape[] = ['comet', 'spark', 'bolt'];
 
 export interface FxStyle {
   /** null = giữ màu theo từng quân. */
@@ -424,6 +399,10 @@ const FX: Record<string, FxStyle> = {
   fx_petal: { color: '#ff8fa8', accent: '#ffd0a0', shape: 'petal' },
   fx_comet: { color: '#7f9bff', accent: '#dfe6ff', shape: 'comet' },
   fx_stardust: { color: '#ffd84a', accent: '#d8a8ff', shape: 'star' },
+  fx_maple: { color: '#ff6a2a', accent: '#ffc23f', shape: 'maple' },
+  fx_arcane: { color: '#b06bff', accent: '#f0d4ff', shape: 'bolt' },
+  fx_ripple: { color: '#35d6e8', accent: '#d8fbff', shape: 'ripple' },
+  fx_firework: { color: '#ffd23f', accent: '#ff6a8a', shape: 'burst' },
 };
 
 export const fxStyle = (id: string): FxStyle => FX[id] ?? FX.fx_classic!;
@@ -461,6 +440,35 @@ export function paintParticle(c: Ctx, shape: ParticleShape, x: number, y: number
   } else if (shape === 'comet') {
     c.arc(0, 0, 0.8, -Math.PI / 2, Math.PI / 2);
     c.lineTo(-2.8, 0);
+    c.fill();
+  } else if (shape === 'maple') {
+    const leaf = [0, -1.7, 0.35, -0.8, 1.15, -1, 0.9, -0.15, 1.7, 0.1, 0.8, 0.6, 1, 1.2, 0.15, 0.85, 0.12, 1.7, -0.12, 1.7, -0.15, 0.85, -1, 1.2, -0.8, 0.6, -1.7, 0.1, -0.9, -0.15, -1.15, -1, -0.35, -0.8];
+    for (let i = 0; i < leaf.length; i += 2) c.lineTo(leaf[i]!, leaf[i + 1]!);
+    c.fill();
+  } else if (shape === 'bolt') {
+    c.moveTo(-1.9, -0.1);
+    c.lineTo(-0.5, -0.65);
+    c.lineTo(0.2, 0.25);
+    c.lineTo(1.9, -0.25);
+    c.lineWidth = 0.44;
+    c.lineJoin = 'miter';
+    c.stroke();
+  } else if (shape === 'ripple') {
+    c.lineWidth = 0.28;
+    c.arc(0, 0, 1.25, 0, Math.PI * 2);
+    c.moveTo(0.55, 0);
+    c.arc(0, 0, 0.55, 0, Math.PI * 2);
+    c.stroke();
+  } else if (shape === 'burst') {
+    c.lineWidth = 0.26;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      c.moveTo(Math.cos(a) * 0.6, Math.sin(a) * 0.6);
+      c.lineTo(Math.cos(a) * 1.6, Math.sin(a) * 1.6);
+    }
+    c.stroke();
+    c.beginPath();
+    c.arc(0, 0, 0.36, 0, Math.PI * 2);
     c.fill();
   } else {
     for (let i = 0; i < 10; i++) {

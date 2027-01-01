@@ -8,5 +8,5 @@ export function DieArt({ skin = 'dice_ivory', face = 5 }: { skin?: string; face?
 
 export function BigDie({ size = 100, className, skin }: { size?: number; className?: string; skin?: string }) {
   // Khung rộng hơn một chút để vương miện / tinh thể không bị cắt.
-  return <svg className={className} width={size} height={size} viewBox="-4 -8 108 108" aria-hidden><DieArt skin={skin} /></svg>;
+  return <svg className={className} width={size} height={size} viewBox="-9 -12 118 116" aria-hidden><DieArt skin={skin} /></svg>;
 }

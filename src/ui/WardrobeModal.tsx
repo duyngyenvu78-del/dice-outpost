@@ -1,13 +1,13 @@
 // Tủ Đồ: xem trước trên sân khấu, mặc lẻ hoặc cả bộ, mặc định / phối ngẫu nhiên.
 import { useState } from 'react';
-import { SKINS, activeLoadout, getSkin, ownedCount, type ShopSave, type SkinSlot } from '../game/shop.ts';
+import { SKINS, activeLoadout, ownedCount, wear, type ShopSave, type SkinSlot } from '../game/shop.ts';
 import { t } from '../i18n/index.ts';
 import { FitText } from './FitText.tsx';
 import { ComboList, SkinGrid, type SkinActions } from './SkinCards.tsx';
 import { SkinPreviewStage } from './SkinPreviewStage.tsx';
 
 export type WardrobeTab = 'combo' | SkinSlot;
-export const WARDROBE_TABS: WardrobeTab[] = ['combo', 'dice', 'board', 'mascot', 'fx'];
+export const WARDROBE_TABS: WardrobeTab[] = ['combo', 'mascot', 'dice', 'board', 'mythic', 'fx', 'frame'];
 
 interface Props extends Omit<SkinActions, 'onPreview'> {
   save: ShopSave;
@@ -19,12 +19,18 @@ interface Props extends Omit<SkinActions, 'onPreview'> {
   onClose: () => void;
 }
 
+/** Dải lọc cuộn ngang: đưa mục đang chọn vào tầm nhìn. */
+export function showActive(strip: HTMLDivElement | null): void {
+  const on = strip?.querySelector<HTMLElement>('.on');
+  if (strip && on) strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.clientWidth) / 2;
+}
+
 export function WardrobeModal({ save, today, initialTab = 'combo', reduced, onReset, onRandom, onClose, ...actions }: Props) {
   const [tab, setTab] = useState<WardrobeTab>(initialTab);
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [preview, setPreview] = useState<string[]>([]);
-  const loadout = { ...activeLoadout(save, today) };
-  for (const id of preview) loadout[getSkin(id)!.slot] = id;
+  const loadout = activeLoadout(save, today);
+  for (const id of preview) wear(loadout, id);
   // Mặc / mua xong thì sân khấu quay về đúng bộ đang mặc.
   const done = <A extends unknown[]>(run: (...args: A) => void) => (...args: A) => { setPreview([]); run(...args); };
   const shared = {
@@ -39,11 +45,11 @@ export function WardrobeModal({ save, today, initialTab = 'combo', reduced, onRe
           <h2>{t('wardrobe.title')}</h2>
           <button className="close" onClick={onClose} aria-label={t('common.close')}>✕</button>
         </header>
-        <SkinPreviewStage loadout={loadout} reduced={reduced} />
-        <div className="segments" role="tablist">
+        <SkinPreviewStage loadout={loadout} reduced={reduced} focus={preview} />
+        <div className="segments scrolls" role="tablist" ref={showActive}>
           {WARDROBE_TABS.map((id) => (
             <button key={id} role="tab" aria-selected={tab === id} data-tab={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
-              <FitText text={t(`wardrobe.${id}`)} />
+              {t(`wardrobe.${id}`)}
             </button>
           ))}
         </div>

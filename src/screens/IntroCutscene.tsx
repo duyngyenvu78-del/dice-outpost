@@ -1,7 +1,7 @@
 // 3 khung mở đầu, có Bỏ qua. Dùng cả cho lần đầu và "Xem lại mở đầu" trong Cài đặt.
 import { useState } from 'react';
 import { DieArt } from '../art/BigDie.tsx';
-import { PipArt } from '../art/Pip.tsx';
+import { pipUrl } from '../art/Pip.tsx';
 import { Scene } from '../art/Scene.tsx';
 import { t } from '../i18n/index.ts';
 import { unitIconUrl } from '../render/unitArt.ts';
@@ -49,7 +49,7 @@ function Summon() {
         <image key={id} className="bob" href={unitIconUrl(id)} x={[4, 14, 170, 180][i]} y={[132, 42, 42, 132][i]} width="56" height="56" />
       ))}
       <path d="M-200 272l200-10q120-30 240 0l200 10v230h-640z" fill="#d9b876" stroke={INK} strokeWidth="3" />
-      <g transform="translate(48 130) scale(1.2)"><PipArt raised /></g>
+      <image href={pipUrl('pip_explorer', true)} x="48" y="128" width="144" height="155" />
       <g className="bob"><g transform="translate(83 66) scale(0.75)"><DieArt /></g></g>
     </svg>
   );

@@ -1,8 +1,10 @@
 // Diorama Trạm Gác: vòm cổng sa thạch, trời ngọc lam, cờ, đèn lồng, bệ xúc xắc và Pip.
 // Chạm vào `data-slot` (dice / mascot) để mở Tủ Đồ đúng tab.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { drawPip } from '../render/pipArt.ts';
+import { ActorCanvas } from './ActorCanvas.tsx';
 import { DieArt } from './BigDie.tsx';
-import { PipArt } from './Pip.tsx';
+import { PIP_VIEW } from './Pip.tsx';
 
 const INK = '#2a1b14';
 
@@ -45,7 +47,23 @@ export function Scene({ align = 'xMidYMax', mascot = true, poster = false, masco
       window.setTimeout(() => { setNudged(''); onPick(slot); }, 220);
     },
   } : {});
+  // Pip vẽ bằng canvas phủ lên đúng chỗ của nó trong khung 240×300.
+  const wrap = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ k: 0, x: 0, y: 0 });
+  useEffect(() => {
+    const el = wrap.current!;
+    const observer = new ResizeObserver(() => {
+      const { clientWidth: w, clientHeight: h } = el;
+      const k = Math.min(w / 240, h / 300);
+      setFit({ k, x: (w - 240 * k) / 2, y: (h - 300 * k) * (align === 'xMidYMid' ? 0.5 : 1) });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [align]);
+  const skin = pip ?? 'pip_explorer';
+  const PIP_SCALE = 1.25;
   return (
+    <div className="scene-wrap" ref={wrap}>
     <svg className="scene" viewBox="0 0 240 300" preserveAspectRatio={`${align} meet`} aria-hidden={mascotLabel ? undefined : true}>
       <defs>
         <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1f8f9a" /><stop offset="0.55" stopColor="#7fd6c8" /><stop offset="1" stopColor="#ffe2a6" /></linearGradient>
@@ -91,8 +109,8 @@ export function Scene({ align = 'xMidYMax', mascot = true, poster = false, masco
         <g className="bob"><g transform="translate(13 126) scale(1.06)"><DieArt skin={dice} /></g></g>
       </g>
       {mascot && (
-        <g data-slot="mascot" transform="translate(8 142)" role={mascotLabel ? 'img' : undefined} aria-label={mascotLabel} {...touch('mascot')}>
-          <g className="breathe"><PipArt skin={pip} /></g>
+        <g data-slot="mascot" role={mascotLabel ? 'img' : undefined} aria-label={mascotLabel} {...touch('mascot')}>
+          <rect x="16" y="168" width="96" height="110" fill="transparent" />
         </g>
       )}
       {poster && (
@@ -101,5 +119,11 @@ export function Scene({ align = 'xMidYMax', mascot = true, poster = false, masco
         </g>
       )}
     </svg>
+    {mascot && fit.k > 0 && (
+      <ActorCanvas id={skin} draw={(c, pose) => drawPip(c, skin, pose)} view={PIP_VIEW} animate
+        className={`scene-pip${nudged === 'mascot' ? ' nudge' : ''}`} width={PIP_VIEW[2] * PIP_SCALE * fit.k}
+        style={{ left: fit.x + (68 + PIP_VIEW[0] * PIP_SCALE) * fit.k, top: fit.y + (276 - (34 - PIP_VIEW[1]) * PIP_SCALE) * fit.k }} />
+    )}
+    </div>
   );
 }

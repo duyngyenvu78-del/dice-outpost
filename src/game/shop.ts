@@ -11,9 +11,11 @@ import type { UnitRarity } from './types.ts';
 
 // ---------------------------------------------------------------- Danh mục Skin
 
-export type SkinSlot = 'dice' | 'board' | 'mascot' | 'fx';
+export type SkinSlot = 'dice' | 'board' | 'mascot' | 'fx' | 'mythic' | 'frame';
+/** Ô chỉ mặc 1 món; `mythic` mặc riêng cho từng Thần Thoại. */
+export type SingleSlot = Exclude<SkinSlot, 'mythic'>;
 export type SkinRarity = 'common' | 'rare' | 'epic' | 'legendary';
-export type UnlockSource = 'default' | 'gems' | 'pass' | 'badge' | 'pass_or_gems' | 'vip_or_gems';
+export type UnlockSource = 'default' | 'gems' | 'pass' | 'badge' | 'pass_or_gems' | 'vip_or_gems' | 'collector';
 
 export interface SkinDef {
   id: string;
@@ -26,7 +28,11 @@ export interface SkinDef {
 }
 
 export const COLLECTOR_POINTS: Record<SkinRarity, number> = { common: 1, rare: 2, epic: 4, legendary: 7 };
-export const SKIN_SLOTS: readonly SkinSlot[] = ['dice', 'board', 'mascot', 'fx'];
+export const SKIN_SLOTS: readonly SkinSlot[] = ['dice', 'board', 'mascot', 'fx', 'mythic', 'frame'];
+export const SINGLE_SLOTS: readonly SingleSlot[] = ['dice', 'board', 'mascot', 'fx', 'frame'];
+export const MYTHIC_IDS = ['myth_tempest_rook', 'myth_glacier_king', 'myth_solar_alchemist', 'myth_dice_sovereign'] as const;
+/** Thần Thoại mà skin `mythic` này thay ngoại hình (id mặc định = id đơn vị). */
+export const mythicUnitOf = (skinId: string): string => MYTHIC_IDS.find((id) => skinId === id || skinId.startsWith(`${id}_`)) ?? '';
 
 const skin = (slot: SkinSlot, id: string, rarity: SkinRarity, price: number, unlockSource: UnlockSource = price ? 'gems' : 'default'): SkinDef =>
   ({ id, slot, rarity, price, unlockSource, collectorPoints: COLLECTOR_POINTS[rarity] });
@@ -40,11 +46,18 @@ export const SKINS: readonly SkinDef[] = [
   skin('dice', 'dice_obsidian', 'legendary', 520),
   skin('dice', 'dice_royal_crown', 'legendary', 0, 'pass'),
   skin('dice', 'dice_sand_master', 'legendary', 0, 'badge'),
+  skin('dice', 'dice_emerald', 'epic', 420),
+  skin('dice', 'dice_sakura', 'epic', 460),
+  skin('dice', 'dice_magma', 'legendary', 540),
+  skin('dice', 'dice_galaxy', 'legendary', 600),
   skin('board', 'board_sandstone', 'common', 0),
   skin('board', 'board_slate', 'rare', 280),
   skin('board', 'board_jade', 'epic', 360),
   skin('board', 'board_amber_hall', 'epic', 440),
   skin('board', 'board_astral', 'legendary', 580),
+  skin('board', 'board_marble', 'epic', 420),
+  skin('board', 'board_steam', 'epic', 480),
+  skin('board', 'board_sakura', 'legendary', 560),
   skin('mascot', 'pip_explorer', 'common', 0),
   skin('mascot', 'pip_sailor', 'rare', 240),
   skin('mascot', 'pip_alchemist', 'epic', 320),
@@ -53,17 +66,39 @@ export const SKINS: readonly SkinDef[] = [
   skin('mascot', 'pip_aviator', 'epic', 420),
   skin('mascot', 'pip_moon_knight', 'legendary', 540),
   skin('mascot', 'pip_emperor', 'legendary', 560, 'vip_or_gems'),
+  skin('mascot', 'pip_lantern', 'epic', 400),
+  skin('mascot', 'pip_smith', 'epic', 420),
+  skin('mascot', 'pip_detective', 'epic', 440),
+  skin('mascot', 'pip_ninja', 'legendary', 520),
+  skin('mascot', 'pip_star_mage', 'legendary', 560),
+  skin('mascot', 'pip_bean_king', 'legendary', 620),
   skin('fx', 'fx_classic', 'common', 0),
   skin('fx', 'fx_spark', 'rare', 180),
   skin('fx', 'fx_snowflake', 'rare', 240),
   skin('fx', 'fx_petal', 'epic', 280),
   skin('fx', 'fx_comet', 'epic', 340),
   skin('fx', 'fx_stardust', 'legendary', 420, 'pass_or_gems'),
+  skin('fx', 'fx_maple', 'rare', 260),
+  skin('fx', 'fx_ripple', 'epic', 320),
+  skin('fx', 'fx_arcane', 'epic', 380),
+  skin('fx', 'fx_firework', 'legendary', 480),
+  // Ngoại hình mặc định của Thần Thoại / khung không cộng Điểm Sưu Tập (ai cũng có sẵn).
+  ...MYTHIC_IDS.map((id) => ({ ...skin('mythic', id, 'common', 0), collectorPoints: 0 })),
+  skin('mythic', 'myth_tempest_rook_blood', 'legendary', 640),
+  skin('mythic', 'myth_glacier_king_aurora', 'legendary', 640),
+  skin('mythic', 'myth_solar_alchemist_moon', 'legendary', 640),
+  skin('mythic', 'myth_dice_sovereign_dragon', 'legendary', 720),
+  { ...skin('frame', 'frame_sandstone', 'common', 0), collectorPoints: 0 },
+  skin('frame', 'frame_jade', 'rare', 200),
+  skin('frame', 'frame_silver', 'rare', 240),
+  skin('frame', 'frame_aurora', 'epic', 360),
+  skin('frame', 'frame_dragon', 'legendary', 500),
+  skin('frame', 'frame_galaxy', 'legendary', 0, 'collector'),
 ];
 
 const SKIN_BY_ID = new Map(SKINS.map((s) => [s.id, s]));
 export const getSkin = (id: string): SkinDef | undefined => SKIN_BY_ID.get(id);
-export const DEFAULT_SKINS: Record<SkinSlot, string> = { dice: 'dice_ivory', board: 'board_sandstone', mascot: 'pip_explorer', fx: 'fx_classic' };
+export const DEFAULT_SKINS: Record<SingleSlot, string> = { dice: 'dice_ivory', board: 'board_sandstone', mascot: 'pip_explorer', fx: 'fx_classic', frame: 'frame_sandstone' };
 export const VIP_MASCOT = 'pip_emperor';
 export const BADGE_SKIN = 'dice_sand_master';
 
@@ -71,19 +106,25 @@ export const BADGE_SKIN = 'dice_sand_master';
 
 export interface BundleDef {
   id: string;
-  /** Giá VNĐ khi chưa sở hữu món nào trong bộ (đã giảm 30%). */
+  /** Giá VNĐ khi chưa sở hữu món nào trong bộ (đã giảm). */
   price: number;
+  /** % giảm ghi trên thẻ (30–40). */
+  discount: number;
   skins: string[];
   keys: number;
 }
 
-export const BUNDLE_DISCOUNT = 0.3;
 export const BUNDLES: readonly BundleDef[] = [
-  { id: 'bundle_brass', price: 69000, skins: ['dice_brass', 'board_amber_hall', 'fx_spark'], keys: 0 },
-  { id: 'bundle_frost', price: 89000, skins: ['dice_glacier', 'pip_frost', 'fx_snowflake'], keys: 0 },
-  { id: 'bundle_sky', price: 99000, skins: ['dice_amber', 'pip_aviator', 'fx_petal'], keys: 0 },
-  { id: 'bundle_astral', price: 119000, skins: ['dice_obsidian', 'board_astral', 'pip_moon_knight', 'fx_comet'], keys: 0 },
-  { id: 'bundle_royal', price: 149000, skins: ['pip_emperor', 'fx_stardust', 'board_jade'], keys: 3 },
+  { id: 'bundle_brass', price: 69000, discount: 30, skins: ['dice_brass', 'board_amber_hall', 'fx_spark'], keys: 0 },
+  { id: 'bundle_frost', price: 89000, discount: 30, skins: ['dice_glacier', 'pip_frost', 'fx_snowflake'], keys: 0 },
+  { id: 'bundle_sky', price: 99000, discount: 30, skins: ['dice_amber', 'pip_aviator', 'fx_petal'], keys: 0 },
+  { id: 'bundle_astral', price: 119000, discount: 30, skins: ['dice_obsidian', 'board_astral', 'pip_moon_knight', 'fx_comet'], keys: 0 },
+  { id: 'bundle_royal', price: 149000, discount: 30, skins: ['pip_emperor', 'fx_stardust', 'board_jade'], keys: 3 },
+  { id: 'bundle_sakura', price: 99000, discount: 35, skins: ['dice_sakura', 'board_sakura', 'fx_maple', 'frame_jade'], keys: 0 },
+  { id: 'bundle_forge', price: 129000, discount: 35, skins: ['dice_magma', 'pip_smith', 'myth_tempest_rook_blood', 'fx_spark'], keys: 1 },
+  { id: 'bundle_galaxy', price: 139000, discount: 40, skins: ['dice_galaxy', 'pip_star_mage', 'fx_arcane', 'frame_aurora'], keys: 2 },
+  { id: 'bundle_lantern', price: 119000, discount: 35, skins: ['pip_lantern', 'myth_solar_alchemist_moon', 'board_steam', 'fx_firework'], keys: 1 },
+  { id: 'bundle_detective', price: 99000, discount: 35, skins: ['pip_detective', 'dice_emerald', 'board_marble', 'fx_ripple'], keys: 0 },
 ];
 export const getBundle = (id: string): BundleDef | undefined => BUNDLES.find((b) => b.id === id);
 
@@ -104,6 +145,9 @@ export interface ShopSave extends MetaSave {
   equippedBoardSkin: string;
   equippedMascotSkin: string;
   equippedFxSkin: string;
+  /** Thần Thoại → id skin biến thể đang mặc (vắng = ngoại hình mặc định). */
+  equippedMythicSkin: Record<string, string>;
+  equippedFrameSkin: string;
   /** Skin đang dùng thử cho 1 trận, '' = không. Không bao giờ ghi đè đồ đang mặc. */
   trialSkin: string;
   /** SKU đã mua (gói một lần, gói Đá đã ăn thưởng ×2 lần đầu). */
@@ -128,6 +172,7 @@ export const emptyShop = (): Omit<ShopSave, keyof MetaSave> => ({
   goldenKeys: 0, skins: [],
   equippedDiceSkin: DEFAULT_SKINS.dice, equippedBoardSkin: DEFAULT_SKINS.board,
   equippedMascotSkin: DEFAULT_SKINS.mascot, equippedFxSkin: DEFAULT_SKINS.fx,
+  equippedMythicSkin: {}, equippedFrameSkin: DEFAULT_SKINS.frame,
   trialSkin: '', purchases: [], monthlyUntil: '', claims: {}, insuranceUsed: 0, perkPoints: 0, passXp: 0, passClaimed: [],
   pityLegend: 0, pityMythic: 0, market: { day: '', refresh: 0, bought: [] }, collectorClaimed: [],
 });
@@ -300,24 +345,51 @@ function own(save: ShopSave, id: string): void {
   if (!owns(save, id)) save.skins = [...save.skins, id];
 }
 
-const FIELD = { dice: 'equippedDiceSkin', board: 'equippedBoardSkin', mascot: 'equippedMascotSkin', fx: 'equippedFxSkin' } as const;
-export type Loadout = Record<SkinSlot, string>;
+const FIELD = { dice: 'equippedDiceSkin', board: 'equippedBoardSkin', mascot: 'equippedMascotSkin', fx: 'equippedFxSkin', frame: 'equippedFrameSkin' } as const;
+export type Loadout = Record<SingleSlot, string> & { mythic: Record<string, string> };
+
+/** Khoác một món lên bộ đồ (dùng cho xem trước và dùng thử). */
+export function wear(loadout: Loadout, id: string): void {
+  const def = getSkin(id);
+  if (!def) return;
+  if (def.slot !== 'mythic') loadout[def.slot] = id;
+  else if (def.unlockSource === 'default') delete loadout.mythic[mythicUnitOf(id)];
+  else loadout.mythic[mythicUnitOf(id)] = id;
+}
+
+export function isWorn(loadout: Loadout, id: string): boolean {
+  const def = getSkin(id);
+  if (!def) return false;
+  if (def.slot !== 'mythic') return loadout[def.slot] === id;
+  const unit = mythicUnitOf(id);
+  return (loadout.mythic[unit] ?? unit) === id;
+}
 
 /** Bộ đang hiển thị: đồ đang mặc (mất quyền mượn thì về mặc định), phủ thêm món dùng thử. */
 export function activeLoadout(save: ShopSave, today: string): Loadout {
-  const out = { ...DEFAULT_SKINS };
-  for (const slot of SKIN_SLOTS) if (canUse(save, save[FIELD[slot]], today)) out[slot] = save[FIELD[slot]];
-  const trial = getSkin(save.trialSkin);
-  if (trial) out[trial.slot] = trial.id;
+  const out: Loadout = { ...DEFAULT_SKINS, mythic: {} };
+  for (const slot of SINGLE_SLOTS) if (canUse(save, save[FIELD[slot]], today)) out[slot] = save[FIELD[slot]];
+  for (const id of Object.values(save.equippedMythicSkin)) if (canUse(save, id, today)) wear(out, id);
+  wear(out, save.trialSkin);
   return out;
 }
 
 export function equip(save: ShopSave, id: string, today: string): boolean {
   const def = getSkin(id);
   if (!def || !canUse(save, id, today)) return false;
-  save[FIELD[def.slot]] = id;
-  // Mặc đồ thật thì bỏ món dùng thử cùng ô.
-  if (getSkin(save.trialSkin)?.slot === def.slot) save.trialSkin = '';
+  const trial = getSkin(save.trialSkin);
+  if (def.slot === 'mythic') {
+    const unit = mythicUnitOf(id);
+    const next = { ...save.equippedMythicSkin };
+    if (def.unlockSource === 'default') delete next[unit];
+    else next[unit] = id;
+    save.equippedMythicSkin = next;
+    // Mặc đồ thật thì bỏ món dùng thử cùng Thần Thoại.
+    if (trial?.slot === 'mythic' && mythicUnitOf(trial.id) === unit) save.trialSkin = '';
+  } else {
+    save[FIELD[def.slot]] = id;
+    if (trial?.slot === def.slot) save.trialSkin = '';
+  }
   return true;
 }
 
@@ -326,7 +398,7 @@ export const isComboUsable = (save: ShopSave, bundleId: string, today: string): 
   getBundle(bundleId)?.skins.every((id) => canUse(save, id, today)) ?? false;
 export function isComboFullyEquipped(save: ShopSave, bundleId: string, today: string): boolean {
   const loadout = activeLoadout(save, today);
-  return getBundle(bundleId)?.skins.every((id) => loadout[getSkin(id)!.slot] === id) ?? false;
+  return getBundle(bundleId)?.skins.every((id) => isWorn(loadout, id)) ?? false;
 }
 
 export function equipCombo(save: ShopSave, bundleId: string, today: string): boolean {
@@ -336,15 +408,18 @@ export function equipCombo(save: ShopSave, bundleId: string, today: string): boo
 }
 
 export function randomizeEquipped(save: ShopSave, rng: Rng, today: string): void {
-  for (const slot of SKIN_SLOTS) {
-    const pool = SKINS.filter((s) => s.slot === slot && canUse(save, s.id, today));
+  const pick = (filter: (s: SkinDef) => boolean) => {
+    const pool = SKINS.filter((s) => filter(s) && canUse(save, s.id, today));
     equip(save, pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]!.id, today);
-  }
+  };
+  for (const slot of SINGLE_SLOTS) pick((s) => s.slot === slot);
+  for (const unit of MYTHIC_IDS) pick((s) => s.slot === 'mythic' && mythicUnitOf(s.id) === unit);
   save.trialSkin = '';
 }
 
 export function resetDefaultSkins(save: ShopSave): void {
-  for (const slot of SKIN_SLOTS) save[FIELD[slot]] = DEFAULT_SKINS[slot];
+  for (const slot of SINGLE_SLOTS) save[FIELD[slot]] = DEFAULT_SKINS[slot];
+  save.equippedMythicSkin = {};
   save.trialSkin = '';
 }
 
@@ -372,22 +447,26 @@ export function buySkin(save: ShopSave, id: string): boolean {
 
 export const collectorPoints = (save: ShopSave): number => SKINS.reduce((sum, s) => sum + (owns(save, s.id) ? s.collectorPoints : 0), 0);
 
-export const COLLECTOR_TRACK: readonly { points: number; gems: number; keys: number }[] = [
+export const COLLECTOR_TRACK: readonly { points: number; gems: number; keys: number; skin?: string }[] = [
   { points: 6, gems: 30, keys: 0 },
   { points: 14, gems: 50, keys: 1 },
   { points: 24, gems: 80, keys: 1 },
   { points: 38, gems: 120, keys: 2 },
   { points: 55, gems: 180, keys: 2 },
   { points: 75, gems: 300, keys: 3 },
+  { points: 95, gems: 350, keys: 3 },
+  { points: 120, gems: 450, keys: 4 },
+  { points: 150, gems: 600, keys: 5, skin: 'frame_galaxy' },
 ];
 /** Bậc khung viền TopBar: 0 = chưa có, 1 = đồng, 2 = bạc, 3 = vàng. */
-export const collectorFrame = (save: ShopSave): number => Math.floor(save.collectorClaimed.length / 2);
+export const collectorFrame = (save: ShopSave): number => Math.min(3, Math.floor(save.collectorClaimed.length / 2));
 
 export function claimCollector(save: ShopSave, points: number): boolean {
   const step = COLLECTOR_TRACK.find((s) => s.points === points);
   if (!step || collectorPoints(save) < points || save.collectorClaimed.includes(points)) return false;
   save.gems += step.gems;
   save.goldenKeys += step.keys;
+  if (step.skin) own(save, step.skin);
   save.collectorClaimed = [...save.collectorClaimed, points];
   return true;
 }

@@ -3,7 +3,7 @@ import { CELL_COUNT, LANE, cellPosition } from '../game/path.ts';
 import type { Side } from '../game/types.ts';
 import { FONT, INK, shade, type StageTheme } from './palette.ts';
 import type { Ctx } from './draw.ts';
-import { boardStyle, paintMotif, type BoardStyle } from './skins.ts';
+import { boardStyle, paintBoardTrim, paintMotif, type BoardStyle } from './skins.ts';
 
 export const ROAD_WIDTH = 0.84;
 
@@ -69,6 +69,7 @@ function plate(c: Ctx, theme: StageTheme, board: BoardStyle, x: number, y: numbe
       c.fill();
     }
   }
+  paintBoardTrim(c, board.motif, x, y, w, h);
 }
 
 /** Ô khảm đá ngọc: lòng sâu, bóng đổ phía trong. */

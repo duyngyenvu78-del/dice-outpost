@@ -8,9 +8,9 @@ import type { Enemy, Projectile, Side, SimEvent, SimState, UnitDef } from '../ga
 import { buildBackground, type View } from './background.ts';
 import { star, type Ctx } from './draw.ts';
 import { Effects } from './effects.ts';
-import { fxStyle, paintParticle, type FxStyle } from './skins.ts';
+import { DIRECTED, fxStyle, paintParticle, type FxStyle } from './skins.ts';
 import { FONT, GOLD, INK, RARITY, stageTheme } from './palette.ts';
-import { clearSpriteCache, enemySprite, unitSprite } from './unitArt.ts';
+import { SPRITE_GROUND, SPRITE_SPAN, clearSpriteCache, drawContactShadow, enemySprite, frameAt, unitSprite } from './unitArt.ts';
 
 export interface RenderUi {
   selected: number | null;
@@ -19,7 +19,9 @@ export interface RenderUi {
 
 /** Khung nhìn theo đơn vị ô: x từ -1 đến 7, y từ -0.62 đến 9.66. */
 const WORLD = { x: -1, y: -0.62, w: 8, h: 10.28 };
-const ENEMY_SIZE = { normal: 0.66, elite: 0.78, miniboss: 0.89, boss: 1.3 } as const;
+/** Bù khung sprite rộng hơn để nhân vật giữ nguyên cỡ trên sân. */
+const FIT = SPRITE_SPAN / 112;
+const ENEMY_SIZE = { normal: 0.7, elite: 0.82, miniboss: 0.93, boss: 1.34 } as const;
 const SPRITE_SCALE = { single: 1.04, pair: 0.82, trio: 0.72, mythic: 1.22 };
 const SIDES: readonly Side[] = ['ally', 'player'];
 const SHOT_COLOR: Record<string, string> = {
@@ -59,10 +61,10 @@ export class BattleRenderer {
   private last = 0;
   private texts = new Map<string, HTMLCanvasElement>();
   /** Skin của Bạn; Đồng Đội luôn dùng bộ mặc định. */
-  private skins = { dice: 'dice_ivory', board: 'board_sandstone', fx: 'fx_classic' };
+  private skins: { dice: string; board: string; fx: string; mythic: Record<string, string> } = { dice: 'dice_ivory', board: 'board_sandstone', fx: 'fx_classic', mythic: {} };
 
-  setSkins(skins: { dice: string; board: string; fx: string }): void {
-    this.skins = { dice: skins.dice, board: skins.board, fx: skins.fx };
+  setSkins(skins: { dice: string; board: string; fx: string; mythic: Record<string, string> }): void {
+    this.skins = { dice: skins.dice, board: skins.board, fx: skins.fx, mythic: skins.mythic };
     this.background = null;
   }
 
@@ -153,7 +155,7 @@ export class BattleRenderer {
         case 'merge': {
           const p = cellPosition(e.side, e.cell);
           const rarity = RARITY[getUnit(e.unitId).rarity];
-          fx.add({ kind: 'absorb', x: p.x, y: p.y, start: now, dur: 0.32, unitId: e.fromId });
+          fx.add({ kind: 'absorb', x: p.x, y: p.y, start: now, dur: 0.32, unitId: this.look(e.side, e.fromId) });
           fx.add({ kind: 'ring', x: p.x, y: p.y, start: now + 0.3, dur: 0.55, color: this.fx(e.side).color ?? rarity.main, radius: 1.15 });
           this.spray(e.side, p.x, p.y, rarity.glow, 22, 2.8);
           this.anim(e.side, e.cell).drop = now + 0.3;
@@ -254,6 +256,11 @@ export class BattleRenderer {
     const p = cellPosition('player', cell);
     this.effects.burst(p.x, p.y, coins ? GOLD : '#7fe6ff', 14, 2.2);
     this.effects.popup(p.x, p.y, `+${coins || stones}`, coins ? '#ffe07a' : '#bfefff', coins ? 'coin' : 'stone', true);
+  }
+
+  /** Id hình của quân: Bạn dùng biến thể Thần Thoại đang mặc, Đồng Đội dùng mặc định. */
+  private look(side: Side, unitId: string): string {
+    return side === 'player' ? this.skins.mythic[unitId] ?? unitId : unitId;
   }
 
   private anim(side: Side, cell: number): CellAnim {
@@ -518,21 +525,26 @@ export class BattleRenderer {
         : count === 2
           ? [[-0.19, -0.02, SPRITE_SCALE.pair], [0.19, 0.02, SPRITE_SCALE.pair]]
           : [[0, -0.07, SPRITE_SCALE.single]];
-    const px = Math.round(this.view.scale * this.view.dpr * (mythic ? 1.35 : 1.15));
-    const sprite = unitSprite(unitId, px);
+    const art = this.look(side, unitId);
+    const px = Math.round(this.view.scale * this.view.dpr * (mythic ? 1.5 : 1.28));
     spots.forEach(([dx, dy, size], k) => {
       const phase = index * 0.7 + k * 1.9 + (side === 'ally' ? 2 : 0);
-      const bob = this.effects.reduced ? 0 : Math.sin(now * (haste ? 7 : 3) + phase) * (unitId === 'myth_dice_sovereign' || unitId === 'frost_prism' ? 0.055 : 0.017);
+      const bob = this.effects.reduced ? 0 : Math.sin(now * (haste ? 7 : 3) + phase) * (unitId === 'myth_dice_sovereign' || unitId === 'frost_prism' ? 0.055 : 0.012);
       const cx = x + dx;
       const foot = y + dy + size * 0.33;
-      c.fillStyle = 'rgba(15,20,25,0.36)';
-      c.beginPath();
-      c.ellipse(cx, foot, size * 0.27, size * 0.09, 0, 0, Math.PI * 2);
-      c.fill();
+      c.save();
+      c.translate(cx, foot);
+      c.scale(size / 112, size / 112);
+      drawContactShadow(c, mythic ? 34 : 29, 0, 0);
+      c.restore();
+      // Thở, chớp mắt, đung đưa: lấy khung hình đã cache theo pha riêng của từng quân.
+      const pose = this.effects.reduced ? { frame: -1, blink: false } : frameAt(haste ? now * 1.6 : now, phase);
+      const sprite = unitSprite(art, px, pose.frame, pose.blink);
+      const drawn = size * FIT;
       c.save();
       c.translate(cx, foot - lift + bob + recoil * 0.07 * toward);
       c.scale(squashX * (1 + recoil * 0.07), squashY * (1 + recoil * 0.07));
-      c.drawImage(sprite, -size / 2, -size * (0.5 + 34 / 112), size, size);
+      c.drawImage(sprite, -drawn / 2, -drawn * SPRITE_GROUND, drawn, drawn);
       c.restore();
     });
     this.drawUnitFx(c, unitId, x, y - 0.07, now);
@@ -655,8 +667,10 @@ export class BattleRenderer {
         c.stroke();
       }
       const hop = this.effects.reduced || stunned || frozen ? 0 : Math.abs(Math.sin(now * e.speed * 8 + e.uid)) * 0.06;
-      const px = Math.round(this.view.scale * this.view.dpr * size);
-      c.drawImage(enemySprite(e.defId, e.kind, px), x - size / 2, y - size * 0.55 - hop, size, size);
+      const drawn = size * FIT;
+      const px = Math.round(this.view.scale * this.view.dpr * drawn);
+      const pose = this.effects.reduced || stunned || frozen ? { frame: -1, blink: false } : frameAt(now * (1 + e.speed), e.uid);
+      c.drawImage(enemySprite(e.defId, e.kind, px, pose.frame, pose.blink), x - drawn / 2, footY - drawn * SPRITE_GROUND - hop, drawn, drawn);
 
       if (e.dotTime > 0) {
         for (let k = 0; k < 2; k++) {
@@ -719,7 +733,7 @@ export class BattleRenderer {
       c.beginPath();
       const heavy = p.unitId.startsWith('myth') || p.unitId === 'mortar_pigeon';
       if (style.shape !== 'square') {
-        const angle = Math.atan2(p.ty - p.y, p.tx - p.x) + (style.shape === 'comet' || style.shape === 'spark' ? 0 : t * 9);
+        const angle = Math.atan2(p.ty - p.y, p.tx - p.x) + (DIRECTED.includes(style.shape) ? 0 : t * 9);
         // Vệt hạt đuổi theo đầu đạn.
         for (let k = 1; k <= 2; k++) {
           const tail = Math.max(0, t - k * 0.09);
@@ -747,7 +761,7 @@ export class BattleRenderer {
     c.ellipse(x, y + 0.34, 0.34, 0.11, 0, 0, Math.PI * 2);
     c.fill();
     c.globalAlpha = 0.92;
-    c.drawImage(unitSprite(cell.unitId, Math.round(this.view.scale * this.view.dpr * 1.4)), x - 0.68, y - 0.95, 1.36, 1.36);
+    c.drawImage(unitSprite(this.look('player', cell.unitId), Math.round(this.view.scale * this.view.dpr * 1.55)), x - 0.75, y - 1.1, 1.5, 1.5);
     c.globalAlpha = 1;
   }
 

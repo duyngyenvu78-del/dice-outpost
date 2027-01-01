@@ -1,19 +1,18 @@
 // Mục Skin: Điểm Sưu Tập, sân khấu xem trước, danh sách theo loại.
 import { useState } from 'react';
 import { GameIcon } from '../../components/Icon.tsx';
-import { COLLECTOR_TRACK, activeLoadout, claimCollector, collectorPoints, getSkin } from '../../game/shop.ts';
+import { COLLECTOR_TRACK, activeLoadout, claimCollector, collectorPoints, wear } from '../../game/shop.ts';
 import { t } from '../../i18n/index.ts';
-import { FitText } from '../../ui/FitText.tsx';
-import { ComboList, SkinGrid } from '../../ui/SkinCards.tsx';
+import { ComboList, SkinGrid, SkinThumb } from '../../ui/SkinCards.tsx';
 import { SkinPreviewStage } from '../../ui/SkinPreviewStage.tsx';
-import { WARDROBE_TABS, type WardrobeTab } from '../../ui/WardrobeModal.tsx';
+import { WARDROBE_TABS, showActive, type WardrobeTab } from '../../ui/WardrobeModal.tsx';
 import type { ShopProps } from './ShopTab.tsx';
 
 export function SkinsView({ save, today, reduced, run, say, onWardrobe, actions }: ShopProps) {
   const [tab, setTab] = useState<WardrobeTab>('combo');
   const [preview, setPreview] = useState<string[]>([]);
-  const loadout = { ...activeLoadout(save, today) };
-  for (const id of preview) loadout[getSkin(id)!.slot] = id;
+  const loadout = activeLoadout(save, today);
+  for (const id of preview) wear(loadout, id);
   const points = collectorPoints(save);
   const top = COLLECTOR_TRACK.at(-1)!.points;
   const done = <A extends unknown[]>(act: (...args: A) => void) => (...args: A) => { setPreview([]); act(...args); };
@@ -37,6 +36,7 @@ export function SkinsView({ save, today, reduced, run, say, onWardrobe, actions 
                   <b>{claimed ? '✓' : step.points}</b>
                   <span><GameIcon name="stone" size={12} />{step.gems}</span>
                   <span>{step.keys > 0 && <><GameIcon name="key" size={12} />{step.keys}</>}</span>
+                  {step.skin && <SkinThumb id={step.skin} size={26} />}
                 </button>
               </li>
             );
@@ -44,13 +44,13 @@ export function SkinsView({ save, today, reduced, run, say, onWardrobe, actions 
         </ul>
         <small>{t('collector.hint')}</small>
       </section>
-      <SkinPreviewStage loadout={loadout} reduced={reduced}>
+      <SkinPreviewStage loadout={loadout} reduced={reduced} focus={preview}>
         <button className="btn open-wardrobe" onClick={onWardrobe}><GameIcon name="wardrobe" size={20} />{t('wardrobe.title')}</button>
       </SkinPreviewStage>
-      <div className="segments">
+      <div className="segments scrolls" ref={showActive}>
         {WARDROBE_TABS.map((id) => (
           <button key={id} data-tab={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
-            <FitText text={t(id === 'combo' ? 'wardrobe.comboShort' : `wardrobe.${id}`)} />
+            {t(id === 'combo' ? 'wardrobe.comboShort' : `wardrobe.${id}`)}
           </button>
         ))}
       </div>

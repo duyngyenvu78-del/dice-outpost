@@ -415,7 +415,7 @@ test('storage: mặc định sạch, migration an toàn với dữ liệu hỏng
   assert.equal(old.bestWave, 12);
   assert.deepEqual(old.settings, { sound: false, music: true, vibration: true, speed: 3, reducedMotion: false, languageOverride: null });
   assert.equal(old.version, '0.1.0');
-  assert.equal(old.schema, 4);
+  assert.equal(old.schema, 5);
 });
 
 test('storage: ?debug / ?play / ?seed không ghi đè save; save bản mới hơn được giữ', () => {
@@ -762,13 +762,68 @@ test('chặng, quà ngày, đổi Đá lấy Xu', () => {
 const T = '2027-01-01';
 const wealthy = (extra = {}) => Object.assign(defaultSave(), { gems: 100000, coins: 100000, ...extra });
 
-test('skin: 27 món / 4 nhóm / điểm sưu tập theo bậc; 5 bộ chỉ chứa skin có thật', () => {
-  assert.equal(shop.SKINS.length, 27);
-  assert.deepEqual(shop.SKIN_SLOTS.map((s) => shop.SKINS.filter((x) => x.slot === s).length), [8, 5, 8, 6]);
-  assert.equal(new Set(shop.SKINS.map((s) => s.id)).size, 27);
-  for (const s of shop.SKINS) assert.equal(s.collectorPoints, { common: 1, rare: 2, epic: 4, legendary: 7 }[s.rarity]);
-  assert.equal(shop.BUNDLES.length, 5);
-  for (const b of shop.BUNDLES) for (const id of b.skins) assert.ok(shop.getSkin(id), id);
+test('skin: 58 món / 6 nhóm / điểm sưu tập theo bậc; 10 combo giảm 30–40% chỉ chứa skin có thật', () => {
+  assert.equal(shop.SKINS.length, 58);
+  assert.ok(shop.SKINS.length >= 52);
+  assert.deepEqual(shop.SKIN_SLOTS.map((s) => shop.SKINS.filter((x) => x.slot === s).length), [12, 8, 14, 10, 8, 6]);
+  assert.equal(new Set(shop.SKINS.map((s) => s.id)).size, 58);
+  for (const s of shop.SKINS) {
+    const free = s.unlockSource === 'default' && (s.slot === 'mythic' || s.slot === 'frame');
+    assert.equal(s.collectorPoints, free ? 0 : { common: 1, rare: 2, epic: 4, legendary: 7 }[s.rarity], s.id);
+  }
+  for (const unit of shop.MYTHIC_IDS) assert.equal(shop.SKINS.filter((s) => s.slot === 'mythic' && shop.mythicUnitOf(s.id) === unit).length, 2, unit);
+  assert.equal(shop.BUNDLES.length, 10);
+  for (const b of shop.BUNDLES) {
+    assert.ok(b.discount >= 30 && b.discount <= 40, b.id);
+    for (const id of b.skins) assert.ok(shop.getSkin(id), id);
+  }
+});
+
+test('i18n: 58 skin và 10 combo đều có tên và mô tả ở đủ 12 locale', () => {
+  for (const id of LOCALE_IDS) {
+    for (const s of shop.SKINS) for (const key of [`skin.${s.id}`, `lore.${s.id}`]) assert.ok(dict[id][key]?.trim(), `${id}.${key}`);
+    for (const b of shop.BUNDLES) assert.ok(dict[id][`bundle.${b.id}`]?.trim(), `${id}.${b.id}`);
+  }
+});
+
+test('Thần Thoại & khung: mặc riêng từng Thần Thoại, dùng thử, phối ngẫu nhiên, về mặc định', () => {
+  const save = wealthy();
+  assert.equal(shop.equip(save, 'myth_tempest_rook_blood', T), false);
+  assert.ok(shop.buySkin(save, 'myth_tempest_rook_blood'));
+  assert.ok(shop.buySkin(save, 'myth_glacier_king_aurora'));
+  assert.ok(shop.equip(save, 'myth_tempest_rook_blood', T));
+  assert.ok(shop.equip(save, 'myth_glacier_king_aurora', T));
+  assert.deepEqual(shop.activeLoadout(save, T).mythic, { myth_tempest_rook: 'myth_tempest_rook_blood', myth_glacier_king: 'myth_glacier_king_aurora' });
+  assert.ok(shop.equip(save, 'myth_tempest_rook', T));
+  assert.deepEqual(save.equippedMythicSkin, { myth_glacier_king: 'myth_glacier_king_aurora' });
+  assert.ok(shop.startTrial(save, 'myth_dice_sovereign_dragon', T));
+  assert.equal(shop.activeLoadout(save, T).mythic.myth_dice_sovereign, 'myth_dice_sovereign_dragon');
+  shop.endTrial(save);
+  assert.ok(shop.buySkin(save, 'frame_dragon'));
+  assert.ok(shop.equip(save, 'frame_dragon', T));
+  assert.equal(shop.activeLoadout(save, T).frame, 'frame_dragon');
+  assert.equal(shop.buySkin(save, 'frame_galaxy'), false);
+  for (let seed = 1; seed < 60; seed++) {
+    shop.randomizeEquipped(save, mulberry32(seed), T);
+    for (const id of Object.values(save.equippedMythicSkin)) assert.ok(shop.canUse(save, id, T), id);
+  }
+  shop.resetDefaultSkins(save);
+  assert.deepEqual(save.equippedMythicSkin, {});
+  assert.equal(save.equippedFrameSkin, 'frame_sandstone');
+});
+
+test('storage v5: save v4 giữ nguyên đồ đang mặc, thêm 2 ô mới; dữ liệu Thần Thoại sai bị loại', () => {
+  const v4 = { schema: 4, gems: 7, skins: ['dice_cobalt', 'pip_sailor'], equippedDiceSkin: 'dice_cobalt', equippedMascotSkin: 'pip_sailor', collectorClaimed: [6, 14] };
+  const old = migrate(v4);
+  assert.deepEqual([old.schema, old.gems, old.equippedDiceSkin, old.equippedMascotSkin, old.equippedFrameSkin], [5, 7, 'dice_cobalt', 'pip_sailor', 'frame_sandstone']);
+  assert.deepEqual([old.equippedMythicSkin, old.collectorClaimed], [{}, [6, 14]]);
+  const bad = migrate({ equippedMythicSkin: { myth_tempest_rook: 'myth_glacier_king_aurora', myth_glacier_king: 'dice_cobalt', x: 'myth_dice_sovereign_dragon' }, equippedFrameSkin: 'dice_ivory' });
+  assert.deepEqual([bad.equippedMythicSkin, bad.equippedFrameSkin], [{}, 'frame_sandstone']);
+  const good = wealthy({ skins: ['myth_solar_alchemist_moon', 'frame_jade'], equippedMythicSkin: { myth_solar_alchemist: 'myth_solar_alchemist_moon' }, equippedFrameSkin: 'frame_jade' });
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(good))), good);
+  const store = memoryStore();
+  assert.equal(writeSave(store, defaultSave(), '?artGallery=1'), false);
+  assert.equal(store.map.size, 0);
 });
 
 test('SKU: webPreview khớp bảng giá, SKU lạ bị từ chối, Bỏ QC không gọi quảng cáo', async () => {
@@ -782,7 +837,7 @@ test('SKU: webPreview khớp bảng giá, SKU lạ bị từ chối, Bỏ QC kh�
   assert.equal(logs.length, 0);
 });
 
-test('5 combo: mua, trừ trùng, chặn mua lại, mặc cả bộ', () => {
+test('10 combo: mua, trừ trùng, chặn mua lại, mặc cả bộ', () => {
   for (const bundle of shop.BUNDLES) {
     const save = wealthy();
     assert.equal(shop.bundlePrice(save, bundle.id), bundle.price);
@@ -800,7 +855,7 @@ test('5 combo: mua, trừ trùng, chặn mua lại, mặc cả bộ', () => {
   }
 });
 
-test('tủ đồ: phối ngẫu nhiên chỉ bốc đồ dùng được, mặc định trả đủ 4 ô', () => {
+test('tủ đồ: phối ngẫu nhiên chỉ bốc đồ dùng được, mặc định trả đủ mọi ô', () => {
   const save = wealthy();
   assert.ok(shop.buySkin(save, 'dice_cobalt'));
   assert.equal(shop.buySkin(save, 'dice_cobalt'), false);
@@ -808,10 +863,11 @@ test('tủ đồ: phối ngẫu nhiên chỉ bốc đồ dùng được, mặc �
   assert.equal(shop.equip(save, 'dice_obsidian', T), false);
   for (let seed = 1; seed < 60; seed++) {
     shop.randomizeEquipped(save, mulberry32(seed), T);
-    for (const id of Object.values(shop.activeLoadout(save, T))) assert.ok(shop.canUse(save, id, T), id);
+    const { mythic, ...single } = shop.activeLoadout(save, T);
+    for (const id of [...Object.values(single), ...Object.values(mythic)]) assert.ok(shop.canUse(save, id, T), id);
   }
   shop.resetDefaultSkins(save);
-  assert.deepEqual(shop.activeLoadout(save, T), shop.DEFAULT_SKINS);
+  assert.deepEqual(shop.activeLoadout(save, T), { ...shop.DEFAULT_SKINS, mythic: {} });
 });
 
 test('dùng thử: phủ lên đồ đang mặc, hết sau 1 trận, không ghi đè', () => {
@@ -826,16 +882,19 @@ test('dùng thử: phủ lên đồ đang mặc, hết sau 1 trận, không ghi 
   assert.equal(shop.owns(save, 'dice_obsidian'), false);
 });
 
-test('điểm sưu tập và 6 mốc thưởng chỉ nhận 1 lần', () => {
+test('điểm sưu tập và 9 mốc thưởng chỉ nhận 1 lần', () => {
   const save = wealthy({ gems: 0 });
   assert.equal(shop.collectorPoints(save), 4);
   assert.equal(shop.claimCollector(save, 6), false);
   save.skins = shop.SKINS.map((s) => s.id);
-  assert.equal(shop.collectorPoints(save), 105);
+  assert.equal(shop.collectorPoints(save), 242);
+  save.skins = save.skins.filter((id) => id !== 'frame_galaxy');
+  assert.equal(shop.collectorPoints(save), 235);
   for (const step of shop.COLLECTOR_TRACK) {
     assert.ok(shop.claimCollector(save, step.points));
     assert.equal(shop.claimCollector(save, step.points), false);
   }
+  assert.ok(shop.owns(save, 'frame_galaxy'));
   assert.equal(shop.collectorFrame(save), 3);
 });
 
@@ -1034,7 +1093,7 @@ test('gói nạp: Khởi Đầu 2 mở sau gói 1, Đá ×2 lần đầu, cộng
   assert.equal(save.gems - gems, 240 + 120);
 });
 
-test('storage v4: save cũ giữ nguyên và nhận trường Shop mặc định; link test Shop không ghi', () => {
+test('storage: save cũ giữ nguyên và nhận trường Shop mặc định; link test Shop không ghi', () => {
   const old = migrate({ schema: 3, coins: 10, gems: 5, cardLevels: { pebble_sling: 3 }, seenIntro: true, equippedDiceSkin: 'pip_sailor' });
   assert.deepEqual([old.coins, old.gems, old.cardLevels.pebble_sling, old.goldenKeys, old.equippedDiceSkin], [10, 5, 3, 0, 'dice_ivory']);
   const full = wealthy({ goldenKeys: 3, skins: ['dice_cobalt'], equippedDiceSkin: 'dice_cobalt', claims: { monthly: T }, passClaimed: ['f1'] });
