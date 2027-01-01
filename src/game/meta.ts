@@ -218,10 +218,10 @@ export function chestState(chest: Chest, now: number): Chest['state'] {
 export const isUnlockBusy = (save: MetaSave, now: number): boolean => save.chests.some((c) => c && chestState(c, now) === 'unlocking');
 
 /** Mỗi lúc chỉ một rương được đếm giờ. */
-export function startUnlock(save: MetaSave, index: number, now: number): boolean {
+export function startUnlock(save: MetaSave, index: number, now: number, factor = 1): boolean {
   const chest = save.chests[index];
   if (!chest || chest.state !== 'locked' || isUnlockBusy(save, now)) return false;
-  save.chests[index] = { ...chest, state: 'unlocking', unlockAt: now + CHESTS[chest.tier].duration };
+  save.chests[index] = { ...chest, state: 'unlocking', unlockAt: now + CHESTS[chest.tier].duration * factor };
   return true;
 }
 
@@ -234,17 +234,17 @@ export function speedUpUnlock(save: MetaSave, index: number, ms: number, now: nu
 }
 
 /** 1 Đá cho mỗi 10 phút còn lại (làm tròn lên). */
-export function instantUnlockCostGems(chest: Chest, now: number): number {
+export function instantUnlockCostGems(chest: Chest, now: number, factor = 1): number {
   const state = chestState(chest, now);
   if (state === 'ready') return 0;
-  const left = state === 'locked' ? CHESTS[chest.tier].duration : chest.unlockAt - now;
+  const left = state === 'locked' ? CHESTS[chest.tier].duration * factor : chest.unlockAt - now;
   return Math.max(1, Math.ceil(left / (10 * MINUTE)));
 }
 
-export function instantUnlock(save: MetaSave, index: number, now: number): boolean {
+export function instantUnlock(save: MetaSave, index: number, now: number, factor = 1): boolean {
   const chest = save.chests[index];
   if (!chest || chestState(chest, now) === 'ready') return false;
-  const cost = instantUnlockCostGems(chest, now);
+  const cost = instantUnlockCostGems(chest, now, factor);
   if (save.gems < cost) return false;
   save.gems -= cost;
   save.chests[index] = { tier: chest.tier, state: 'ready', unlockAt: 0 };

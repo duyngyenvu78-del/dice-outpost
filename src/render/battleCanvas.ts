@@ -8,6 +8,7 @@ import type { Enemy, Projectile, Side, SimEvent, SimState, UnitDef } from '../ga
 import { buildBackground, type View } from './background.ts';
 import { star, type Ctx } from './draw.ts';
 import { Effects } from './effects.ts';
+import { fxStyle, paintParticle, type FxStyle } from './skins.ts';
 import { FONT, GOLD, INK, RARITY, stageTheme } from './palette.ts';
 import { clearSpriteCache, enemySprite, unitSprite } from './unitArt.ts';
 
@@ -57,6 +58,27 @@ export class BattleRenderer {
   private hitStopUntil = 0;
   private last = 0;
   private texts = new Map<string, HTMLCanvasElement>();
+  /** Skin của Bạn; Đồng Đội luôn dùng bộ mặc định. */
+  private skins = { dice: 'dice_ivory', board: 'board_sandstone', fx: 'fx_classic' };
+
+  setSkins(skins: { dice: string; board: string; fx: string }): void {
+    this.skins = { dice: skins.dice, board: skins.board, fx: skins.fx };
+    this.background = null;
+  }
+
+  private fx(side: Side): FxStyle {
+    return fxStyle(side === 'player' ? this.skins.fx : 'fx_classic');
+  }
+
+  /** Nổ hạt theo skin hiệu ứng: skin thường giữ màu bậc hiếm và thêm lớp hạt riêng. */
+  private spray(side: Side, x: number, y: number, color: string, count: number, speed: number): void {
+    const style = this.fx(side);
+    if (style.color === null) this.effects.burst(x, y, color, count, speed);
+    else {
+      this.effects.burst(x, y, style.color, count, speed, 0.1, 2, style.shape);
+      this.effects.burst(x, y, style.accent, Math.ceil(count / 2), speed * 0.7, 0.07, 1, style.shape);
+    }
+  }
 
   setReducedMotion(reducedMotion: boolean): void {
     this.effects.reduced = reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -123,30 +145,33 @@ export class BattleRenderer {
           this.anim(e.side, e.cell).drop = now;
           const color = RARITY[getUnit(e.unitId).rarity].main;
           fx.add({ kind: 'ring', x: p.x, y: p.y, start: now, dur: 0.4, color, radius: 0.62 });
-          if (e.side === 'player') fx.burst(p.x, p.y, color, 10, 1.8);
+          const skin = this.fx(e.side);
+          if (skin.color) fx.add({ kind: 'ring', x: p.x, y: p.y, start: now + 0.08, dur: 0.5, color: skin.color, radius: 0.95 });
+          if (e.side === 'player') this.spray(e.side, p.x, p.y, color, 10, 1.8);
           break;
         }
         case 'merge': {
           const p = cellPosition(e.side, e.cell);
           const rarity = RARITY[getUnit(e.unitId).rarity];
           fx.add({ kind: 'absorb', x: p.x, y: p.y, start: now, dur: 0.32, unitId: e.fromId });
-          fx.add({ kind: 'ring', x: p.x, y: p.y, start: now + 0.3, dur: 0.55, color: rarity.main, radius: 1.15 });
-          fx.burst(p.x, p.y, rarity.glow, 22, 2.8);
+          fx.add({ kind: 'ring', x: p.x, y: p.y, start: now + 0.3, dur: 0.55, color: this.fx(e.side).color ?? rarity.main, radius: 1.15 });
+          this.spray(e.side, p.x, p.y, rarity.glow, 22, 2.8);
           this.anim(e.side, e.cell).drop = now + 0.3;
           break;
         }
         case 'gamble_hit': {
           const p = cellPosition(e.side, e.cell);
-          fx.add({ kind: 'die', x: p.x, y: p.y, start: now, dur: 0.75, face: 6, size: e.side === 'player' ? 0.95 : 0.7, hit: true });
-          fx.add({ kind: 'ring', x: p.x, y: p.y, start: now + 0.45, dur: 0.5, color: GOLD, radius: 1.1 });
-          fx.burst(p.x, p.y, GOLD, 20, 3);
+          const skin = e.side === 'player' ? this.skins.dice : undefined;
+          fx.add({ kind: 'die', x: p.x, y: p.y, start: now, dur: 0.75, face: 6, size: e.side === 'player' ? 0.95 : 0.7, hit: true, skin });
+          fx.add({ kind: 'ring', x: p.x, y: p.y, start: now + 0.45, dur: 0.5, color: this.fx(e.side).color ?? GOLD, radius: 1.1 });
+          this.spray(e.side, p.x, p.y, GOLD, 20, 3);
           this.anim(e.side, e.cell).drop = now + 0.5;
           if (e.side === 'player' && e.pity) fx.popup(p.x, p.y - 0.4, t('fx.pity'), GOLD, null, true);
           break;
         }
         case 'gamble_miss': {
           if (e.side !== 'player') break;
-          fx.add({ kind: 'die', x: 3, y: 7.4, start: now, dur: 0.75, face: 1, size: 0.95, hit: false });
+          fx.add({ kind: 'die', x: 3, y: 7.4, start: now, dur: 0.75, face: 1, size: 0.95, hit: false, skin: this.skins.dice });
           fx.burst(3, 7.4, 'rgba(150,145,150,0.85)', 16, 1.4, 0.16, -0.6);
           if (e.coins) fx.popup(3, 7, `+${e.coins}`, '#ffe07a', 'coin', true);
           else fx.popup(3, 7, t('fx.miss'), '#e8eef3', null, true);
@@ -172,7 +197,7 @@ export class BattleRenderer {
           const y = e.side === 'player' ? 6.3 : 2.7;
           const face = e.outcome === 'nuke' ? 6 : e.outcome === 'haste' ? 4 : 5;
           const label = t(`fx.${e.outcome}`);
-          fx.add({ kind: 'die', x: 3, y, start: now, dur: 1.3, face, size: 1.5, hit: true });
+          fx.add({ kind: 'die', x: 3, y, start: now, dur: 1.3, face, size: 1.5, hit: true, skin: e.side === 'player' ? this.skins.dice : undefined });
           fx.add({ kind: 'ring', x: 3, y, start: now + 0.75, dur: 0.6, color: RARITY.mythic.main, radius: 3.4 });
           fx.popup(3, y - 0.7, label, '#ffe07a', null, true);
           break;
@@ -245,10 +270,11 @@ export class BattleRenderer {
     const v = this.view;
     const theme = stageTheme(state.wave);
 
-    const key = `${theme.name}|${state.aiProfile}|${v.width}x${v.height}@${v.dpr}`;
+    const key = `${this.skins.board}|${theme.name}|${state.aiProfile}|${v.width}x${v.height}@${v.dpr}`;
     if (!this.background || key !== this.backgroundKey) {
       this.backgroundKey = key;
-      this.background = buildBackground(v, theme, { ally: t('fx.allyBoard', { name: t(`ai.${state.aiProfile}`) }), player: t('fx.yourBoard') });
+      this.background = buildBackground(v, theme, { ally: t('fx.allyBoard', { name: t(`ai.${state.aiProfile}`) }), player: t('fx.yourBoard') },
+        { ally: 'board_sandstone', player: this.skins.board });
     }
     this.trackShots(state, now);
 
@@ -287,7 +313,9 @@ export class BattleRenderer {
       const radius = unit.attack.splash ?? 0;
       const color = SHOT_COLOR[p.unitId] ?? '#fff';
       if (radius >= 0.8) this.effects.add({ kind: 'ring', x: p.tx, y: p.ty, start: now, dur: 0.28, color, radius: Math.min(1.4, radius) * 0.7 });
-      this.effects.burst(p.tx, p.ty, color, 3, 1.3, 0.06);
+      const style = this.fx(p.side);
+      if (style.color === null) this.effects.burst(p.tx, p.ty, color, 3, 1.3, 0.06);
+      else this.effects.burst(p.tx, p.ty, style.color, 4, 1.3, 0.085, 1.5, style.shape);
     }
     for (const p of state.projectiles) {
       if (this.seenShots.has(p)) continue;
@@ -673,7 +701,8 @@ export class BattleRenderer {
     const lead = state.paused || state.status !== 'playing' ? 0 : state.accumulator;
     for (const p of state.projectiles) {
       const t = Math.min(1, (p.time + lead) / p.duration);
-      const color = SHOT_COLOR[p.unitId] ?? '#fff';
+      const style = this.fx(p.side);
+      const color = style.color ?? SHOT_COLOR[p.unitId] ?? '#fff';
       const arc = p.unitId === 'mortar_pigeon' || p.unitId === 'pebble_sling' ? Math.sin(t * Math.PI) * 0.6 : 0;
       const x = p.x + (p.tx - p.x) * t;
       const y = p.y + (p.ty - p.y) * t - arc;
@@ -682,13 +711,24 @@ export class BattleRenderer {
       c.moveTo(p.x + (p.tx - p.x) * back, p.y + (p.ty - p.y) * back - (arc ? Math.sin(back * Math.PI) * 0.6 : 0));
       c.lineTo(x, y);
       c.strokeStyle = color;
-      c.globalAlpha = 0.65;
-      c.lineWidth = 0.07;
+      c.globalAlpha = style.color ? 0.8 : 0.65;
+      c.lineWidth = style.shape === 'comet' ? 0.13 : 0.07;
       c.lineCap = 'round';
       c.stroke();
       c.globalAlpha = 1;
       c.beginPath();
-      c.arc(x, y, p.unitId.startsWith('myth') || p.unitId === 'mortar_pigeon' ? 0.13 : 0.085, 0, Math.PI * 2);
+      const heavy = p.unitId.startsWith('myth') || p.unitId === 'mortar_pigeon';
+      if (style.shape !== 'square') {
+        const angle = Math.atan2(p.ty - p.y, p.tx - p.x) + (style.shape === 'comet' || style.shape === 'spark' ? 0 : t * 9);
+        // Vệt hạt đuổi theo đầu đạn.
+        for (let k = 1; k <= 2; k++) {
+          const tail = Math.max(0, t - k * 0.09);
+          paintParticle(c, style.shape, p.x + (p.tx - p.x) * tail, p.y + (p.ty - p.y) * tail - (arc ? Math.sin(tail * Math.PI) * 0.6 : 0), 0.085 - k * 0.022, style.accent, angle);
+        }
+        paintParticle(c, style.shape, x, y, heavy ? 0.16 : 0.12, color, angle);
+        continue;
+      }
+      c.arc(x, y, heavy ? 0.13 : 0.085, 0, Math.PI * 2);
       c.fillStyle = color;
       c.fill();
       c.lineWidth = 0.028;

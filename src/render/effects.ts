@@ -4,6 +4,7 @@ import { dieSprite, iconSprite, unitSprite } from './unitArt.ts';
 import { FONT, INK, RARITY } from './palette.ts';
 import type { Ctx } from './draw.ts';
 import type { IconName } from './icons.ts';
+import { paintParticle, type ParticleShape } from './skins.ts';
 import type { UnitRarity } from '../game/types.ts';
 
 export const MAX_PARTICLES = 180;
@@ -11,7 +12,7 @@ const MAX_POPUPS = 16;
 const MAX_EFFECTS = 28;
 
 interface Particle {
-  x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; size: number; color: string;
+  x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; size: number; color: string; shape: ParticleShape;
 }
 interface Popup {
   x: number; y: number; life: number; max: number; text: string; color: string; icon: IconName | null; big: boolean;
@@ -21,11 +22,11 @@ export type Effect =
   | { kind: 'ring'; x: number; y: number; start: number; dur: number; color: string; radius: number }
   | { kind: 'absorb'; x: number; y: number; start: number; dur: number; unitId: string }
   | { kind: 'pillar'; x: number; y: number; start: number; dur: number }
-  | { kind: 'die'; x: number; y: number; start: number; dur: number; face: number; size: number; hit: boolean }
+  | { kind: 'die'; x: number; y: number; start: number; dur: number; face: number; size: number; hit: boolean; skin?: string }
   | { kind: 'flyer'; x: number; y: number; tx: number; ty: number; start: number; dur: number; icon: IconName };
 
 export class Effects {
-  private particles: Particle[] = Array.from({ length: MAX_PARTICLES }, () => ({ x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 0, max: 1, size: 0, color: '#fff' }));
+  private particles: Particle[] = Array.from({ length: MAX_PARTICLES }, () => ({ x: 0, y: 0, vx: 0, vy: 0, g: 0, life: 0, max: 1, size: 0, color: '#fff', shape: 'square' as ParticleShape }));
   private popups: Popup[] = Array.from({ length: MAX_POPUPS }, () => ({ x: 0, y: 0, life: 0, max: 1, text: '', color: '#fff', icon: null, big: false }));
   private nextParticle = 0;
   private nextPopup = 0;
@@ -37,7 +38,7 @@ export class Effects {
     this.list.push(effect);
   }
 
-  burst(x: number, y: number, color: string, count: number, speed = 2.4, size = 0.08, gravity = 3): void {
+  burst(x: number, y: number, color: string, count: number, speed = 2.4, size = 0.08, gravity = 3, shape: ParticleShape = 'square'): void {
     const n = this.reduced ? Math.ceil(count / 4) : count;
     for (let i = 0; i < n; i++) {
       const p = this.particles[this.nextParticle]!;
@@ -52,6 +53,7 @@ export class Effects {
       p.max = p.life = 0.35 + Math.random() * 0.45;
       p.size = size * (0.6 + Math.random() * 0.7);
       p.color = color;
+      p.shape = shape;
     }
   }
 
@@ -119,7 +121,7 @@ export class Effects {
         c.translate(e.x, e.y - height);
         c.rotate(this.reduced ? 0 : (1 - roll) * 5);
         c.globalAlpha = t > 0.85 ? (1 - t) / 0.15 : 1;
-        c.drawImage(dieSprite(face, Math.round(scale * e.size * 1.4)), -size / 2, -size / 2, size, size);
+        c.drawImage(dieSprite(face, Math.round(scale * e.size * 1.4), e.skin), -size / 2, -size / 2, size, size);
         c.restore();
         c.globalAlpha = 1;
       } else {
@@ -137,9 +139,7 @@ export class Effects {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       c.globalAlpha = Math.max(0, Math.min(1, (p.life / p.max) * 1.6));
-      c.fillStyle = p.color;
-      const s = p.size;
-      c.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+      paintParticle(c, p.shape, p.x, p.y, p.shape === 'square' ? p.size : p.size * 1.15, p.color, Math.atan2(p.vy, p.vx));
     }
     c.globalAlpha = 1;
   }

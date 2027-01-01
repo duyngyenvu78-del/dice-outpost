@@ -21,6 +21,8 @@ export interface PlatformAdapter {
   showInterstitial(placement: AdPlacement): Promise<void>;
   purchase(sku: string): Promise<PurchaseResult>;
   restorePurchases(): Promise<string[]>;
+  /** Mọi SKU cửa hàng đã đăng ký với nền tảng. */
+  readonly skus: readonly string[];
   saveCloud?(data: string): Promise<void>;
   /** Mã quốc gia 2 chữ (vd "VN") nếu đoán được. */
   getLocaleCountryHint(): string | null;

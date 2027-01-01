@@ -1,5 +1,6 @@
 // Diorama Trạm Gác: vòm cổng sa thạch, trời ngọc lam, cờ, đèn lồng, bệ xúc xắc và Pip.
-// `data-slot` để sau này gắn chạm mở Tủ Đồ.
+// Chạm vào `data-slot` (dice / mascot) để mở Tủ Đồ đúng tab.
+import { useState } from 'react';
 import { DieArt } from './BigDie.tsx';
 import { PipArt } from './Pip.tsx';
 
@@ -12,6 +13,10 @@ interface SceneProps {
   /** Tia sáng chéo và bụi sáng cho bìa. */
   poster?: boolean;
   mascotLabel?: string;
+  dice?: string;
+  pip?: string;
+  /** Có thì xúc xắc và Pip chạm được, nhún nhẹ khi chạm. */
+  onPick?: (slot: 'dice' | 'mascot') => void;
 }
 
 const Flag = ({ x, color, flip }: { x: number; color: string; flip?: boolean }) => (
@@ -31,7 +36,15 @@ const Lantern = ({ x }: { x: number }) => (
   </g>
 );
 
-export function Scene({ align = 'xMidYMax', mascot = true, poster = false, mascotLabel }: SceneProps) {
+export function Scene({ align = 'xMidYMax', mascot = true, poster = false, mascotLabel, dice, pip, onPick }: SceneProps) {
+  const [nudged, setNudged] = useState('');
+  const touch = (slot: 'dice' | 'mascot') => (onPick ? {
+    className: `touch${nudged === slot ? ' nudge' : ''}`,
+    onClick: () => {
+      setNudged(slot);
+      window.setTimeout(() => { setNudged(''); onPick(slot); }, 220);
+    },
+  } : {});
   return (
     <svg className="scene" viewBox="0 0 240 300" preserveAspectRatio={`${align} meet`} aria-hidden={mascotLabel ? undefined : true}>
       <defs>
@@ -67,7 +80,7 @@ export function Scene({ align = 'xMidYMax', mascot = true, poster = false, masco
         </g>
       )}
       {/* Bệ sa thạch ngọc lam + xúc xắc */}
-      <g data-slot="dice" transform={mascot ? 'translate(96 0)' : 'translate(36 0)'}>
+      <g data-slot="dice" transform={mascot ? 'translate(96 0)' : 'translate(36 0)'} {...touch('dice')}>
         <circle className="halo" cx="66" cy="178" r="72" fill="url(#halo)" />
         <g stroke={INK} strokeWidth="2.8" strokeLinejoin="round">
           <path d="M22 238h88l8 30H14z" fill="url(#arch)" />
@@ -75,11 +88,11 @@ export function Scene({ align = 'xMidYMax', mascot = true, poster = false, masco
           <path d="M8 268h116v14H8z" fill="#c4a46c" />
           <path d="M66 244l9 10-9 10-9-10z" fill="#5fe0d0" />
         </g>
-        <g className="bob"><g transform="translate(13 126) scale(1.06)"><DieArt /></g></g>
+        <g className="bob"><g transform="translate(13 126) scale(1.06)"><DieArt skin={dice} /></g></g>
       </g>
       {mascot && (
-        <g data-slot="mascot" transform="translate(8 142)" role={mascotLabel ? 'img' : undefined} aria-label={mascotLabel}>
-          <g className="breathe"><PipArt /></g>
+        <g data-slot="mascot" transform="translate(8 142)" role={mascotLabel ? 'img' : undefined} aria-label={mascotLabel} {...touch('mascot')}>
+          <g className="breathe"><PipArt skin={pip} /></g>
         </g>
       )}
       {poster && (

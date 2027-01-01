@@ -22,6 +22,8 @@ export interface GameOptions {
   aiProfile?: AiProfileId;
   aiEnabled?: boolean;
   playerCardLevels?: Record<string, number>;
+  /** Lượt bảo hiểm Gamble còn lại hôm nay. */
+  insurance?: number;
 }
 
 function newSide(): SideState {
@@ -67,6 +69,7 @@ export function createGame(options: GameOptions): SimState {
     aiTimer: 0.5,
   };
   if (options.playerCardLevels) state.sides.player.cardLevels = { ...options.playerCardLevels };
+  if (options.insurance) state.sides.player.insurance = options.insurance;
   startWave(state, 1);
   return state;
 }

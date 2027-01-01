@@ -1,4 +1,7 @@
 // Thanh đỉnh, dải Cell Inspector và thanh công cụ đáy của màn chiến đấu.
+import { useState } from 'react';
+import { BigDie } from '../art/BigDie.tsx';
+import { SpeedPicker } from './SpeedPicker.tsx';
 import { canMerge } from '../game/actions.ts';
 import { damageMultiplier } from '../game/combat.ts';
 import { RECIPES, countUnit } from '../game/recipes.ts';
@@ -16,20 +19,34 @@ const TIERS: { id: GambleTierId; name: MessageKey; unit: string }[] = [
   { id: 'all_in', name: 'battle.allIn', unit: 'chronos_owl' },
 ];
 
-export function TopBar({ state, onSpeed, onPause }: { state: SimState; onSpeed: () => void; onPause: () => void }) {
+interface TopBarProps {
+  state: SimState;
+  allowed: readonly (1 | 2 | 3)[];
+  vip: boolean;
+  onSpeed: (speed: 1 | 2 | 3) => void;
+  onPause: () => void;
+}
+
+export function TopBar({ state, allowed, vip, onSpeed, onPause }: TopBarProps) {
+  const [picking, setPicking] = useState(false);
   const me = state.sides.player;
   const alive = state.enemies.length;
   const level = alive >= sim.CAP_CRITICAL ? ' critical' : alive >= sim.CAP_WARNING ? ' warn' : '';
   const limit = getWave(state.wave).bossTimeLimit ?? 45;
   return (
-    <header className="topbar">
+    <header className={`topbar${vip ? ' vip' : ''}`}>
       <div className="top-row">
         <div className="wave"><small>WAVE</small><b>{state.wave}</b><span>/50</span></div>
         <div className="pill coin" aria-label={t('res.coins')}><GameIcon name="coin" size={22} /><b>{me.coins}</b></div>
         <div className="pill stone" aria-label={t('res.stones')}><GameIcon name="stone" size={22} /><b>{me.stones}</b></div>
-        <button className="btn mini" onClick={onSpeed} aria-label={t('battle.speed')}>×{state.speed}</button>
+        <button className="btn mini speed" onClick={() => setPicking((v) => !v)} aria-expanded={picking} aria-label={t('battle.speed')}>×{state.speed}</button>
         <button className="btn mini" onClick={onPause} aria-label={t('battle.pause')}><GameIcon name="pause" size={20} /></button>
       </div>
+      {picking && (
+        <div className="speed-pop">
+          <SpeedPicker speed={state.speed as 1 | 2 | 3} allowed={allowed} onSpeed={(v) => { setPicking(false); onSpeed(v); }} />
+        </div>
+      )}
       <div className="top-row meters">
         <div className={`bar cap${level}`}>
           <i style={{ width: `${Math.min(100, alive)}%` }} />
@@ -99,9 +116,12 @@ interface ActionBarProps {
   onToggleGamble: () => void;
   onGamble: (tier: GambleTierId) => void;
   onRecipes: () => void;
+  dice: string;
+  /** Lượt bảo hiểm Gamble còn lại; null = không có đặc quyền. */
+  insurance: number | null;
 }
 
-export function ActionBar({ state, gambleOpen, forgeReady, onSummon, onToggleGamble, onGamble, onRecipes }: ActionBarProps) {
+export function ActionBar({ state, gambleOpen, forgeReady, onSummon, onToggleGamble, onGamble, onRecipes, dice, insurance }: ActionBarProps) {
   const me = state.sides.player;
   const playing = state.status === 'playing';
   const cost = sim.summonCost(me);
@@ -111,6 +131,7 @@ export function ActionBar({ state, gambleOpen, forgeReady, onSummon, onToggleGam
     <nav className="actionbar">
       {gambleOpen && (
         <div className="popover" role="dialog" aria-label={t('battle.gambleTitle')}>
+          {insurance !== null && <p className="insure-chip"><GameIcon name="shield" size={16} />{t('battle.insurance', { n: insurance })}</p>}
           {TIERS.map(({ id, name, unit }) => {
             const tier = sim.GAMBLE_TIERS[id];
             const pity = Math.min(me.pity[id], tier.pity);
@@ -130,7 +151,7 @@ export function ActionBar({ state, gambleOpen, forgeReady, onSummon, onToggleGam
         </div>
       )}
       <button className={`btn big summon${ready ? ' ready' : ' poor'}`} onClick={onSummon}>
-        <GameIcon name="die" size={34} />
+        <BigDie size={36} skin={dice} />
         <span>{t('battle.summon')}<small>{full ? t('battle.boardFull') : <>{cost}<GameIcon name="coin" size={15} /></>}</small></span>
       </button>
       <button className={`btn big gamble${gambleOpen ? ' on' : ''}`} onClick={onToggleGamble}>

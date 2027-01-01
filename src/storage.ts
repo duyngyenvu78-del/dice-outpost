@@ -1,13 +1,15 @@
 // Save có schema + migration. Mọi link test (TEST_FLAGS) chỉ đọc, không bao giờ ghi đè.
 
-import { CARD_MAX_LEVEL, emptyQuests, type Chest, type ChestTier, type LoginStreak, type MetaSave, type QuestEntry, type QuestState } from './game/meta.ts';
+import { emptyShop, getSkin, DEFAULT_SKINS, type ShopSave, type SkinSlot } from './game/shop.ts';
+import { CARD_MAX_LEVEL, emptyQuests, type Chest, type ChestTier, type LoginStreak, type QuestEntry, type QuestState } from './game/meta.ts';
 
 export const SAVE_KEY = 'dice-outpost/save';
 /** Số schema dùng để migration; `version` là phiên bản app hiển thị cho người chơi. */
-export const SAVE_SCHEMA = 3;
+export const SAVE_SCHEMA = 4;
 export const APP_VERSION = '0.1.0';
 const TEST_FLAGS = ['debug', 'play', 'seed', 'demoBoard', 'wave', 'entry', 'intro', 'mapDemo', 'chestDemo', 'lang', 'country',
-  'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'winDemo', 'loseDemo', 'pauseDemo'];
+  'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'winDemo', 'loseDemo', 'pauseDemo',
+  'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'loadout'];
 export const CHEST_SLOTS = 3;
 
 export type { Chest, ChestTier };
@@ -29,13 +31,12 @@ export interface Settings {
   languageOverride: string | null;
 }
 
-export interface SaveData extends MetaSave {
+export interface SaveData extends ShopSave {
   version: string;
   schema: number;
   coins: number;
   gems: number;
   cards: Record<string, number>;
-  skins: string[];
   seenIntro: boolean;
   settings: Settings;
   bestWave: number;
@@ -58,7 +59,7 @@ export function defaultSave(): SaveData {
     coins: 0,
     gems: 0,
     cards: {},
-    skins: [],
+    ...emptyShop(),
     seenIntro: false,
     settings: { sound: true, music: true, vibration: true, speed: 1, reducedMotion: false, languageOverride: null },
     bestWave: 0,
@@ -117,6 +118,36 @@ function toQuests(v: unknown): QuestState {
   };
 }
 
+const strings = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((s): s is string => typeof s === 'string'))] : []);
+const numbers = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => typeof n === 'number'))] : []);
+
+function toShop(raw: Record<string, unknown>): ReturnType<typeof emptyShop> {
+  const equipped = (v: unknown, slot: SkinSlot): string => (typeof v === 'string' && getSkin(v)?.slot === slot ? v : DEFAULT_SKINS[slot]);
+  const claims: Record<string, string> = {};
+  if (isObject(raw.claims)) for (const [k, v] of Object.entries(raw.claims)) if (typeof v === 'string') claims[k] = v;
+  const market = isObject(raw.market) ? raw.market : {};
+  return {
+    goldenKeys: count(raw.goldenKeys),
+    skins: strings(raw.skins),
+    equippedDiceSkin: equipped(raw.equippedDiceSkin, 'dice'),
+    equippedBoardSkin: equipped(raw.equippedBoardSkin, 'board'),
+    equippedMascotSkin: equipped(raw.equippedMascotSkin, 'mascot'),
+    equippedFxSkin: equipped(raw.equippedFxSkin, 'fx'),
+    trialSkin: getSkin(text(raw.trialSkin))?.id ?? '',
+    purchases: strings(raw.purchases),
+    monthlyUntil: text(raw.monthlyUntil),
+    claims,
+    insuranceUsed: count(raw.insuranceUsed),
+    perkPoints: count(raw.perkPoints),
+    passXp: count(raw.passXp),
+    passClaimed: strings(raw.passClaimed),
+    pityLegend: count(raw.pityLegend),
+    pityMythic: count(raw.pityMythic),
+    market: { day: text(market.day), refresh: count(market.refresh), bought: numbers(market.bought) },
+    collectorClaimed: numbers(raw.collectorClaimed),
+  };
+}
+
 function toSummary(v: unknown): LastMatch | null {
   return isObject(v) ? { wave: count(v.wave), won: flag(v.won, false), coins: count(v.coins), stars: Math.min(3, count(v.stars)) } : null;
 }
@@ -134,7 +165,7 @@ export function migrate(raw: unknown): SaveData {
     coins: count(raw.coins),
     gems: count(raw.gems),
     cards,
-    skins: Array.isArray(raw.skins) ? [...new Set(raw.skins.filter((s): s is string => typeof s === 'string'))] : [],
+    ...toShop(raw),
     seenIntro: flag(raw.seenIntro, false),
     settings: {
       sound: flag(settings.sound, true),

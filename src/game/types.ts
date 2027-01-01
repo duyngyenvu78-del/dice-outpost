@@ -162,7 +162,7 @@ export type SimEvent =
   | { type: 'summon'; side: Side; unitId: string; cell: number }
   | { type: 'merge'; side: Side; fromId: string; unitId: string; cell: number }
   | { type: 'gamble_hit'; side: Side; tier: GambleTierId; unitId: string; cell: number; pity: boolean }
-  | { type: 'gamble_miss'; side: Side; tier: GambleTierId; coins: number; unitId?: string }
+  | { type: 'gamble_miss'; side: Side; tier: GambleTierId; coins: number; unitId?: string; refund?: boolean }
   | { type: 'forge_mythic'; side: Side; unitId: string; cell: number }
   | { type: 'sell'; side: Side; unitId: string; coins: number; stones: number }
   | { type: 'upgrade'; side: Side; track: UpgradeTrack; level: number }
@@ -227,6 +227,8 @@ export interface SideStats {
 }
 
 export interface SideState {
+  /** Số lượt hoàn 1 Đá khi Gamble xịt (đặc quyền, chỉ Bạn). */
+  insurance?: number;
   coins: number;
   stones: number;
   /** Số lần đã triệu hồi, quyết định giá lần kế. */

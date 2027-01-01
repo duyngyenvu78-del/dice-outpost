@@ -14,9 +14,10 @@ interface Props {
   /** Chạm rương bất kỳ: lớp trên tự chọn màn chi tiết hay màn mở. */
   onPick: (index: number) => void;
   onEmpty: () => void;
+  factor: number;
 }
 
-export function ChestTray({ chests, now, onPick, onEmpty }: Props) {
+export function ChestTray({ chests, now, onPick, onEmpty, factor }: Props) {
   const [help, setHelp] = useState(false);
   const name = (tier: ChestTier) => t(`chest.${tier}`);
   return (
@@ -44,10 +45,10 @@ export function ChestTray({ chests, now, onPick, onEmpty }: Props) {
               onClick={() => onPick(i)}>
               <Chest tier={chest.tier} size={60} />
               {state === 'ready' && <><span className="open">{t('chest.open')}</span><i className="spark" /><i className="spark" /><i className="spark" /></>}
-              {state === 'locked' && <small><GameIcon name="clock" size={15} />{t(DURATION_KEY[chest.tier])}</small>}
+              {state === 'locked' && <small><GameIcon name="clock" size={15} />{factor < 1 ? formatCountdown(CHESTS[chest.tier].duration * factor) : t(DURATION_KEY[chest.tier])}</small>}
               {state === 'unlocking' && (
                 <>
-                  <span className="bar gold"><i style={{ width: `${100 - Math.min(100, (left / CHESTS[chest.tier].duration) * 100)}%` }} /></span>
+                  <span className="bar gold"><i style={{ width: `${100 - Math.min(100, (left / (CHESTS[chest.tier].duration * factor)) * 100)}%` }} /></span>
                   <small>{formatCountdown(left)}</small>
                 </>
               )}

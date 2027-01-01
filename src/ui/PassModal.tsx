@@ -1,0 +1,60 @@
+// Vé Mùa Đồng Hồ: 20 mốc, nhánh Miễn Phí + Nhánh Vàng, Nhận Tất Cả.
+import { GameIcon } from '../components/Icon.tsx';
+import {
+  PASS_STEP, PASS_TIERS, anyPassClaimable, canClaimPass, getProduct, hasPass, passKey, passReward, passTier, type PassReward, type ShopSave,
+} from '../game/shop.ts';
+import { t } from '../i18n/index.ts';
+import { Dialog } from './Dialog.tsx';
+import { SkinThumb, money, skinName } from './SkinCards.tsx';
+
+interface Props {
+  save: ShopSave;
+  onClaim: (only?: { tier: number; gold: boolean }) => void;
+  onBuy: () => void;
+  onClose: () => void;
+}
+
+function Reward({ reward }: { reward: PassReward }) {
+  if (reward.skin) return <><SkinThumb id={reward.skin} size={34} /><small>{skinName(reward.skin)}</small></>;
+  if (reward.keys) return <><GameIcon name="key" size={30} /><b>×{reward.keys}</b></>;
+  if (reward.shards) return <><GameIcon name="shard" size={30} /><b>×{reward.shards.amount}</b><small>{t(`rarity.${reward.shards.rarity}`)}</small></>;
+  return <><GameIcon name={reward.gems ? 'stone' : 'coin'} size={30} /><b>+{reward.gems ?? reward.coins}</b></>;
+}
+
+export function PassModal({ save, onClaim, onBuy, onClose }: Props) {
+  const tier = passTier(save.passXp);
+  const gold = hasPass(save);
+  const cell = (n: number, isGold: boolean) => {
+    const claimed = save.passClaimed.includes(passKey(n, isGold));
+    const ready = canClaimPass(save, n, isGold);
+    return (
+      <button className={`pass-cell${isGold ? ' gold' : ''}${ready ? ' ready' : ''}${claimed ? ' claimed' : ''}${isGold && !gold ? ' locked' : ''}`}
+        disabled={!ready} onClick={() => onClaim({ tier: n, gold: isGold })}>
+        <Reward reward={passReward(n, isGold)} />
+        {claimed && <i className="mark">✓</i>}
+        {isGold && !gold && <i className="mark"><GameIcon name="lock" size={16} /></i>}
+      </button>
+    );
+  };
+  return (
+    <Dialog title={t('pass.title')} onClose={onClose} className="pass-modal">
+      <div className="felt pass-head">
+        <p><span>{t('pass.tier', { n: tier, max: PASS_TIERS })}</span><b>{save.passXp}/{PASS_TIERS * PASS_STEP}</b></p>
+        <span className="bar gold"><i style={{ width: `${tier >= PASS_TIERS ? 100 : save.passXp % PASS_STEP}%` }} /></span>
+        <small>{t('pass.how')}</small>
+      </div>
+      <div className="pass-cols"><span>{t('pass.free')}</span><span /><span>{t('pass.gold')}</span></div>
+      <ol className="pass-list">
+        {Array.from({ length: PASS_TIERS }, (_, i) => i + 1).map((n) => (
+          <li key={n} data-tier={n} className={n <= tier ? 'reached' : ''}>
+            {cell(n, false)}<span className="num">{n}</span>{cell(n, true)}
+          </li>
+        ))}
+      </ol>
+      <div className="pass-foot">
+        <button className="btn teal wide" disabled={!anyPassClaimable(save)} onClick={() => onClaim()}>{t('pass.claimAll')}</button>
+        {!gold && <button className="btn gold wide" onClick={onBuy}>{t('pass.unlock', { price: money(getProduct('dice_pass')!.price) })}</button>}
+      </div>
+    </Dialog>
+  );
+}

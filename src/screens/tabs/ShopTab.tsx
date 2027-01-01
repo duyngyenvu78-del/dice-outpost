@@ -1,23 +1,58 @@
+// Cửa Hàng 6 mục: Ưu Đãi · Đặc Quyền · Skin · Rương · Chợ · Tiền Tệ.
 import { GameIcon } from '../../components/Icon.tsx';
 import { t } from '../../i18n/index.ts';
-import { EXCHANGE, GIFT } from '../../meta/progress.ts';
+import type { IconName } from '../../render/icons.ts';
+import type { SaveData } from '../../storage.ts';
+import { FitText } from '../../ui/FitText.tsx';
+import type { SkinActions } from '../../ui/SkinCards.tsx';
+import { ChestsView, CurrencyView, DealsView, MarketView } from './ShopGoods.tsx';
+import { PerksView } from './ShopPerks.tsx';
+import { SkinsView } from './ShopSkins.tsx';
+import type { GachaId } from '../../game/shop.ts';
 
-export function ShopTab({ claimed, gems, onClaim, onExchange }: { claimed: boolean; gems: number; onClaim: () => void; onExchange: () => void }) {
+export const SHOP_TABS = ['deals', 'perks', 'skins', 'chests', 'market', 'currency'] as const;
+export type ShopSection = (typeof SHOP_TABS)[number];
+const ICONS: Record<ShopSection, IconName> = { deals: 'gift', perks: 'shield', skins: 'wardrobe', chests: 'star', market: 'shop', currency: 'stone' };
+
+export interface ShopProps {
+  save: SaveData;
+  today: string;
+  reduced: boolean;
+  run: <T>(change: (save: SaveData) => T) => T;
+  say: (message: string) => void;
+  /** Mở hộp xác nhận mua gói. */
+  onBuySku: (sku: string) => void;
+  onWardrobe: () => void;
+  onPass: () => void;
+  onGacha: (id: GachaId) => void;
+  actions: Omit<SkinActions, 'onPreview'>;
+}
+
+export function ShopTab({ section, onSection, dots, ...props }: ShopProps & { section: ShopSection; onSection: (s: ShopSection) => void; dots: ShopSection[] }) {
+  const { save } = props;
   return (
-    <div className="page">
-      <h1>{t('nav.shop')}</h1>
-      <i className="awning" />
-      <section className="frame offer">
-        <GameIcon name="gift" size={72} />
-        <h2>{t('shop.gift')}</h2>
-        <p className="prices"><span><GameIcon name="coin" size={24} />+{GIFT.coins}</span><span><GameIcon name="stone" size={24} />+{GIFT.gems}</span></p>
-        <button className="btn gold wide" disabled={claimed} onClick={onClaim}>{t(claimed ? 'shop.claimed' : 'shop.claim')}</button>
-      </section>
-      <section className="frame offer">
-        <h2>{t('shop.exchange')}</h2>
-        <p className="prices"><span><GameIcon name="stone" size={36} />{EXCHANGE.gems}</span><span aria-hidden>→</span><span><GameIcon name="coin" size={36} />{EXCHANGE.coins}</span></p>
-        <button className="btn teal wide" disabled={gems < EXCHANGE.gems} onClick={onExchange}>{t(gems < EXCHANGE.gems ? 'shop.notEnough' : 'shop.swap')}</button>
-      </section>
+    <div className="shop">
+      <header className="shop-head">
+        <h1>{t('nav.shop')}</h1>
+        <span className="keychip" title={t('res.keys')}><GameIcon name="key" size={20} /><b aria-label={t('res.keys')}>{save.goldenKeys}</b></span>
+      </header>
+      <nav className="shop-chips" role="tablist">
+        {SHOP_TABS.map((id) => (
+          <button key={id} role="tab" aria-selected={section === id} data-shop={id} className={section === id ? 'on' : ''} onClick={() => onSection(id)}>
+            <GameIcon name={ICONS[id]} size={22} />
+            <FitText text={t(`shop.tab.${id}`)} />
+            {dots.includes(id) && <i className="dot" />}
+          </button>
+        ))}
+      </nav>
+      <div className="page shop-page" key={section}>
+        {section === 'deals' && <DealsView {...props} />}
+        {section === 'perks' && <PerksView {...props} />}
+        {section === 'skins' && <SkinsView {...props} />}
+        {section === 'chests' && <ChestsView {...props} />}
+        {section === 'market' && <MarketView {...props} />}
+        {section === 'currency' && <CurrencyView {...props} />}
+      </div>
     </div>
   );
 }

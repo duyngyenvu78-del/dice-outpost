@@ -4,7 +4,7 @@ import { ball, box, gloss, oval, poly, rod, star, stroke, type Ctx } from './dra
 
 export type IconName = 'die' | 'coin' | 'stone' | 'scroll' | 'book' | 'anvil' | 'pause' | 'play' | 'trophy' | 'broken' | 'up'
   | 'shop' | 'cards' | 'gear' | 'compass' | 'sound' | 'mute' | 'gift' | 'skull' | 'calendar' | 'clock'
-  | 'shard' | 'home' | 'video' | 'lock' | 'shield' | 'check' | 'star' | 'crackdie';
+  | 'shard' | 'key' | 'wardrobe' | 'home' | 'video' | 'lock' | 'shield' | 'check' | 'star' | 'crackdie';
 
 const PIPS: Record<number, [number, number][]> = {
   1: [[0, 0]],
@@ -161,6 +161,24 @@ const ICONS: Record<IconName, (c: Ctx) => void> = {
     poly(c, [4, -2, 26, -22, 16, 32], '#1fd0ee', 2.6);
     star(c, -4, 6, 13, 6, 4, '#ffc93c');
     gloss(c, -10, -18, 6, 3);
+  },
+  key: (c) => {
+    stroke(c, INK, 17, () => { c.moveTo(-2, 2); c.lineTo(26, 28); c.moveTo(16, 19); c.lineTo(26, 9); });
+    stroke(c, '#ffc93c', 9, () => { c.moveTo(-2, 2); c.lineTo(26, 28); c.moveTo(16, 19); c.lineTo(26, 9); });
+    ball(c, -14, -12, 21, '#ffc93c');
+    ball(c, -14, -12, 9, '#6b4a2c', 3);
+    gloss(c, -22, -23, 7, 4);
+  },
+  wardrobe: (c) => {
+    box(c, -29, -28, 58, 56, 7, '#c9924a');
+    box(c, -23, -21, 21, 42, 3, '#f3e4bd', 2.5);
+    box(c, 2, -21, 21, 42, 3, '#f3e4bd', 2.5);
+    ball(c, -7, 1, 3.4, '#1fa99c', 2);
+    ball(c, 7, 1, 3.4, '#1fa99c', 2);
+    box(c, -33, -35, 66, 11, 5, '#1f8f8a');
+    for (const x of [-23, 15]) box(c, x, 27, 8, 9, 2, '#7a4a1f', 2.5);
+    star(c, 0, -30, 7, 3, 4, '#ffd45a', 1.6);
+    gloss(c, -17, -13, 4, 8);
   },
   home: (c) => {
     box(c, -24, -4, 48, 36, 5, '#f3e4bd');

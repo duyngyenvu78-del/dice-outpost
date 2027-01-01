@@ -143,15 +143,21 @@ export function gamble(state: SimState, sideId: Side, tierId: GambleTierId): Act
   }
 
   side.pity[tierId] += 1;
+  // Bảo hiểm đặc quyền: hoàn 1 Đá cho lượt xịt, không đụng tỷ lệ trúng.
+  const refund = (side.insurance ?? 0) > 0;
+  if (refund) {
+    side.insurance = side.insurance! - 1;
+    side.stones += 1;
+  }
   if (tier.consolationUnit && hasEmpty) {
     const unit = pick(state, unitsOfRarity('common'));
     const cell = placeUnit(side, unit.id);
-    state.events.push({ type: 'gamble_miss', side: sideId, tier: tierId, coins: 0, unitId: unit.id });
+    state.events.push({ type: 'gamble_miss', side: sideId, tier: tierId, coins: 0, unitId: unit.id, refund });
     checkBounties(state, sideId);
     return { ok: true, cell, unitId: unit.id };
   }
   side.coins += tier.consolationCoins;
-  state.events.push({ type: 'gamble_miss', side: sideId, tier: tierId, coins: tier.consolationCoins });
+  state.events.push({ type: 'gamble_miss', side: sideId, tier: tierId, coins: tier.consolationCoins, refund });
   return { ok: true };
 }
 

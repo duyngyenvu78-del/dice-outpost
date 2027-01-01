@@ -3,6 +3,7 @@ import { CELL_COUNT, LANE, cellPosition } from '../game/path.ts';
 import type { Side } from '../game/types.ts';
 import { FONT, INK, shade, type StageTheme } from './palette.ts';
 import type { Ctx } from './draw.ts';
+import { boardStyle, paintMotif, type BoardStyle } from './skins.ts';
 
 export const ROAD_WIDTH = 0.84;
 
@@ -35,9 +36,9 @@ function vertical(c: Ctx, y0: number, y1: number, top: string, bottom: string): 
 }
 
 /** Tấm đá vát cạnh 3D, viền đồng bạc đinh tán. */
-function plate(c: Ctx, theme: StageTheme, x: number, y: number, w: number, h: number): void {
+function plate(c: Ctx, theme: StageTheme, board: BoardStyle, x: number, y: number, w: number, h: number): void {
   round(c, x, y + 0.13, w, h, 0.34, 'rgba(45,25,10,0.32)');
-  round(c, x, y, w, h, 0.32, vertical(c, y, y + h, '#f2f6f8', '#8b97a2'));
+  round(c, x, y, w, h, 0.32, vertical(c, y, y + h, board.metal[0], board.metal[1]));
   outline(c, x, y, w, h, 0.32, INK, 0.035);
   const m = 0.1;
   round(c, x + m, y + m, w - m * 2, h - m * 2, 0.24, vertical(c, y, y + h, shade(theme.stone, 0.4), theme.stoneDeep));
@@ -57,7 +58,7 @@ function plate(c: Ctx, theme: StageTheme, x: number, y: number, w: number, h: nu
     for (const ry of [y + 0.17, y + h - 0.17]) {
       c.beginPath();
       c.arc(rx, ry, 0.07, 0, Math.PI * 2);
-      c.fillStyle = '#c6d0d8';
+      c.fillStyle = board.metal[2];
       c.fill();
       c.strokeStyle = INK;
       c.lineWidth = 0.022;
@@ -71,7 +72,7 @@ function plate(c: Ctx, theme: StageTheme, x: number, y: number, w: number, h: nu
 }
 
 /** Ô khảm đá ngọc: lòng sâu, bóng đổ phía trong. */
-function slot(c: Ctx, theme: StageTheme, x: number, y: number): void {
+export function paintSlot(c: Ctx, theme: StageTheme, board: BoardStyle, x: number, y: number, seed: number): void {
   const s = 0.92;
   const left = x - s / 2;
   const top = y - s / 2;
@@ -84,15 +85,8 @@ function slot(c: Ctx, theme: StageTheme, x: number, y: number): void {
   c.clip();
   c.fillStyle = vertical(c, top, top + 0.32, 'rgba(10,25,35,0.55)', 'rgba(10,25,35,0)');
   c.fillRect(left, top, s, 0.32);
-  // Mặt đá cắt giác.
-  c.beginPath();
-  c.moveTo(x, top + 0.17);
-  c.lineTo(left + s - 0.17, y);
-  c.lineTo(x, top + s - 0.15);
-  c.lineTo(left + 0.17, y);
-  c.closePath();
-  c.fillStyle = 'rgba(255,255,255,0.08)';
-  c.fill();
+  c.translate(x, y);
+  paintMotif(c, board.motif, seed);
   c.restore();
 }
 
@@ -171,13 +165,24 @@ export interface View {
   oy: number;
 }
 
-export function buildBackground(view: View, theme: StageTheme, labels: { ally: string; player: string }): HTMLCanvasElement {
+/** Một lát bàn cờ nhỏ (khung đá + `cols` ô), dùng cho sân khấu xem trước skin. */
+export function paintBoardPatch(c: Ctx, stage: StageTheme, boardId: string, cols: number): void {
+  const board = boardStyle(boardId);
+  const theme = { ...stage, ...board.theme };
+  plate(c, theme, board, 0, 0, cols + 0.4, 1.4);
+  for (let i = 0; i < cols; i++) paintSlot(c, theme, board, 0.7 + i, 0.7, i + 1);
+}
+
+export function buildBackground(view: View, stage: StageTheme, labels: { ally: string; player: string }, skins?: { ally: string; player: string }): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(view.width * view.dpr));
   canvas.height = Math.max(1, Math.round(view.height * view.dpr));
   const c = canvas.getContext('2d')!;
   c.scale(view.dpr, view.dpr);
 
+  const boards = { ally: boardStyle(skins?.ally ?? ''), player: boardStyle(skins?.player ?? '') };
+  const themes = { ally: { ...stage, ...boards.ally.theme }, player: { ...stage, ...boards.player.theme } };
+  const theme = stage;
   c.fillStyle = vertical(c, 0, view.height, theme.ground, theme.groundDeep);
   c.fillRect(0, 0, view.width, view.height);
   // Lát đá sân ngoài.
@@ -194,14 +199,14 @@ export function buildBackground(view: View, theme: StageTheme, labels: { ally: s
   c.save();
   c.translate(view.ox, view.oy);
   c.scale(view.scale, view.scale);
-  plate(c, theme, -0.93, -0.08, 7.86, 3.14);
-  plate(c, theme, -0.93, 5.94, 7.86, 3.14);
+  plate(c, themes.ally, boards.ally, -0.93, -0.08, 7.86, 3.14);
+  plate(c, themes.player, boards.player, -0.93, 5.94, 7.86, 3.14);
   road(c, theme);
-  island(c, theme);
+  island(c, themes.player);
   for (const side of ['ally', 'player'] as Side[]) {
     for (let i = 0; i < CELL_COUNT; i++) {
       const p = cellPosition(side, i);
-      slot(c, theme, p.x, p.y);
+      paintSlot(c, themes[side], boards[side], p.x, p.y, i + 1);
     }
   }
   // Cột đèn lồng hai bên mỗi bàn.

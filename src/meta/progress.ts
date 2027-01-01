@@ -16,7 +16,6 @@ export function currentStage(bestWave: number, totalClears: number): number {
 }
 
 export const GIFT = { coins: 50, gems: 1 };
-export const EXCHANGE = { gems: 1, coins: 40 };
 
 export function localDay(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -28,13 +27,6 @@ export function claimGift(save: SaveData, day: string): boolean {
   save.dailyGiftDay = day;
   save.coins += GIFT.coins;
   save.gems += GIFT.gems;
-  return true;
-}
-
-export function exchangeGems(save: SaveData): boolean {
-  if (save.gems < EXCHANGE.gems) return false;
-  save.gems -= EXCHANGE.gems;
-  save.coins += EXCHANGE.coins;
   return true;
 }
 

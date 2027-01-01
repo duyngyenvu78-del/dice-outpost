@@ -1,0 +1,160 @@
+// Thẻ skin lẻ và thẻ Bộ Đồ, dùng chung cho Cửa Hàng và Tủ Đồ.
+import { useEffect, useRef } from 'react';
+import { BigDie } from '../art/BigDie.tsx';
+import { Pip } from '../art/Pip.tsx';
+import { GameIcon } from '../components/Icon.tsx';
+import {
+  BUNDLES, SKINS, activeLoadout, bundlePrice, canUse, getSkin, isComboFullyEquipped, isComboUsable, owns, VIP_MASCOT,
+  type ShopSave, type SkinDef, type SkinSlot,
+} from '../game/shop.ts';
+import { t, type MessageKey } from '../i18n/index.ts';
+import { paintBoardPatch } from '../render/background.ts';
+import { STAGES } from '../render/palette.ts';
+import { fxStyle, paintParticle } from '../render/skins.ts';
+import { FitText } from './FitText.tsx';
+
+export const skinName = (id: string): string => t(`skin.${id}` as MessageKey);
+export const money = (vnd: number): string => `${new Intl.NumberFormat('vi-VN').format(vnd)}₫`;
+
+function Swatch({ id, slot, size }: { id: string; slot: 'board' | 'fx'; size: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current!;
+    const px = size * 2;
+    canvas.width = canvas.height = px;
+    const c = canvas.getContext('2d')!;
+    c.clearRect(0, 0, px, px);
+    if (slot === 'board') {
+      c.scale(px / 2.4, px / 2.4);
+      c.translate(0, 0.45);
+      paintBoardPatch(c, STAGES[0]!, id, 2);
+      return;
+    }
+    const style = fxStyle(id);
+    const color = style.color ?? '#5cf0dc';
+    c.fillStyle = '#17323f';
+    c.beginPath();
+    c.roundRect(0, 0, px, px, px * 0.2);
+    c.fill();
+    c.translate(px / 2, px / 2);
+    c.strokeStyle = color;
+    c.lineWidth = px * 0.035;
+    c.beginPath();
+    c.arc(0, 0, px * 0.3, 0, Math.PI * 2);
+    c.stroke();
+    paintParticle(c, style.shape, 0, 0, px * (style.shape === 'square' ? 0.24 : 0.17), color, -0.6);
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05 + 0.3;
+      const r = px * (i % 2 ? 0.38 : 0.28);
+      paintParticle(c, style.shape, Math.cos(a) * r, Math.sin(a) * r, px * (style.shape === 'square' ? 0.08 : 0.06), style.accent, a);
+    }
+  }, [id, slot, size]);
+  return <canvas ref={ref} style={{ width: size, height: size }} aria-hidden />;
+}
+
+export function SkinThumb({ id, size = 64 }: { id: string; size?: number }) {
+  const slot = getSkin(id)!.slot;
+  if (slot === 'dice') return <BigDie size={size} skin={id} />;
+  if (slot === 'mascot') return <Pip size={size * 0.86} skin={id} />;
+  return <Swatch id={id} slot={slot} size={size} />;
+}
+
+export interface SkinActions {
+  /** Xem trước ngay trên sân khấu, kể cả khi chưa mua. */
+  onPreview: (ids: string[]) => void;
+  onEquip: (id: string) => void;
+  onBuy: (id: string) => void;
+  onTrial: (id: string) => void;
+  onCombo: (bundleId: string) => void;
+  onBuyCombo: (bundleId: string) => void;
+}
+
+interface GridProps extends SkinActions {
+  save: ShopSave;
+  today: string;
+  slot: SkinSlot;
+  ownedOnly?: boolean;
+}
+
+/** Chữ chỉ đường mở khóa cho món không bán (hoặc còn cách khác ngoài Đá). */
+function sourceLine(def: SkinDef): string | null {
+  if (def.unlockSource === 'pass') return t('skin.fromPass', { n: 20 });
+  if (def.unlockSource === 'badge') return t('skin.fromBadge', { n: 6 });
+  if (def.unlockSource === 'pass_or_gems') return t('skin.fromPass', { n: 10 });
+  if (def.id === VIP_MASCOT) return t('skin.fromVip');
+  return null;
+}
+
+export function SkinGrid({ save, today, slot, ownedOnly, onPreview, onEquip, onBuy, onTrial }: GridProps) {
+  const loadout = activeLoadout(save, today);
+  // Đồ dùng được lên đầu.
+  const list = SKINS.filter((s) => s.slot === slot && (!ownedOnly || canUse(save, s.id, today)))
+    .sort((a, b) => Number(canUse(save, b.id, today)) - Number(canUse(save, a.id, today)));
+  return (
+    <ul className="skin-grid">
+      {list.map((def) => {
+        const usable = canUse(save, def.id, today);
+        const on = loadout[def.slot] === def.id;
+        const trial = save.trialSkin === def.id;
+        const source = usable ? null : sourceLine(def);
+        return (
+          <li key={def.id} className={`skin-card k-${def.rarity}${on ? ' on' : ''}`} data-skin={def.id}>
+            <button className="thumb" onClick={() => onPreview([def.id])} aria-label={skinName(def.id)}><SkinThumb id={def.id} /></button>
+            <b><span>{skinName(def.id)}</span></b>
+            <em>{t(`rarity.${def.rarity}`)}</em>
+            {usable && !owns(save, def.id) && <small>{t('skin.borrowed')}</small>}
+            {source && <small>{source}</small>}
+            {on ? <span className="worn">✓ <FitText text={t(trial ? 'skin.trying' : 'skin.equipped')} /></span>
+              : usable ? <button className="btn teal" onClick={() => onEquip(def.id)}><FitText text={t('skin.equip')} /></button> : null}
+            {/* Đang mượn theo Thẻ Tháng vẫn mua đứt được. */}
+            {usable && !owns(save, def.id) && def.price > 0 && (
+              <button className="btn gold buy" disabled={save.gems < def.price} onClick={() => onBuy(def.id)}><GameIcon name="stone" size={15} />{def.price}</button>
+            )}
+            {!on && !usable && (
+                  <>
+                    {def.price > 0 && (
+                      <button className="btn gold buy" disabled={save.gems < def.price} onClick={() => onBuy(def.id)}>
+                        <GameIcon name="stone" size={15} />{def.price}
+                      </button>
+                    )}
+                    <button className="btn trial" onClick={() => onTrial(def.id)}><FitText text={t('skin.trial')} /></button>
+                  </>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function ComboList({ save, today, ownedOnly, onPreview, onCombo, onBuyCombo }: Omit<GridProps, 'slot'>) {
+  const list = BUNDLES.filter((b) => !ownedOnly || isComboUsable(save, b.id, today))
+    .sort((a, b) => Number(isComboUsable(save, b.id, today)) - Number(isComboUsable(save, a.id, today)));
+  return (
+    <ul className="combo-list">
+      {list.map((bundle) => {
+        const usable = isComboUsable(save, bundle.id, today);
+        const worn = isComboFullyEquipped(save, bundle.id, today);
+        const price = bundlePrice(save, bundle.id);
+        return (
+          <li key={bundle.id} className={`combo frame${worn ? ' on' : ''}`} data-bundle={bundle.id}>
+            <header><b>{t(`bundle.${bundle.id}` as MessageKey)}</b><span className="off">−30%</span></header>
+            <button className="felt items" onClick={() => onPreview(bundle.skins)} aria-label={t('skin.preview')}>
+              {bundle.skins.map((id) => (
+                <span key={id} className={owns(save, id) ? 'have' : ''}>
+                  <SkinThumb id={id} size={50} />
+                  {owns(save, id) && <i>✓</i>}
+                </span>
+              ))}
+              {bundle.keys > 0 && <span className="keys"><GameIcon name="key" size={34} /><small>×{bundle.keys}</small></span>}
+            </button>
+            {worn ? <span className="worn wide">✓ {t('combo.worn')}</span>
+              : usable && <button className="btn teal wide wear" onClick={() => onCombo(bundle.id)}>{t('combo.wear')}</button>}
+            {price > 0 && <button className="btn gold wide buy" onClick={() => onBuyCombo(bundle.id)}>{t('shop.buyFor', { price: money(price) })}</button>}
+          </li>
+        );
+      })}
+      {list.length === 0 && <li className="note">{t('skin.noneOwned')}</li>}
+    </ul>
+  );
+}

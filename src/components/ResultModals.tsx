@@ -1,4 +1,5 @@
 // Thắng / Thua / Tạm dừng trên cùng một vỏ đá sa thạch vát cạnh, viền đồng bạc, 4 đinh tán.
+import { SpeedPicker } from './SpeedPicker.tsx';
 import { useState, type ReactNode } from 'react';
 import { Chest } from '../art/Chest.tsx';
 import { CHEST_SLOTS } from '../storage.ts';
@@ -173,6 +174,7 @@ export function LoseModal({ settlement, wave, reason, bossPercent, nearMiss, can
 
 interface PauseProps {
   speed: 1 | 2 | 3;
+  allowed: readonly (1 | 2 | 3)[];
   sound: boolean;
   reducedMotion: boolean;
   onSpeed: (speed: 1 | 2 | 3) => void;
@@ -183,7 +185,7 @@ interface PauseProps {
   onExit: () => void;
 }
 
-export function PauseModal({ speed, sound, reducedMotion, onSpeed, onSound, onMotion, onResume, onRestart, onExit }: PauseProps) {
+export function PauseModal({ speed, allowed, sound, reducedMotion, onSpeed, onSound, onMotion, onResume, onRestart, onExit }: PauseProps) {
   return (
     <Slab kind="pause" label={t('battle.pause')}>
       <Ribbon tone="pause" text={t('battle.paused')} />
@@ -194,11 +196,7 @@ export function PauseModal({ speed, sound, reducedMotion, onSpeed, onSound, onMo
         <button className={`btn${reducedMotion ? ' on' : ''}`} role="switch" aria-checked={reducedMotion} onClick={onMotion}>
           <GameIcon name="clock" size={24} /><FitText text={t('settings.motion')} />
         </button>
-        <div className="speeds" role="group" aria-label={t('battle.speed')}>
-          {([1, 2, 3] as const).map((v) => (
-            <button key={v} className={`btn${speed === v ? ' on' : ''}`} aria-pressed={speed === v} onClick={() => onSpeed(v)}>×{v}</button>
-          ))}
-        </div>
+        <SpeedPicker speed={speed} allowed={allowed} onSpeed={onSpeed} />
       </div>
       <button className="btn wide again resume" onClick={onResume}><GameIcon name="play" size={26} />{t('battle.resume')}</button>
       <div className="result-actions two">

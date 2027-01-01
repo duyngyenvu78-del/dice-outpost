@@ -1,6 +1,7 @@
 // Màn chiến đấu: vòng lặp game, thao tác chuột/cảm ứng, HUD và 2 cánh tiện ích PC.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { createPlatformAdapter } from '../adapters/index.ts';
+import { createPlatformAdapter, watchAd } from '../adapters/index.ts';
+import type { Loadout, Perks } from '../game/shop.ts';
 import { ActionBar, Inspector, TopBar } from '../components/BattleHud.tsx';
 import { GameIcon, UnitIcon } from '../components/Icon.tsx';
 import { Sheet } from '../components/Modals.tsx';
@@ -29,8 +30,17 @@ function newSeed(): number {
   return params.has('seed') && Number.isFinite(fromUrl) ? fromUrl >>> 0 : Date.now() >>> 0;
 }
 
-function createMatch(profile: AiProfileId, speed: 1 | 2 | 3, cardLevels: Record<string, number>): { state: SimState; intro: SimEvent[] } {
-  const state = sim.createGame({ seed: newSeed(), aiProfile: profile, playerCardLevels: cardLevels });
+/** Quyền lợi và ngoại hình chốt cho một trận. */
+export interface MatchKit {
+  loadout: Loadout;
+  perks: Perks;
+  /** Lượt bảo hiểm Gamble còn lại hôm nay. */
+  insurance: number;
+}
+
+function createMatch(profile: AiProfileId, speed: 1 | 2 | 3, cardLevels: Record<string, number>, kit: MatchKit): { state: SimState; intro: SimEvent[] } {
+  const state = sim.createGame({ seed: newSeed(), aiProfile: profile, playerCardLevels: cardLevels, insurance: kit.insurance });
+  speed = DEBUG ? speed : kit.perks.speeds.filter((s) => s <= speed).at(-1) ?? 1;
   const intro = applyTestScene(state, params);
   state.speed = speed;
   return { state, intro: [...intro, ...sim.drainEvents(state)] };
@@ -47,14 +57,19 @@ interface BattleProps {
   onSettle: (wave: number, won: boolean, rewards: MatchRewards, previous: Settlement | null) => Settlement;
   onTriple: (settlement: Settlement) => Settlement;
   onExit: (wave: number, tab?: 'cards') => void;
+  /** `fresh` = bắt đầu trận mới: đồ dùng thử của trận trước hết hiệu lực. */
+  onKit: (fresh: boolean) => MatchKit;
+  onInsurance: () => void;
 }
 
 type SheetId = 'recipes' | 'upgrades' | 'bounty' | 'log';
 interface Drag { pointer: number; from: number | null; startX: number; startY: number; moved: boolean }
 
-export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, onEvents, onSettle, onTriple, onExit }: BattleProps) {
+export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, onEvents, onSettle, onTriple, onExit, onKit, onInsurance }: BattleProps) {
   const reducedMotion = settings.reducedMotion;
-  const [initial] = useState(() => createMatch('balanced', settings.speed, cardLevels));
+  const [first] = useState(() => onKit(false));
+  const kitRef = useRef(first);
+  const [initial] = useState(() => createMatch('balanced', settings.speed, cardLevels, first));
   const bossKills = useRef(0);
   const revived = useRef(false);
   const settlementRef = useRef<Settlement | null>(null);
@@ -83,6 +98,8 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
   const state = stateRef.current;
   const me = state.sides.player;
   const playing = state.status === 'playing';
+  const kit = kitRef.current;
+  const allowed: readonly (1 | 2 | 3)[] = DEBUG ? [1, 2, 3] : kit.perks.speeds;
   const repaint = () => setFrame((n) => n + 1);
 
   function select(cell: number | null) {
@@ -99,6 +116,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
     const lines: FeedEntry[] = [];
     onEvents(events, !ended.current);
     for (const e of events) {
+      if (e.type === 'gamble_miss' && e.refund) onInsurance();
       if (e.type === 'boss_clear' && !e.mini) bossKills.current += 1;
       if (e.type === 'match_win' || e.type === 'match_lose') {
         settle(current, e.type === 'match_win');
@@ -124,7 +142,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
 
   async function triple() {
     const held = settlementRef.current;
-    const ad = await adapter.showRewarded('match_x3_coins');
+    const ad = await watchAd(adapter, 'match_x3_coins', kitRef.current.perks.noAds);
     if (!ad.rewarded || !held || held !== settlementRef.current) return;
     settlementRef.current = onTriple(held);
     setSettlement(settlementRef.current);
@@ -137,6 +155,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
     const field = fieldRef.current!;
     const renderer = new BattleRenderer(canvas, reducedMotion);
     rendererRef.current = renderer;
+    renderer.setSkins(kitRef.current.loadout);
     const resize = () => {
       renderer.resize(field.clientWidth, field.clientHeight, window.devicePixelRatio);
       // Nút RÈN nhanh bám góc trên bên phải bàn của Bạn.
@@ -244,7 +263,9 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
   }
 
   function reset(profile: AiProfileId = state.aiProfile) {
-    const next = createMatch(profile, state.speed, cardLevels);
+    kitRef.current = onKit(true);
+    rendererRef.current?.setSkins(kitRef.current.loadout);
+    const next = createMatch(profile, state.speed as 1 | 2 | 3, cardLevels, kitRef.current);
     ended.current = false;
     bossKills.current = 0;
     revived.current = false;
@@ -264,7 +285,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
 
   async function revive() {
     const target = stateRef.current;
-    const ad = await adapter.showRewarded('revive_knockback');
+    const ad = await watchAd(adapter, 'revive_knockback', kitRef.current.perks.noAds);
     if (!ad.rewarded || target !== stateRef.current) return;
     if (sim.reviveKnockback(target).ok) revived.current = true;
     else say(t('battle.reviveUsed'));
@@ -351,7 +372,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
             </select>
           </div>
         )}
-        <TopBar state={state} onSpeed={() => setSpeed(state.speed === 3 ? 1 : ((state.speed + 1) as 2 | 3))} onPause={() => pause(true)} />
+        <TopBar state={state} allowed={allowed} vip={kit.perks.noAds} onSpeed={setSpeed} onPause={() => pause(true)} />
         <div className="field" ref={fieldRef}>
           <canvas ref={canvasRef} aria-label={t('battle.field')} role="img"
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
@@ -380,7 +401,8 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
         <ActionBar state={state} gambleOpen={gambleOpen} forgeReady={ready.length > 0}
           onSummon={() => { select(null); act((s) => sim.summon(s, 'player')); }}
           onToggleGamble={() => { select(null); setGambleOpen((v) => !v); }}
-          onGamble={onGamble} onRecipes={() => openSheet('recipes')} />
+          onGamble={onGamble} onRecipes={() => openSheet('recipes')} dice={kit.loadout.dice}
+          insurance={kit.perks.insurance > 0 ? me.insurance ?? 0 : null} />
       </div>
 
       <aside className="wing">
@@ -412,7 +434,7 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
         </Sheet>
       )}
       {state.paused && playing && (
-        <PauseModal speed={state.speed} sound={settings.sound} reducedMotion={reducedMotion}
+        <PauseModal speed={state.speed as 1 | 2 | 3} allowed={allowed} sound={settings.sound} reducedMotion={reducedMotion}
           onSpeed={setSpeed} onSound={() => onToggle('sound')} onMotion={() => onToggle('reducedMotion')}
           onResume={() => pause(false)} onRestart={() => reset()} onExit={() => onExit(state.wave)} />
       )}

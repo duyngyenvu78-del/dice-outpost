@@ -3,6 +3,7 @@
 import { DICE_RED, INK } from './palette.ts';
 import { ball, box, eyes, gloss, glow, oval, paint, poly, rod, star, stroke, type Ctx } from './draw.ts';
 import { drawDie, drawIcon, type IconName } from './icons.ts';
+import { dieShapes, paintShapes } from './skins.ts';
 
 export const SPRITE_SPAN = 112;
 
@@ -522,8 +523,11 @@ export function iconSprite(name: IconName, px: number): HTMLCanvasElement {
   return render(`i:${name}:${px}`, px, 84, (c) => drawIcon(c, name));
 }
 
-export function dieSprite(face: number, px: number): HTMLCanvasElement {
-  return render(`d:${face}:${px}`, px, 80, (c) => drawDie(c, face));
+export function dieSprite(face: number, px: number, skin = 'dice_ivory'): HTMLCanvasElement {
+  return render(`d:${skin}:${face}:${px}`, px, 108, (c) => {
+    c.translate(-50, -46);
+    paintShapes(c, dieShapes(skin, face));
+  });
 }
 
 /** Xóa cache khi đổi kích thước sân để không phình bộ nhớ. */

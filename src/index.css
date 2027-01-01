@@ -79,7 +79,7 @@ ul { list-style: none; }
 .bar.gold i { background: linear-gradient(#ffeb8a, #e79a14); }
 
 /* Thanh đỉnh */
-.topbar { flex: none; padding: 6px 8px 5px; display: grid; gap: 4px; background: linear-gradient(#fdf1d4, #dfc690); border-bottom: 3px solid var(--silver); box-shadow: 0 3px 0 var(--ink); z-index: 2; }
+.topbar { position: relative; flex: none; padding: 6px 8px 5px; display: grid; gap: 4px; background: linear-gradient(#fdf1d4, #dfc690); border-bottom: 3px solid var(--silver); box-shadow: 0 3px 0 var(--ink); z-index: 2; }
 .top-row { display: flex; align-items: center; gap: 6px; }
 .wave { flex: 1; display: flex; align-items: baseline; gap: 3px; min-width: 0; white-space: nowrap; }
 .wave small { font-size: 11px; font-weight: 900; color: var(--teal-deep); }

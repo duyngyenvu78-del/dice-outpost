@@ -4,6 +4,7 @@ import App from './App.tsx';
 import './index.css';
 import './screens/lobby.css';
 import './screens/meta.css';
+import './screens/shop.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

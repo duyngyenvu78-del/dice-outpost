@@ -5,12 +5,21 @@ import { loadLocale, type Locale } from './i18n/index.ts';
 import { bumpQuests, questDelta, settleMatch, tripleCoins, type MatchRewards, type Settlement } from './game/meta.ts';
 import type { SimEvent } from './game/types.ts';
 import { localDay } from './meta/progress.ts';
+import {
+  BUNDLES, SKINS, activeLoadout, addDays, addPassXp, boostRewards, endTrial, equipCombo, getProduct, insuranceLeft, matchPassXp, perksOf, spendInsurance,
+} from './game/shop.ts';
+import type { MatchKit } from './screens/BattleScreen.tsx';
 import { BattleScreen, EntryGate, IntroCutscene, LobbyScreen, SplashScreen } from './screens/index.ts';
 import { browserStore, isReadOnlySession, loadSave, writeSave, type SaveData } from './storage.ts';
 import { SettingsModal } from './ui/SettingsModal.tsx';
+import { SHOP_TABS, } from './screens/tabs/ShopTab.tsx';
+import { WARDROBE_TABS, type WardrobeTab } from './ui/WardrobeModal.tsx';
 
 const SEARCH = window.location.search;
 const params = new URLSearchParams(SEARCH);
+const SHOP_LINK = SHOP_TABS.find((s) => s === params.get('shopTab')) ?? (params.has('vipDemo') || params.has('passDemo') ? 'perks' : null);
+const WARDROBE_LINK: WardrobeTab | null = params.has('wardrobe')
+  ? WARDROBE_TABS.find((w) => w === params.get('tab')) ?? 'combo' : null;
 const BATTLE_LINK = ['demoBoard', 'wave', 'debug', 'play', 'seed', 'winDemo', 'loseDemo', 'pauseDemo'].some((flag) => params.has(flag));
 
 type Screen = 'splash' | 'entry' | 'intro' | 'lobby' | 'battle';
@@ -32,10 +41,30 @@ function initialSave(): SaveData {
     save.chests = [{ tier, state: 'ready', unlockAt: 0 }, null, null];
     save.cardShards = { chronos_owl: 2, sun_dialer: 4, frost_prism: 6 };
   }
+  demoShop(save);
   // Kho đầy để xem nhãn "Kho đầy 3/3".
   if (params.get('winDemo') === 'full') save.chests = save.chests.map(() => ({ tier: 'stone', state: 'locked', unlockAt: 0 }));
   else if (params.has('winDemo') || params.has('loseDemo')) save.chests = [null, null, null];
   return save;
+}
+
+/** Dữ liệu giả cho link test Cửa Hàng / Tủ Đồ (chỉ trong bộ nhớ). */
+function demoShop(save: SaveData): void {
+  const today = localDay(new Date());
+  if (params.has('vipDemo')) {
+    Object.assign(save, { gems: 2000, coins: 5000, goldenKeys: 5, perkPoints: 1250, monthlyUntil: addDays(today, 22) });
+    save.purchases = [...new Set([...save.purchases, getProduct('no_ads_vip')!.sku])];
+  }
+  if (params.has('passDemo')) {
+    Object.assign(save, { passXp: 1250, passClaimed: ['f1', 'g1', 'f2'] });
+    save.purchases = [...new Set([...save.purchases, 'dice_pass'])];
+  }
+  if (params.get('wardrobe') === 'demo') Object.assign(save, { gems: 2000, skins: SKINS.map((s) => s.id), purchases: [...save.purchases, ...BUNDLES.map((b) => b.id)] });
+  const loadout = params.get('loadout');
+  if (loadout) {
+    save.skins = SKINS.map((s) => s.id);
+    equipCombo(save, loadout, today);
+  }
 }
 
 function demoCards(save: SaveData): void {
@@ -74,7 +103,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('splash');
   const [settings, setSettings] = useState(false);
   const [replay, setReplay] = useState(false);
-  const [lobbyTab, setLobbyTab] = useState<'home' | 'cards'>(params.has('cardsDemo') ? 'cards' : 'home');
+  const [lobbyTab, setLobbyTab] = useState<'home' | 'cards' | 'shop'>(params.has('cardsDemo') ? 'cards' : SHOP_LINK ? 'shop' : 'home');
 
   const useLocale = useCallback(async (next: Locale) => {
     try {
@@ -98,7 +127,7 @@ export default function App() {
 
   const leaveSplash = useCallback(() => {
     setScreen(params.has('intro') ? 'intro' : params.has('entry') ? 'entry'
-      : ['mapDemo', 'chestDemo', 'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo'].some((flag) => params.has(flag)) || save.seenIntro ? 'lobby' : 'entry');
+      : ['mapDemo', 'chestDemo', 'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'shopTab', 'vipDemo', 'passDemo', 'wardrobe'].some((flag) => params.has(flag)) || save.seenIntro ? 'lobby' : 'entry');
   }, [save.seenIntro]);
 
   // Link test trận vào thẳng sân, chỉ chờ nạp xong ngôn ngữ.
@@ -122,14 +151,31 @@ export default function App() {
     update((s) => {
       s.bestWave = Math.max(s.bestWave, wave);
       if (won) s.totalClears += 1;
-      next = settleMatch(s, rewards, previous);
-      s.lastMatchSummary = { wave, won, coins: rewards.baseCoins + rewards.bonusCoins, stars: rewards.stars };
+      const boosted = boostRewards(rewards, perksOf(s, localDay(new Date())).coinBonus);
+      // Sau hồi sinh chỉ cộng phần điểm Vé Mùa chênh thêm.
+      addPassXp(s, Math.max(0, matchPassXp(wave, won) - (previous ? matchPassXp(s.lastMatchSummary!.wave, s.lastMatchSummary!.won) : 0)));
+      endTrial(s);
+      next = settleMatch(s, boosted, previous);
+      s.lastMatchSummary = { wave, won, coins: boosted.baseCoins + boosted.bonusCoins, stars: boosted.stars };
     });
     return next;
   };
   const triple = (held: Settlement) => {
     const next = { ...held };
     update((s) => { tripleCoins(s, next); });
+    return next;
+  };
+
+  const kit = (fresh: boolean) => {
+    const today = localDay(new Date());
+    let next!: MatchKit;
+    const read = (s: SaveData) => {
+      if (fresh) endTrial(s);
+      next = { loadout: activeLoadout(s, today), perks: perksOf(s, today), insurance: insuranceLeft(s, today) };
+    };
+    // Lần đầu chỉ đọc (đang trong lúc dựng màn trận); trận mới thì ghi save.
+    if (fresh) update(read);
+    else read(save);
     return next;
   };
 
@@ -143,9 +189,9 @@ export default function App() {
       <div className={save.settings.reducedMotion ? 'reduced' : 'battle-root'}>
         <BattleScreen settings={save.settings} cardLevels={save.cardLevels}
           onSpeed={(speed) => update((s) => { s.settings.speed = speed; })} onToggle={toggle}
-          onEvents={recordEvents} onSettle={settle} onTriple={triple}
+          onEvents={recordEvents} onSettle={settle} onTriple={triple} onKit={kit} onInsurance={() => update((s) => spendInsurance(s, localDay(new Date())))}
           onExit={(wave, tab) => {
-            update((s) => { s.bestWave = Math.max(s.bestWave, wave); });
+            update((s) => { s.bestWave = Math.max(s.bestWave, wave); endTrial(s); });
             setLobbyTab(tab ?? 'home');
             setScreen('lobby');
           }} />
@@ -167,6 +213,7 @@ export default function App() {
             <LobbyScreen save={save} update={update} mapOpen={params.has('mapDemo')} initialTab={lobbyTab}
               initialPopup={params.has('loginDemo') ? 'days' : params.has('questsDemo') ? 'quests' : null}
               initialOpening={params.has('chestOpenDemo') ? 0 : undefined}
+              initialSection={SHOP_LINK ?? 'deals'} initialPass={params.has('passDemo')} initialWardrobe={WARDROBE_LINK}
               onSettings={() => setSettings(true)} onSortie={() => setScreen('battle')} />
             {settings && (
               <SettingsModal settings={save.settings} locale={locale} onToggle={toggle} onLanguage={chooseLanguage}

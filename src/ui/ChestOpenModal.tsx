@@ -1,15 +1,16 @@
 // Màn mở rương: rung lắc → bung nắp → lật lần lượt từng thẻ thưởng.
 import { useState } from 'react';
-import { Chest } from '../art/Chest.tsx';
+import { Chest, type ChestArt } from '../art/Chest.tsx';
 import { GameIcon } from '../components/Icon.tsx';
-import { cardLevel, upgradeCardCost, type ChestTier, type RewardBundle } from '../game/meta.ts';
+import { cardLevel, upgradeCardCost, type RewardBundle } from '../game/meta.ts';
 import { getUnit } from '../game/units.ts';
 import { t } from '../i18n/index.ts';
 import type { SaveData } from '../storage.ts';
 import { ShardIcon, unitName } from './Rewards.tsx';
 
 interface Props {
-  tier: ChestTier;
+  tier: ChestArt;
+  title: string;
   save: SaveData;
   /** Mở rương và ghi thưởng ngay (đóng ngang cũng không mất quà). */
   onOpen: () => RewardBundle | null;
@@ -18,7 +19,7 @@ interface Props {
 
 const FLIP_STEP = 0.18;
 
-export function ChestOpenModal({ tier, save, onOpen, onClose }: Props) {
+export function ChestOpenModal({ tier, title, save, onOpen, onClose }: Props) {
   const [bundle, setBundle] = useState<RewardBundle | null>(null);
 
   function burst() {
@@ -30,9 +31,9 @@ export function ChestOpenModal({ tier, save, onOpen, onClose }: Props) {
   const shards = bundle ? Object.entries(bundle.shards) : [];
   const delay = (i: number) => ({ animationDelay: `${0.25 + i * FLIP_STEP}s` });
   return (
-    <div className={`veil chest-open${bundle ? ' opened' : ''}`} role="dialog" aria-modal="true" aria-label={t(`chest.${tier}`)}>
+    <div className={`veil chest-open${bundle ? ' opened' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
       <div className="open-box">
-        <h2>{t(`chest.${tier}`)}</h2>
+        <h2>{title}</h2>
         <button className="burst" onClick={bundle ? undefined : burst} aria-label={t('chest.tapOpen')} disabled={bundle !== null}>
           <i className="rays" />
           <Chest tier={tier} size={bundle ? 130 : 180} open={bundle !== null} />
@@ -42,7 +43,7 @@ export function ChestOpenModal({ tier, save, onOpen, onClose }: Props) {
           <>
             <ul className="flips">
               <li className="flip" style={delay(0)}><GameIcon name="coin" size={46} /><b>+{bundle.coins}</b><small>{t('res.coins')}</small></li>
-              <li className="flip" style={delay(1)}><GameIcon name="stone" size={46} /><b>+{bundle.gems}</b><small>{t('res.stones')}</small></li>
+              {bundle.gems > 0 && <li className="flip" style={delay(1)}><GameIcon name="stone" size={46} /><b>+{bundle.gems}</b><small>{t('res.stones')}</small></li>}
               {shards.map(([id, n], i) => {
                 // `save` đã cộng quà: thanh chạy từ số cũ lên số mới.
                 const after = save.cardShards[id] ?? 0;
