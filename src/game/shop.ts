@@ -8,8 +8,9 @@ import {
 import { breakPiggy, feedPiggy, piggyFull, piggyGain, randomRelic, type PiggySave, type WheelSave } from './outpost.ts';
 import type { FundSave } from './fund.ts';
 import { EVENT_GOALS, isWeekend, type EventId } from './events.ts';
+import { RECIPES } from './recipes.ts';
 import { mulberry32 } from './rng.ts';
-import { unitsOfRarity } from './units.ts';
+import { getUnit, unitsOfRarity } from './units.ts';
 import type { UnitRarity } from './types.ts';
 
 // ---------------------------------------------------------------- Danh mục Skin
@@ -34,8 +35,10 @@ export const COLLECTOR_POINTS: Record<SkinRarity, number> = { common: 1, rare: 2
 export const SKIN_SLOTS: readonly SkinSlot[] = ['dice', 'board', 'mascot', 'fx', 'mythic', 'frame'];
 export const SINGLE_SLOTS: readonly SingleSlot[] = ['dice', 'board', 'mascot', 'fx', 'frame'];
 export const MYTHIC_IDS = ['myth_tempest_rook', 'myth_glacier_king', 'myth_solar_alchemist', 'myth_dice_sovereign'] as const;
+/** Biến thể có id không bắt đầu bằng id đơn vị. */
+const MYTHIC_ALIAS: Record<string, string> = { myth_rook_silver: 'myth_tempest_rook', myth_alch_azure: 'myth_solar_alchemist' };
 /** Thần Thoại mà skin `mythic` này thay ngoại hình (id mặc định = id đơn vị). */
-export const mythicUnitOf = (skinId: string): string => MYTHIC_IDS.find((id) => skinId === id || skinId.startsWith(`${id}_`)) ?? '';
+export const mythicUnitOf = (skinId: string): string => MYTHIC_ALIAS[skinId] ?? MYTHIC_IDS.find((id) => skinId === id || skinId.startsWith(`${id}_`)) ?? '';
 
 const skin = (slot: SkinSlot, id: string, rarity: SkinRarity, price: number, unlockSource: UnlockSource = price ? 'gems' : 'default'): SkinDef =>
   ({ id, slot, rarity, price, unlockSource, collectorPoints: COLLECTOR_POINTS[rarity] });
@@ -53,6 +56,8 @@ export const SKINS: readonly SkinDef[] = [
   skin('dice', 'dice_sakura', 'epic', 460),
   skin('dice', 'dice_magma', 'legendary', 540),
   skin('dice', 'dice_galaxy', 'legendary', 600),
+  skin('dice', 'dice_marble', 'epic', 440),
+  skin('dice', 'dice_phoenix', 'legendary', 580),
   skin('board', 'board_sandstone', 'common', 0),
   skin('board', 'board_slate', 'rare', 280),
   skin('board', 'board_jade', 'epic', 360),
@@ -61,6 +66,7 @@ export const SKINS: readonly SkinDef[] = [
   skin('board', 'board_marble', 'epic', 420),
   skin('board', 'board_steam', 'epic', 480),
   skin('board', 'board_sakura', 'legendary', 560),
+  skin('board', 'board_sun_temple', 'legendary', 560),
   skin('mascot', 'pip_explorer', 'common', 0),
   skin('mascot', 'pip_sailor', 'rare', 240),
   skin('mascot', 'pip_alchemist', 'epic', 320),
@@ -75,6 +81,8 @@ export const SKINS: readonly SkinDef[] = [
   skin('mascot', 'pip_ninja', 'legendary', 520),
   skin('mascot', 'pip_star_mage', 'legendary', 560),
   skin('mascot', 'pip_bean_king', 'legendary', 620),
+  skin('mascot', 'pip_pharaoh', 'legendary', 560),
+  skin('mascot', 'pip_bard', 'epic', 420),
   skin('fx', 'fx_classic', 'common', 0),
   skin('fx', 'fx_spark', 'rare', 180),
   skin('fx', 'fx_snowflake', 'rare', 240),
@@ -91,11 +99,14 @@ export const SKINS: readonly SkinDef[] = [
   skin('mythic', 'myth_glacier_king_aurora', 'legendary', 640),
   skin('mythic', 'myth_solar_alchemist_moon', 'legendary', 640),
   skin('mythic', 'myth_dice_sovereign_dragon', 'legendary', 720),
+  skin('mythic', 'myth_rook_silver', 'legendary', 660),
+  skin('mythic', 'myth_alch_azure', 'legendary', 660),
   { ...skin('frame', 'frame_sandstone', 'common', 0), collectorPoints: 0 },
   skin('frame', 'frame_jade', 'rare', 200),
   skin('frame', 'frame_silver', 'rare', 240),
   skin('frame', 'frame_aurora', 'epic', 360),
   skin('frame', 'frame_dragon', 'legendary', 500),
+  skin('frame', 'frame_citadel_royal', 'legendary', 520),
   skin('frame', 'frame_galaxy', 'legendary', 0, 'collector'),
   skin('frame', 'frame_charter', 'legendary', 0, 'charter'),
   skin('frame', 'frame_season', 'legendary', 0, 'season'),
@@ -132,6 +143,9 @@ export const BUNDLES: readonly BundleDef[] = [
   { id: 'bundle_galaxy', price: 139000, discount: 40, skins: ['dice_galaxy', 'pip_star_mage', 'fx_arcane', 'frame_aurora'], keys: 2 },
   { id: 'bundle_lantern', price: 119000, discount: 35, skins: ['pip_lantern', 'myth_solar_alchemist_moon', 'board_steam', 'fx_firework'], keys: 1 },
   { id: 'bundle_detective', price: 99000, discount: 35, skins: ['pip_detective', 'dice_emerald', 'board_marble', 'fx_ripple'], keys: 0 },
+  { id: 'bundle_sun_temple', price: 139000, discount: 35, skins: ['pip_pharaoh', 'dice_phoenix', 'board_sun_temple'], keys: 2 },
+  { id: 'bundle_silver_thunder', price: 129000, discount: 35, skins: ['myth_rook_silver', 'dice_marble', 'frame_citadel_royal'], keys: 1 },
+  { id: 'bundle_windsong', price: 99000, discount: 35, skins: ['pip_bard', 'myth_alch_azure', 'fx_petal'], keys: 0 },
 ];
 export const getBundle = (id: string): BundleDef | undefined => BUNDLES.find((b) => b.id === id);
 
@@ -191,6 +205,12 @@ export interface ShopSave extends MetaSave, WheelSave, PiggySave, FundSave {
   boost: { speed: 2 | 3; until: number };
   /** Số rương/chìa cũ vừa đổi thành Chìa Ấn, chờ báo 1 lần. */
   notice: number;
+  /** Chặng đã nhận quà Vượt Chặng lần đầu. */
+  claimedStageMilestones: number[];
+  /** Số Rương Công Thức đã mở kể từ lần bảo hiểm trước. */
+  pityRecipe: number;
+  /** Quầy Đổi Mảnh Dư: số lần đã đổi mỗi ô trong tuần. */
+  exchange: { week: string; counts: Record<string, number> };
 }
 
 type MetaOnly = Exclude<keyof MetaSave, 'keys' | 'spins' | 'relicLevels' | 'relicShards' | 'equippedRelics'>;
@@ -205,6 +225,7 @@ export const emptyShop = (): Omit<ShopSave, MetaOnly | 'bestWave' | 'totalClears
   keys: { stone: 0, jade: 0, royal: 0 }, spins: 0, relicLevels: {}, relicShards: {}, equippedRelics: [],
   luck: 0, piggy: { gems: 0, coins: 0 }, piggyWeek: '', fundClaimed: [], bestStreak: 0, winStreak: 0, streakHeld: 0,
   eventWeek: '', eventClaimed: [], supply: { day: '', counts: {}, readyAt: 0 }, boost: { speed: 2, until: 0 }, flash: { id: '', until: 0 }, flashSeen: [], mythicForged: false, notice: 0,
+  claimedStageMilestones: [], pityRecipe: 0, exchange: { week: '', counts: {} },
 });
 
 export function addDays(day: string, n: number): string {
@@ -471,10 +492,11 @@ export function endTrial(save: ShopSave): void {
   save.trialSkin = '';
 }
 
-export function buySkin(save: ShopSave, id: string): boolean {
+export function buySkin(save: ShopSave, id: string, today = ''): boolean {
   const def = getSkin(id);
-  if (!def || !def.price || owns(save, id) || save.gems < def.price) return false;
-  save.gems -= def.price;
+  const price = skinGemPrice(id, today);
+  if (!def || !def.price || owns(save, id) || save.gems < price) return false;
+  save.gems -= price;
   own(save, id);
   if (save.trialSkin === id) save.trialSkin = '';
   return true;
@@ -526,11 +548,24 @@ export interface Product {
   once?: boolean;
   /** Phải mua gói này trước. */
   after?: string;
+  /** Mảnh Thẻ ngẫu nhiên theo bậc. */
+  shards?: { rarities: UnitRarity[]; amount: number };
+  /** Người mua phải chọn: Huyền Thoại hoặc Công Thức. */
+  choice?: 'legend' | 'recipe';
+  /** Chỉ mở khi đã đi tới Wave này. */
+  unlockWave?: number;
 }
 
 /** Gói Tướng Huyền Thoại: chọn 1 trong 3. */
 export const LEGEND_CHOICES = ['magma_anvil', 'silver_gambit', 'chronos_owl'] as const;
 export const LEGEND_SHARDS = 10;
+/** Gói Rèn Thần Thoại: số mảnh mỗi nguyên liệu, theo bậc. */
+export const FORGE_SHARDS: Record<UnitRarity, number> = { common: 20, rare: 12, epic: 8, legendary: 5, mythic: 0 };
+export const recipeShards = (recipeId: string): Record<string, number> =>
+  Object.fromEntries((RECIPES.find((r) => r.id === recipeId)?.ingredients ?? []).map((id) => [id, FORGE_SHARDS[getUnit(id).rarity]]));
+
+const milestonePack = (act: number, price: number, gems: number, coins: number, keys: Partial<Record<ChestTier, number>>, value: 4 | 5): Product =>
+  ({ sku: `milestone_act_${act}`, price, gems, coins, keys, once: true, unlockWave: act * 10, value });
 
 export const PRODUCTS: readonly Product[] = [
   { sku: 'weekly_pass', price: 29000, gems: WEEKLY.gemsNow, value: 4 },
@@ -539,27 +574,44 @@ export const PRODUCTS: readonly Product[] = [
   { sku: 'lifetime_charter', price: 249000, gems: CHARTER.gemsNow, once: true, value: 5 },
   { sku: 'dice_pass', price: 199000, once: true, value: 4 },
   { sku: 'dice_pass_plus', price: 299000, once: true, value: 4 },
-  { sku: 'starter_1', price: 19000, gems: 150, coins: 1500, spins: 3, keys: { stone: 2 }, once: true, value: 5 },
+  { sku: 'starter_1', price: 19000, gems: 150, coins: 1500, spins: 3, keys: { stone: 2 }, once: true, value: 3 },
   { sku: 'starter_2', price: 49000, gems: 400, coins: 4000, spins: 6, keys: { jade: 2 }, once: true, after: 'starter_1', value: 4 },
-  { sku: 'starter_3', price: 99000, gems: 900, coins: 9000, spins: 10, keys: { royal: 2 }, relic: { rarity: 'epic', shards: 4 }, once: true, after: 'starter_2', value: 4 },
+  { sku: 'starter_3', price: 99000, gems: 900, coins: 9000, spins: 10, keys: { royal: 2 }, relic: { rarity: 'epic', shards: 4 }, once: true, after: 'starter_2', value: 5 },
   { sku: 'wave_fund', price: 99000, once: true, value: 5 },
   { sku: 'piggy_silver', price: 29000, value: 3 },
   { sku: 'piggy_royal', price: 69000, value: 4 },
   { sku: 'wheel_pack_10', price: 49000, spins: 10, value: 3 },
   { sku: 'wheel_pack_30', price: 119000, spins: 30, value: 4 },
   { sku: 'relic_bundle', price: 79000, coins: 1000, relic: { rarity: 'epic', shards: 4 }, value: 3 },
-  { sku: 'legend_choice_pack', price: 129000, value: 3 },
+  { sku: 'legend_choice_pack', price: 129000, gems: 200, choice: 'legend', value: 3 },
   { sku: 'key_pack_5', price: 39000, keys: { stone: 2, jade: 2, royal: 1 }, value: 3 },
   { sku: 'key_pack_15', price: 99000, keys: { stone: 6, jade: 6, royal: 3 }, value: 4 },
-  { sku: 'weekend_dice_bundle', price: 89000, gems: 300, spins: 8, keys: { jade: 2 }, passXp: 500, value: 4 },
+  { sku: 'weekend_dice_bundle', price: 89000, gems: 300, coins: 1500, spins: 8, keys: { jade: 2 }, passXp: 300, value: 4 },
   { sku: 'flash_wave15', price: 19000, gems: 100, spins: 8, value: 5 },
   { sku: 'flash_mythic', price: 49000, gems: 200, keys: { jade: 2, royal: 1 }, value: 4 },
   { sku: 'flash_piggy', price: 39000, gems: 400, spins: 5, value: 3 },
   { sku: 'flash_weekend', price: 29000, gems: 150, spins: 6, keys: { stone: 2 }, value: 4 },
+  { sku: 'pack_shards_basic', price: 29000, coins: 600, shards: { rarities: ['common', 'common', 'rare'], amount: 10 }, value: 3 },
+  { sku: 'pack_epic_boost', price: 69000, gems: 150, shards: { rarities: ['epic', 'epic'], amount: 6 }, value: 3 },
+  { sku: 'pack_mythic_forge', price: 149000, gems: 100, choice: 'recipe', value: 4 },
+  { sku: 'pack_keys_5', price: 39000, keys: { stone: 5 }, value: 3 },
+  { sku: 'pack_keys_royal_3', price: 79000, keys: { royal: 3 }, value: 3 },
+  { sku: 'monday_supply', price: 49000, gems: 150, coins: 800, keys: { stone: 2, jade: 1 }, value: 4 },
+  milestonePack(1, 29000, 250, 2000, { stone: 2 }, 4),
+  milestonePack(2, 49000, 450, 3500, { jade: 2 }, 4),
+  milestonePack(3, 69000, 700, 5000, { jade: 3 }, 4),
+  milestonePack(4, 99000, 1100, 8000, { royal: 2 }, 5),
+  milestonePack(5, 149000, 1800, 12000, { royal: 4 }, 5),
+  // Ưu Đãi Nhanh: ruột đổi theo ngày (xem `dealShards`, `dailySkinDeal`), mỗi gói 1 lần/ngày.
+  { sku: 'deal_shards', price: 19000, value: 3 },
+  { sku: 'deal_supply', price: 19000, gems: 60, coins: 500, keys: { jade: 1 }, value: 3 },
+  { sku: 'deal_skin', price: 25000 },
+  { sku: 'gems_xs', price: 12000, gems: 60 },
   { sku: 'gems_s', price: 22000, gems: 120 },
   { sku: 'gems_m', price: 59000, gems: 360 },
   { sku: 'gems_l', price: 119000, gems: 800 },
   { sku: 'gems_xl', price: 249000, gems: 1800 },
+  { sku: 'gems_xxl', price: 499000, gems: 4000 },
   ...BUNDLES.map((b) => ({ sku: b.id, price: b.price })),
 ];
 export const getProduct = (sku: string): Product | undefined => PRODUCTS.find((p) => p.sku === sku);
@@ -573,6 +625,40 @@ export function bundlePrice(save: ShopSave, bundleId: string): number {
   const missing = bundle.skins.filter((id) => !owns(save, id));
   if (!missing.length) return 0;
   return Math.max(1000, Math.round((bundle.price * value(missing)) / value(bundle.skins) / 1000) * 1000);
+}
+
+// ------------------------------------------------ Ưu Đãi Nhanh theo ngày, khuyến mãi skin theo tuần
+
+export const DEAL_SKUS = ['deal_shards', 'deal_supply', 'deal_skin'] as const;
+export const SKIN_OFF = 20;
+
+const seeded = <T>(list: readonly T[], seed: string, n: number): T[] => {
+  const rng = mulberry32(hash(seed));
+  const pool = [...list];
+  return Array.from({ length: Math.min(n, pool.length) }, () => pool.splice(Math.floor(rng() * pool.length), 1)[0]!);
+};
+const soldSkins = (): SkinDef[] => SKINS.filter((s) => s.price > 0);
+
+/** Skin lẻ của Ưu Đãi Nhanh hôm nay. */
+export const dailySkinDeal = (today: string): string => seeded(soldSkins(), `deal#${today}`, 1)[0]!.id;
+/** 2 skin lẻ giảm giá của tuần. */
+export const weeklySkinDeals = (today: string): string[] => seeded(soldSkins(), `week#${weekKey(today)}`, 2).map((s) => s.id);
+/** Bộ Skin Tiêu Điểm của tuần. */
+export const weeklySpotlight = (today: string): string => seeded(BUNDLES, `spot#${weekKey(today)}`, 1)[0]!.id;
+
+/** Gói Mảnh của Ưu Đãi Nhanh: Hiếm hoặc Sử Thi, đổi theo ngày. */
+export function dealShards(today: string): Record<string, number> {
+  const rng = mulberry32(hash(`shards#${today}`));
+  const rarity: UnitRarity = rng() < 0.5 ? 'rare' : 'epic';
+  const pool = unitsOfRarity(rarity);
+  return { [pool[Math.floor(rng() * pool.length)]!.id]: rarity === 'rare' ? 15 : 8 };
+}
+
+/** Giá Đá của 1 skin, đã trừ khuyến mãi đang chạy; `today` rỗng = giá gốc. */
+export function skinGemPrice(id: string, today = ''): number {
+  const price = getSkin(id)?.price ?? 0;
+  const off = today && (weeklySkinDeals(today).includes(id) || dailySkinDeal(today) === id);
+  return off ? Math.round((price * (100 - SKIN_OFF)) / 1000) * 10 : price;
 }
 
 // ------------------------------------------------ Flash Deal 24 giờ
@@ -618,25 +704,58 @@ export function canPurchase(save: ShopSave, sku: string, today: string, now = 0)
   if (sku.startsWith('piggy_')) return piggyFull(save);
   if (sku.startsWith('flash_')) return flashActive(save, now) === sku;
   if (sku === 'weekend_dice_bundle') return isWeekend(today) && (save.claims.weekend ?? '') < weekKey(today);
+  if (sku === 'monday_supply') return (save.claims.monday ?? '') < weekKey(today);
+  if (sku.startsWith('deal_')) return (save.claims[sku] ?? '') < today && !(sku === 'deal_skin' && owns(save, dailySkinDeal(today)));
+  if (product.unlockWave && save.bestWave < product.unlockWave) return false;
   return !product.after || save.purchases.includes(product.after);
+}
+
+export const validChoice = (product: Product, choice?: string): boolean =>
+  !product.choice || (product.choice === 'legend' ? LEGEND_CHOICES.some((id) => id === choice) : RECIPES.some((r) => r.id === choice));
+
+/** Mảnh Thẻ trong ruột gói (ngẫu nhiên, tự chọn hoặc theo ngày). */
+function packShards(product: Product, today: string, choice: string | undefined, rng: Rng): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const rarity of product.shards?.rarities ?? []) {
+    const pool = unitsOfRarity(rarity);
+    addShards(out, pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]!.id, product.shards!.amount);
+  }
+  if (product.choice === 'legend') addShards(out, choice!, LEGEND_SHARDS);
+  if (product.choice === 'recipe') for (const [id, n] of Object.entries(recipeShards(choice!))) addShards(out, id, n);
+  if (product.sku === 'deal_shards') for (const [id, n] of Object.entries(dealShards(today))) addShards(out, id, n);
+  return out;
+}
+
+/** Giao ruột một gói và đánh dấu giới hạn. `gems` = số Đá được cộng (đổi bằng Đá thì 0). Không kiểm giá. */
+export function deliverPack(save: ShopSave, sku: string, today: string, gems: number, options: PurchaseOptions = {}): void {
+  const { choice } = options;
+  const rng = options.rng ?? mulberry32(hash(`${today}#${sku}#${save.purchases.length}#${save.gems}`));
+  const product = getProduct(sku)!;
+  grant(save, {
+    gems, coins: product.coins ?? 0, shards: packShards(product, today, choice, rng),
+    spins: product.spins, keys: product.keys,
+    relics: product.relic ? randomRelic(product.relic.rarity, product.relic.shards, rng) : undefined,
+  });
+  if (product.passXp) addPassXp(save, product.passXp);
+  if (sku === 'deal_skin') own(save, dailySkinDeal(today));
+  if (sku === 'lifetime_charter') own(save, 'frame_charter');
+  if (sku === 'dice_pass_plus') own(save, 'frame_season');
+  if (sku === 'weekend_dice_bundle') save.claims.weekend = weekKey(today);
+  if (sku === 'monday_supply') save.claims.monday = weekKey(today);
+  if (sku.startsWith('deal_')) save.claims[sku] = today;
+  if (!save.purchases.includes(sku)) save.purchases = [...save.purchases, sku];
 }
 
 /** Trao hàng sau khi cổng thanh toán báo thành công. */
 export function applyPurchase(save: ShopSave, sku: string, today: string, options: PurchaseOptions = {}): boolean {
   const { now = 0, choice } = options;
   if (!canPurchase(save, sku, today, now)) return false;
-  if (sku === 'legend_choice_pack' && !LEGEND_CHOICES.some((id) => id === choice)) return false;
-  const rng = options.rng ?? mulberry32(hash(`${today}#${sku}#${save.purchases.length}#${save.gems}`));
   const product = getProduct(sku)!;
+  if (!validChoice(product, choice)) return false;
+  const rng = options.rng ?? mulberry32(hash(`${today}#${sku}#${save.purchases.length}#${save.gems}`));
   const bundle = getBundle(sku);
   const paid = bundle ? bundlePrice(save, sku) : product.price;
   const double = firstBuyDoubles(save, sku) ? 2 : 1;
-  grant(save, {
-    gems: (product.gems ?? 0) * double, coins: product.coins ?? 0, shards: {},
-    spins: product.spins, keys: product.keys,
-    relics: product.relic ? randomRelic(product.relic.rarity, product.relic.shards, rng) : undefined,
-  });
-  if (product.passXp) addPassXp(save, product.passXp);
   if (bundle) {
     for (const id of bundle.skins) own(save, id);
     save.keys.jade += bundle.keys;
@@ -649,13 +768,9 @@ export function applyPurchase(save: ShopSave, sku: string, today: string, option
     const from = weeklyActive(save, today) ? save.weeklyUntil : addDays(today, -1);
     save.weeklyUntil = addDays(from, WEEKLY.days);
   }
-  if (sku === 'lifetime_charter') own(save, 'frame_charter');
-  if (sku === 'dice_pass_plus') own(save, 'frame_season');
-  if (sku === 'legend_choice_pack') addShards(save.cardShards, choice!, LEGEND_SHARDS);
   if (sku === 'piggy_silver' || sku === 'piggy_royal') breakPiggy(save, sku === 'piggy_royal', rng);
   if (sku.startsWith('flash_')) save.flash = { id: '', until: 0 };
-  if (sku === 'weekend_dice_bundle') save.claims.weekend = weekKey(today);
-  if (!save.purchases.includes(sku)) save.purchases = [...save.purchases, sku];
+  deliverPack(save, sku, today, (product.gems ?? 0) * double, { ...options, rng });
   save.perkPoints += Math.round(paid / 1000);
   return true;
 }
@@ -756,6 +871,8 @@ export interface MarketOffer {
   amount: number;
   price: number;
   currency: 'coins' | 'gems';
+  /** Nhãn khuyến mãi của ô. */
+  tag?: 'hot' | 20 | 50;
 }
 
 const hash = (text: string): number => {
@@ -783,10 +900,12 @@ export function marketOffers(save: ShopSave, today: string): MarketOffer[] {
     const pool = unitsOfRarity(rarity);
     return pool[Math.floor(rng() * pool.length)]!.id;
   };
-  // 6 ô cố định vai trò: Xu · Thường · Hiếm · Sử Thi · Huyền Thoại (hoặc Sử Thi) · Chìa Khóa.
-  const roles: (UnitRarity | 'coins' | 'key')[] = ['coins', 'common', 'rare', 'epic', rng() < 0.5 ? 'legendary' : 'epic', 'key'];
+  // 8 ô cố định vai trò: Xu · Thường · Hiếm · Sử Thi · Huyền Thoại (hoặc Sử Thi) · Chìa Khóa · Thường · Hiếm.
+  const roles: (UnitRarity | 'coins' | 'key')[] = ['coins', 'common', 'rare', 'epic', rng() < 0.5 ? 'legendary' : 'epic', 'key', 'common', 'rare'];
   const used = new Set<string>();
-  return roles.map((role, slot): MarketOffer => {
+  // Mỗi lượt hàng có 1 ô -50%, 1 ô -20% và 1 ô HOT (không rơi vào ô Xu và Chìa).
+  const [half, fifth, hot] = seeded([1, 2, 3, 4, 6, 7], `tag#${state.day}#${state.refresh}`, 3);
+  const offers = roles.map((role, slot): MarketOffer => {
     if (role === 'coins') return { slot, kind: 'coins', amount: 600, price: Math.round(12 * off), currency: 'gems' };
     if (role === 'key') return { slot, kind: 'key', amount: 1, price: Math.round(70 * off), currency: 'gems' };
     const deal = SHARD_OFFERS[role]!;
@@ -795,6 +914,12 @@ export function marketOffers(save: ShopSave, today: string): MarketOffer[] {
     used.add(unitId);
     return { slot, kind: 'shard', unitId, amount: deal.amount, price: Math.round(deal.price * off), currency: deal.currency };
   });
+  for (const offer of offers) {
+    if (offer.slot === half) Object.assign(offer, { tag: 50, price: Math.round(offer.price * 0.5) });
+    else if (offer.slot === fifth) Object.assign(offer, { tag: 20, price: Math.round(offer.price * 0.8) });
+    else if (offer.slot === hot) offer.tag = 'hot';
+  }
+  return offers;
 }
 
 export function buyOffer(save: ShopSave, slot: number, today: string): boolean {

@@ -26,9 +26,12 @@ export const WEB_SKUS: readonly string[] = [
   'starter_1', 'starter_2', 'starter_3',
   'wave_fund', 'piggy_silver', 'piggy_royal', 'wheel_pack_10', 'wheel_pack_30', 'relic_bundle', 'legend_choice_pack', 'key_pack_5', 'key_pack_15',
   'weekend_dice_bundle', 'flash_wave15', 'flash_mythic', 'flash_piggy', 'flash_weekend',
-  'gems_s', 'gems_m', 'gems_l', 'gems_xl',
+  'pack_shards_basic', 'pack_epic_boost', 'pack_mythic_forge', 'pack_keys_5', 'pack_keys_royal_3', 'monday_supply',
+  'milestone_act_1', 'milestone_act_2', 'milestone_act_3', 'milestone_act_4', 'milestone_act_5', 'deal_shards', 'deal_supply', 'deal_skin',
+  'gems_xs', 'gems_s', 'gems_m', 'gems_l', 'gems_xl', 'gems_xxl',
   'bundle_brass', 'bundle_frost', 'bundle_sky', 'bundle_astral', 'bundle_royal',
   'bundle_sakura', 'bundle_forge', 'bundle_galaxy', 'bundle_lantern', 'bundle_detective',
+  'bundle_sun_temple', 'bundle_silver_thunder', 'bundle_windsong',
 ];
 
 export function createWebPreviewAdapter(log: (message: string) => void = (m) => console.info(m)): PlatformAdapter {

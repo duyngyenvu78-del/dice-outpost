@@ -496,22 +496,23 @@ const king = (s: KingStyle): Art => (c, p) => {
   }
 };
 
-const alchemist: Art = (c, p) => {
-  runeRing(c, p, '#ffc93c');
+interface AlchemyStyle { aura: string; ray: string; disc: string; cape: string; suit: string; trim: string; brew: string }
+const alchemist = (s: AlchemyStyle): Art => (c, p) => {
+  runeRing(c, p, s.aura);
   // Vành nhật thực phía sau.
-  halo(c, 0, -20, 54, '#ffcd3c', 0.8);
+  halo(c, 0, -20, 54, s.aura, 0.8);
   c.save();
   c.translate(0, -20);
   c.rotate(p.time * 0.25);
-  starShape(c, 0, 0, 46, 33, 14, '#ffb82a', { line: 2 });
+  starShape(c, 0, 0, 46, 33, 14, s.ray, { line: 2 });
   c.restore();
-  orb(c, 0, -20, 31, 31, '#5a2a5c', { line: 2.4 });
-  cape(c, p, '#c2392f', '#ffd45a', 36);
-  const y = drawChibiBase(c, { pose: p, skin: '#e9ae7e', suit: '#f3e2bd', boots: '#8a3a28', iris: '#d98a06', mood: 'bright', mouth: 'smirk' });
-  drawRoundedPoly(c, [-8, 7, 8, 7, 11, 32, -11, 32], 3, '#c2392f', { line: 1.6 });
+  orb(c, 0, -20, 31, 31, s.disc, { line: 2.4 });
+  cape(c, p, s.cape, '#ffd45a', 36);
+  const y = drawChibiBase(c, { pose: p, skin: '#e9ae7e', suit: s.suit, boots: darken(s.cape, 0.3), iris: s.aura, mood: 'bright', mouth: 'smirk' });
+  drawRoundedPoly(c, [-8, 7, 8, 7, 11, 32, -11, 32], 3, s.cape, { line: 1.6 });
   starShape(c, 0, 18, 6, 3, 8, '#ffd45a', { line: 1.1 });
-  curve(c, `M-22 ${y - 10}Q-22 ${y - 30} 0 ${y - 31}Q22 ${y - 30} 22 ${y - 10}Q12 ${y - 18} 0 ${y - 14}Q-12 ${y - 18} -22 ${y - 10}Z`, [-22, y - 31, 44, 21], '#c2392f');
-  orb(c, 0, y - 34, 8, 8, '#ffd45a');
+  curve(c, `M-22 ${y - 10}Q-22 ${y - 30} 0 ${y - 31}Q22 ${y - 30} 22 ${y - 10}Q12 ${y - 18} 0 ${y - 14}Q-12 ${y - 18} -22 ${y - 10}Z`, [-22, y - 31, 44, 21], s.cape);
+  orb(c, 0, y - 34, 8, 8, s.trim);
   for (const side of [-1, 1]) drawRoundedPoly(c, [side * 7, y - 30, side * 26, y - 46, side * 18, y - 24], 2.500, '#ffd45a', { line: 2 });
   ink(c, `M-20 ${y - 19}Q0 ${y - 27} 20 ${y - 19}`, '#ffd45a', 3);
   dot(c, 0, y - 22, 3.4, '#2fd0c2');
@@ -520,8 +521,8 @@ const alchemist: Art = (c, p) => {
     pill(c, 24, -12, 10, 16, 3, '#dff4ff', { ink: LINE_COOL });
     pill(c, 23, -18, 12, 7, 2, '#9a6536');
     orb(c, 29, 14, 15, 15, '#cdefff', { ink: LINE_COOL });
-    curve(c, 'M17 14Q29 8 41 14Q40 27 29 27Q18 27 17 14Z', [17, 9, 24, 18], '#ff9a24', { line: 0 });
-    halo(c, 29, 18, 17, '#ffe678', 0.7);
+    curve(c, 'M17 14Q29 8 41 14Q40 27 29 27Q18 27 17 14Z', [17, 9, 24, 18], s.brew, { line: 0 });
+    halo(c, 29, 18, 17, s.brew, 0.7);
     twinkle(c, 23, 8, 4.5);
   });
   orb(c, -30, -2 - p.sway * 3, 6, 6, '#7ff0d8', { line: 1.6, ink: LINE_COOL });
@@ -619,7 +620,9 @@ const myths: Record<string, Art> = {
   myth_tempest_rook_blood: rook({ stone: '#5c2a38', door: '#2a0d16', cloud: '#7a2430', bolt: '#ff6a4a', glow: '#ff3f4e', cape: '#a3121f', hem: '#ffb45a' }, true),
   myth_glacier_king: king({ fur: '#f4fbff', robe: '#3a86da', ice: '#8fe4ff', iris: '#1668c8', glow: '#8fe4ff', aurora: false }),
   myth_glacier_king_aurora: king({ fur: '#f2fff8', robe: '#3a2f7c', ice: '#a8ffe0', iris: '#0f9a72', glow: '#63f5b4', aurora: true }),
-  myth_solar_alchemist: alchemist,
+  myth_solar_alchemist: alchemist({ aura: '#e89a10', ray: '#ffb82a', disc: '#5a2a5c', cape: '#c2392f', suit: '#f3e2bd', trim: '#ffd45a', brew: '#ff9a24' }),
+  myth_alch_azure: alchemist({ aura: '#2fc8f0', ray: '#7fe4ff', disc: '#16306a', cape: '#1f5fb8', suit: '#eaf6ff', trim: '#bff4ff', brew: '#3ae0c8' }),
+  myth_rook_silver: rook({ stone: '#eef3fa', door: '#5a6680', cloud: '#c4cede', bolt: '#fff6a8', glow: '#b8a0ff', cape: '#6d5aa8', hem: '#ffffff' }, false),
   myth_solar_alchemist_moon: moonAlchemist,
   myth_dice_sovereign: sovereign,
   myth_dice_sovereign_dragon: dragonSovereign,

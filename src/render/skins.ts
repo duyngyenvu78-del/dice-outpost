@@ -155,6 +155,25 @@ const DICE: Record<string, DieStyle> = {
       flat(star4(12, 12, 9), '#ffffff'), flat(star4(90, 2, 6), '#e0c8ff'),
     ],
   },
+  dice_marble: {
+    top: ['#ffffff', '#e6ecf6'], front: ['#f6f7fb', '#b9c4da'], side: ['#d5ddee', '#7c89aa'], pipTop: '#2f4a7c', pip: '#2f4a7c', pipSide: '#ffe9a0',
+    under: [
+      // Vân mây xám xanh chạy qua cẩm thạch.
+      line('M12 44q10-6 16 4t14 2 11 12M18 74q8-10 18-4t17 12M56 58q10 6 18-4t16-4', '#8c9ac0', 2.2, 0.75),
+      flat(`${el(30, 64, 13, 7)}${el(72, 66, 10, 6)}${el(48, 22, 12, 5)}`, '#ffffff', 0.75),
+    ],
+    over: [line(OUTLINE, '#d9b45c', 2), flat(star4(20, 20, 7), '#fff3c0'), flat(star4(86, 80, 8), '#ffffff')],
+  },
+  dice_phoenix: {
+    top: ['#fff0b0', '#ffae2a'], front: ['#ffc54a', '#b8420a'], side: ['#e2661a', '#6e1a06'], pipTop: '#fff8e0', pip: '#fff8e0', pipSide: '#ffe27a',
+    under: [line('M14 66q14-4 22-20-2 16 12 22M58 80q2-18 28-34-8 14-2 22', '#ffe48a', 2.4, 0.85), flat(`${circle(28, 52, 9)}${circle(72, 58, 8)}`, '#ffd24a', 0.35)],
+    over: [
+      // Đôi cánh phượng và mào lửa.
+      { d: 'M14 30Q-6 24 -8 6Q4 14 10 10Q8 20 20 20Q18 26 30 30z', f: ['#fff3a0', '#ff6a1a', 4, 32], w: 2 },
+      { d: 'M88 30Q106 20 108 2Q96 10 90 6Q92 18 80 18Q82 24 70 28z', f: ['#fff3a0', '#ff6a1a', 0, 30], w: 2 },
+      { d: 'M50 10Q40 0 48 -10Q50 -2 58 -8Q62 2 54 11z', f: ['#fff3a0', '#ff7a1a', -10, 11], w: 1.8 },
+    ],
+  },
   dice_sakura: {
     top: ['#ffffff', '#ffd3e0'], front: ['#ffe6ee', '#f3a0bc'], side: ['#f58fb0', '#b83c6c'], pipTop: '#d6336a', pip: '#d6336a', pipSide: '#fff4f8',
     under: [line('M12 30l41 20v44', '#fff', 2.4, 0.8), line('M18 72q10-14 6-30M21 60l10-4M22 50l-7-6', '#8a4a5a', 2, 0.65), flat(`${circle(31, 55, 3)}${circle(15, 43, 2.6)}${circle(24, 66, 2.4)}`, '#ff86ac', 0.75)],
@@ -203,7 +222,7 @@ export function dieShapes(id: string, face = 5): Shape[] {
 
 // ---------------------------------------------------------------- Bàn Cờ
 
-export type Motif = 'facet' | 'slate' | 'leaf' | 'gear' | 'astral' | 'marble' | 'steam' | 'sakura';
+export type Motif = 'facet' | 'slate' | 'leaf' | 'gear' | 'astral' | 'marble' | 'steam' | 'sakura' | 'sun';
 
 export interface BoardStyle {
   /** Ghi đè màu đá của chặng; rỗng = giữ màu theo chặng. */
@@ -223,6 +242,7 @@ const BOARDS: Record<string, BoardStyle> = {
   board_marble: { theme: { stone: '#f4f1ee', stoneDeep: '#b9b2c0', slot: '#6d7290', slotDeep: '#33364e' }, metal: ['#fff6c8', '#b98a24', '#ffd45a'], motif: 'marble' },
   board_steam: { theme: { stone: '#b08a6a', stoneDeep: '#5e4232', slot: '#4f625e', slotDeep: '#1e2c2a' }, metal: ['#e8b070', '#6a3a1c', '#c8813f'], motif: 'steam' },
   board_sakura: { theme: { stone: '#ffd9e4', stoneDeep: '#d5829e', slot: '#8a5a86', slotDeep: '#45294a' }, metal: ['#ffe6ee', '#b85a7a', '#ff9dbd'], motif: 'sakura' },
+  board_sun_temple: { theme: { stone: '#f6d999', stoneDeep: '#c58a34', slot: '#2f7478', slotDeep: '#103c46' }, metal: ['#fff6c0', '#b5761a', '#ffd45a'], motif: 'sun' },
 };
 
 export const boardStyle = (id: string): BoardStyle => BOARDS[id] ?? BOARDS.board_sandstone!;
@@ -297,6 +317,20 @@ export function paintMotif(c: Ctx, motif: Motif, seed: number): void {
       c.arc(x!, y!, r!, 0, Math.PI * 2);
       c.fill();
     }
+  } else if (motif === 'sun') {
+    c.strokeStyle = 'rgba(255,214,110,0.55)';
+    c.lineWidth = 0.028;
+    c.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      c.moveTo(Math.cos(a) * 0.16, Math.sin(a) * 0.16);
+      c.lineTo(Math.cos(a) * (i % 2 ? 0.25 : 0.33), Math.sin(a) * (i % 2 ? 0.25 : 0.33));
+    }
+    c.stroke();
+    c.beginPath();
+    c.arc(0, 0, 0.1, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(255,225,130,0.7)';
+    c.fill();
   } else if (motif === 'sakura') {
     blossom(c, ((seed % 3) - 1) * 0.12, 0.06, 0.17, 'rgba(255,170,200,0.5)', seed);
     blossom(c, 0.24, -0.2, 0.08, 'rgba(255,215,230,0.6)', seed * 2);
@@ -363,6 +397,10 @@ export function paintBoardTrim(c: Ctx, motif: Motif, x: number, y: number, w: nu
       // Đầu cột cẩm thạch.
       solid('M-14-14H20V-6H12V14H-6V-6H-14Z', '#fbf8f4');
       solid('M-10 16H18V24H-10Z', '#ffd45a');
+    } else if (motif === 'sun') {
+      solid(star4(2, 2, 30), '#ffc93c');
+      round(2, 2, 11, '#fff0a8');
+      round(2, 2, 4, '#1f8f9a');
     } else if (motif === 'steam') {
       solid('M-4-24H12V6H-4Z', '#c8813f');
       solid('M-8-28H16V-18H-8Z', '#e8b070');

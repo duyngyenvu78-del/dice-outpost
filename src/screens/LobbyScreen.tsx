@@ -4,7 +4,10 @@ import { formatCountdown } from '../meta/progress.ts';
 import { adapter } from '../adapters/platform.ts';
 import type { AdPlacement, PurchaseResult } from '../adapters/types.ts';
 import { adPaid, applyPaid, watchAd } from '../ui/purchase.ts';
-import { TRIAL_GEMS, boostSpeed, breakPiggyByAd, buyBundleWithGems, buySpin, supplyWait, unlockWithGems, type GemUnlock } from '../game/f2p.ts';
+import { TRIAL_GEMS, boostSpeed, breakPiggyByAd, buyBundleWithGems, buyPack, buySpin, supplyWait, unlockWithGems, type GemUnlock } from '../game/f2p.ts';
+import { buyRecipeChest, RECIPE_CHEST } from '../game/bazaar.ts';
+import { anyStageClaimable, claimStage } from '../game/stages.ts';
+import { RECIPES } from '../game/recipes.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { AvatarFrame } from '../art/AvatarFrame.tsx';
 import { PipHead } from '../art/Pip.tsx';
@@ -33,11 +36,11 @@ import { CardDetailModal } from '../ui/CardDetailModal.tsx';
 import { ChestOpenModal } from '../ui/ChestOpenModal.tsx';
 import { EventModal } from '../ui/EventModal.tsx';
 import { FitText } from '../ui/FitText.tsx';
-import { FundModal } from '../ui/FundModal.tsx';
+import { WaveFundModal } from '../ui/WaveFundModal.tsx';
 import { LoginRewardModal } from '../ui/LoginRewardModal.tsx';
 import { OutpostDock } from '../ui/OutpostDock.tsx';
 import { QuestsModal } from '../ui/QuestsModal.tsx';
-import { StageMapModal } from '../ui/StageMapModal.tsx';
+import { StageMapModal, type AtlasView } from '../ui/StageMapModal.tsx';
 import { VaultModal } from '../ui/VaultModal.tsx';
 import { WheelModal } from '../ui/WheelModal.tsx';
 import { CardsTab } from './tabs/CardsTab.tsx';
@@ -59,6 +62,7 @@ interface Props {
   save: SaveData;
   update: (change: (save: SaveData) => void) => void;
   mapOpen?: boolean;
+  mapView?: AtlasView;
   initialTab?: Tab;
   initialPopup?: Popup;
   /** Mở thẳng màn nổ ấn (link test). */
@@ -80,9 +84,12 @@ const newRng = () => mulberry32(Date.now() >>> 0);
 /** Thứ tự mặc định khi chưa nâng thẻ nào: Vua Băng bên trái, Giả Kim bên phải. */
 const ALLY_ORDER = ['myth_glacier_king', 'myth_solar_alchemist', 'myth_dice_sovereign', 'myth_tempest_rook'];
 
-export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home', initialPopup = null, initialOpening, initialRelics = false, initialSection = 'deals', initialPass = false, initialWardrobe = null, fxDemo, onSettings, onSortie }: Props) {
+export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab = 'home', initialPopup = null, initialOpening, initialRelics = false, initialSection = 'featured', initialPass = false, initialWardrobe = null, fxDemo, onSettings, onSortie }: Props) {
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [map, setMap] = useState<number | null>(() => (mapOpen ? currentStage(save.bestWave, save.totalClears) : null));
+  const [map, setMap] = useState(mapOpen);
+  /** Công thức chọn cho Rương Định Hướng. */
+  const [recipe, setRecipe] = useState(RECIPES[0]!.id);
+  const [recipeChest, setRecipeChest] = useState(false);
   const [popup, setPopup] = useState<Popup>(initialPopup);
   const [card, setCard] = useState<string | null>(null);
   /** Ấn đang nổ (đã dùng Chìa khi chạm mở). */
@@ -90,7 +97,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   const [vaultFocus, setVaultFocus] = useState<'piggy' | 'keys'>('piggy');
   const [cardView, setCardView] = useState<'cards' | 'relics'>(initialRelics ? 'relics' : 'cards');
   const iap = adapter.capabilities.iap;
-  const [section, setSection] = useState<ShopSection>(!iap && initialSection === 'packs' ? 'deals' : initialSection);
+  const [section, setSection] = useState<ShopSection>(initialSection);
   /** Skin đang chờ dùng thử bằng Đá vì không có quảng cáo. */
   const [trialOffer, setTrialOffer] = useState<string | null>(null);
   const watching = useRef(false);
@@ -203,7 +210,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   const allies = MYTHIC_UNITS.map((u) => u.id)
     .sort((a, b) => (save.cardLevels[b] ?? 0) - (save.cardLevels[a] ?? 0) || ALLY_ORDER.indexOf(a) - ALLY_ORDER.indexOf(b))
     .slice(0, 2).map((id) => loadout.mythic[id] ?? id);
-  const openShop = (next: ShopSection) => { setSection(!iap && next === 'packs' ? 'deals' : next); setTab('shop'); setToast(''); };
+  const openShop = (next: ShopSection) => { setSection(next); setTab('shop'); setToast(''); };
 
   /** Xem một quảng cáo thưởng. Không có quảng cáo thì báo nhẹ và không cấp gì. */
   async function rewarded(placement: AdPlacement, skip = false): Promise<boolean> {
@@ -225,7 +232,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
   /** Bộ Đồ bằng Đá ở nơi không bán bằng tiền thật. */
   function buyCombo(id: string) {
     if (iap) { setBuying(id); return; }
-    const { result, items } = withLoot(run, (s: SaveData) => buyBundleWithGems(s, id));
+    const { result, items } = withLoot(run, (s: SaveData) => buyBundleWithGems(s, id, today));
     if (result) celebrate(productName(id), [...getBundle(id)!.skins.map(skinLoot), ...items.filter((i) => i.kind !== 'skin')], { skins: getBundle(id)!.skins, bundleId: id });
     else say(t('shop.notEnough'));
   }
@@ -238,7 +245,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
     onEquip: (id: string) => { run((s) => equip(s, id, today)); say(t('skin.equippedToast')); },
     onBuy: (id: string) => {
       // Mặc hay không để người chơi chọn ngay trên màn ăn mừng.
-      const { result, items } = withLoot(run, (s: SaveData) => buySkin(s, id));
+      const { result, items } = withLoot(run, (s: SaveData) => buySkin(s, id, today));
       if (result) celebrate(skinName(id), items, { skins: [id] });
       else say(t('shop.notEnough'));
     },
@@ -257,6 +264,17 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
     // Khóa tới khi cổng thanh toán trả lời: bấm đúp chỉ mua 1 lần.
     if (paying.current) return;
     paying.current = true;
+    if (!iap) {
+      // Không bán bằng tiền thật: đổi bằng Đá / Xu ngay trên save (fail-closed, không gọi cổng thanh toán).
+      const { result, items } = withLoot(run, (s: SaveData) => buyPack(s, sku, today, { choice, rng: newRng() }));
+      if (result) {
+        const skins = items.filter((i) => i.kind === 'skin').map((i) => i.id!);
+        celebrate(productName(sku), items, { skins, sku });
+      } else say(t('shop.notEnough'));
+      // Giữ khóa một nhịp để cú chạm đúp không mở rồi mua lần nữa.
+      window.setTimeout(() => { paying.current = false; }, 450);
+      return;
+    }
     try {
       deliver(await adapter.purchase(sku), choice);
     } finally {
@@ -266,7 +284,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
 
   const vipDot = anyPerkClaimable(save, today) || anyPatronClaimable(save);
   const shopDots: ShopSection[] = [
-    ...(flash ? ['deals' as const] : []),
+    ...(flash ? ['featured' as const] : []),
     ...(iap && piggyFull(save) ? ['packs' as const] : []),
     ...(vipDot || anyPassClaimable(save) ? ['perks' as const] : []),
   ];
@@ -303,7 +321,8 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
         <div className="home-page">
           <div className="isle">
             <IsleScene pip={loadout.mascot} dice={loadout.dice} allies={allies} mascotLabel={t('lobby.mascot')} diceLabel={t('wardrobe.title')} onPick={setWardrobe} />
-            <button className="stage-tag" onClick={() => setMap(stage)}>
+            <button className="stage-tag" onClick={() => setMap(true)}>
+              {anyStageClaimable(save) && <i className="dot" />}
               <GameIcon name="compass" size={30} />
               <span className="txt">
                 <FitText text={`${t('lobby.stage', { n: stage })} · ${t(`stage.${stage}` as MessageKey)}`} />
@@ -331,7 +350,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
               </button>
             </nav>
             {flash && (
-              <button className="flash-chip" onClick={() => openShop('deals')}>
+              <button className="flash-chip" onClick={() => openShop('featured')}>
                 <GameIcon name="gift" size={20} /><span>{t('flash.title')}</span><b>{formatCountdown(save.flash.until - now)}</b>
               </button>
             )}
@@ -344,7 +363,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
                 <span className="txt"><FitText text={t('lobby.sortie')} /><small><FitText text={t('lobby.best', { n: save.bestWave })} /></small></span>
               </CtaButton>
             </div>
-            <button className="side-card" onClick={() => setMap(stage)}>
+            <button className="side-card" onClick={() => setMap(true)}>
               <span><GameIcon name="compass" size={30} /><FitText text={t('map.title')} /></span>
             </button>
           </div>
@@ -356,16 +375,23 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
       {tab === 'shop' && (
         <ShopTab section={section} onSection={setSection} dots={shopDots} save={save} today={today} reduced={reduced} run={run} say={say}
           onBuySku={setBuying} onWardrobe={() => setWardrobe('combo')} onPass={() => setPass(true)} actions={skinActions}
-          onGacha={setGacha} onFund={() => setPopup('fund')} now={now} earn={earn} rewarded={rewarded} onUnlock={unlock} />
+          onGacha={setGacha} onFund={() => setPopup('fund')} now={now} earn={earn} rewarded={rewarded} onUnlock={unlock}
+          recipe={recipe} onRecipe={setRecipe} onRecipeChest={() => setRecipeChest(true)}
+          onSpotlight={(id) => celebrate(productName(id), getBundle(id)!.skins.map(skinLoot), { skins: getBundle(id)!.skins, bundleId: id })} />
       )}
       {tab === 'cards' && <CardsTab save={save} onPick={setCard} view={cardView} onView={setCardView} run={run} say={say} />}
       {tab === 'forge' && <ForgeTab save={save} onPick={setCard} />}
       {tab === 'codex' && <CodexTab save={save} onPick={setCard} />}
 
       {toast && <div className="lobby-toast" role="status">{toast}</div>}
-      <BottomNav tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]} onTab={(next) => { setTab(next); setToast(''); if (next === 'shop' && (flash || vipDot)) setSection(flash ? 'deals' : 'perks'); }} />
+      <BottomNav tab={tab} dots={[...(anyCardUpgradable(save) ? ['cards' as const] : []), ...(shopDots.length ? ['shop' as const] : [])]} onTab={(next) => { setTab(next); setToast(''); if (next === 'shop' && (flash || vipDot)) setSection(flash ? 'featured' : 'perks'); }} />
 
-      {map !== null && <StageMapModal bestWave={save.bestWave} totalClears={save.totalClears} focus={map} onSortie={() => onSortie()} onClose={() => setMap(null)} />}
+      {map && <StageMapModal save={save} mascot={loadout.mascot} initialView={mapView} onSortie={() => onSortie()} onClose={() => setMap(false)}
+        onClaim={(source, n) => { earn(source, (s) => claimStage(s, n)); }} />}
+      {recipeChest && (
+        <ChestOpenModal tier="jade" title={t('gacha.recipe')} save={save} onClose={() => setRecipeChest(false)}
+          onOpen={() => withLoot(run, (s: SaveData) => (s.gems >= RECIPE_CHEST.price ? buyRecipeChest(s, recipe, today, newRng()) : null))} />
+      )}
       {popup === 'days' && (
         <LoginRewardModal save={save} today={today} onClaim={(source) => earn<LoginClaim | null>(source, (s) => {
           const claim = claimLogin(s, today, newRng());
@@ -400,7 +426,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
           onWeekly={(source) => { earn(source, (s) => claimPiggyWeekly(s, today)); }} onOpen={setOpening} />
       )}
       {popup === 'fund' && (
-        <FundModal save={save} onClose={() => setPopup(null)} onBuy={() => setBuying('wave_fund')} onUnlock={unlock}
+        <WaveFundModal save={save} onClose={() => setPopup(null)} onBuy={() => setBuying('wave_fund')} onUnlock={unlock}
           onClaim={(source, only) => { earn(source, (s) => claimFund(s, only)); }} />
       )}
       {popup === 'event' && <EventModal save={save} today={today} onClose={() => setPopup(null)} onPlay={() => onSortie(true)} />}
@@ -436,7 +462,7 @@ export function LobbyScreen({ save, update, mapOpen = false, initialTab = 'home'
           </button>
         </Dialog>
       )}
-      {buying && <PurchaseModal save={save} sku={buying} onClose={() => setBuying(null)} onConfirm={(choice) => void confirmPurchase(buying, choice)} />}
+      {buying && <PurchaseModal save={save} today={today} sku={buying} onClose={() => setBuying(null)} onConfirm={(choice) => void confirmPurchase(buying, choice)} />}
     </div>
   );
 }

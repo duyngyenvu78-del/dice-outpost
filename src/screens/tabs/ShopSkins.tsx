@@ -1,9 +1,10 @@
-// Mục Skin: Điểm Sưu Tập, sân khấu xem trước, danh sách theo loại.
+// Tủ Skin: sân khấu ghim đỉnh, Điểm Sưu Tập mỏng, lọc theo nhóm và theo sở hữu, khuyến mãi tuần.
 import { useState } from 'react';
 import { GameIcon } from '../../components/Icon.tsx';
-import { COLLECTOR_TRACK, activeLoadout, claimCollector, collectorPoints, wear } from '../../game/shop.ts';
+import { COLLECTOR_TRACK, SKIN_OFF, activeLoadout, claimCollector, collectorPoints, wear, weeklySkinDeals } from '../../game/shop.ts';
 import { t } from '../../i18n/index.ts';
-import { ComboList, SkinGrid, SkinThumb } from '../../ui/SkinCards.tsx';
+import { ComboList, SkinGrid, SkinThumb, type OwnFilter } from '../../ui/SkinCards.tsx';
+import { FitText } from '../../ui/FitText.tsx';
 import { SkinPreviewStage } from '../../ui/SkinPreviewStage.tsx';
 import { WARDROBE_TABS, showActive, type WardrobeTab } from '../../ui/WardrobeModal.tsx';
 import type { ShopProps } from './ShopTab.tsx';
@@ -11,20 +12,30 @@ import type { ShopProps } from './ShopTab.tsx';
 export function SkinsView({ save, today, reduced, earn, onWardrobe, actions }: ShopProps) {
   const [tab, setTab] = useState<WardrobeTab>('combo');
   const [preview, setPreview] = useState<string[]>([]);
+  const [filter, setFilter] = useState<OwnFilter>('all');
   const loadout = activeLoadout(save, today);
   for (const id of preview) wear(loadout, id);
   const points = collectorPoints(save);
   const top = COLLECTOR_TRACK.at(-1)!.points;
+  const claimable = COLLECTOR_TRACK.some((step) => points >= step.points && !save.collectorClaimed.includes(step.points));
   const done = <A extends unknown[]>(act: (...args: A) => void) => (...args: A) => { setPreview([]); act(...args); };
   const shared = {
-    save, today, onPreview: setPreview, onEquip: done(actions.onEquip), onBuy: done(actions.onBuy),
+    save, today, filter, onPreview: setPreview, onEquip: done(actions.onEquip), onBuy: done(actions.onBuy),
     onTrial: done(actions.onTrial), onCombo: done(actions.onCombo), onBuyCombo: actions.onBuyCombo,
   };
   return (
     <>
-      <section className="felt collector">
-        <p><span>{t('collector.title')}</span><b>{points}/{top}</b></p>
-        <span className="bar gold"><i style={{ width: `${Math.min(100, (points / top) * 100)}%` }} /></span>
+      <div className="stage-pin">
+      <SkinPreviewStage loadout={loadout} reduced={reduced} focus={preview}>
+        <button className="btn open-wardrobe" onClick={onWardrobe}><GameIcon name="wardrobe" size={20} />{t('wardrobe.title')}</button>
+      </SkinPreviewStage>
+      </div>
+      <details className="felt collector" open={claimable}>
+        <summary>
+          <span>{t('collector.title')}</span>
+          <span className="bar gold"><i style={{ width: `${Math.min(100, (points / top) * 100)}%` }} /></span>
+          <b>{points}/{top}</b>
+        </summary>
         <ul>
           {COLLECTOR_TRACK.map((step) => {
             const claimed = save.collectorClaimed.includes(step.points);
@@ -43,10 +54,7 @@ export function SkinsView({ save, today, reduced, earn, onWardrobe, actions }: S
           })}
         </ul>
         <small>{t('collector.hint')}</small>
-      </section>
-      <SkinPreviewStage loadout={loadout} reduced={reduced} focus={preview}>
-        <button className="btn open-wardrobe" onClick={onWardrobe}><GameIcon name="wardrobe" size={20} />{t('wardrobe.title')}</button>
-      </SkinPreviewStage>
+      </details>
       <div className="segments scrolls" ref={showActive}>
         {WARDROBE_TABS.map((id) => (
           <button key={id} data-tab={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
@@ -54,7 +62,20 @@ export function SkinsView({ save, today, reduced, earn, onWardrobe, actions }: S
           </button>
         ))}
       </div>
-      {tab === 'combo' ? <ComboList {...shared} /> : <SkinGrid {...shared} slot={tab} />}
+      <div className="toggle own-filter">
+        {(['all', 'missing', 'owned'] as const).map((id) => (
+          <button key={id} data-filter={id} className={filter === id ? 'on' : ''} onClick={() => setFilter(id)}><FitText text={t(`wardrobe.${id}`)} /></button>
+        ))}
+      </div>
+      {tab === 'combo' ? (
+        <>
+          <section className="week-sale">
+            <p className="flash-head"><b>{t('skin.weekSale')}</b><span>-{SKIN_OFF}%</span></p>
+            <SkinGrid {...shared} filter="all" slot="dice" only={weeklySkinDeals(today)} />
+          </section>
+          <ComboList {...shared} />
+        </>
+      ) : <SkinGrid {...shared} slot={tab} />}
       <p className="note fair">{t('skin.fair')}</p>
     </>
   );

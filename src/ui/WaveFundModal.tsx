@@ -1,4 +1,4 @@
-// Quỹ Tiền Đồn: nhánh Miễn Phí song song Quỹ Hoàng Gia.
+// Quỹ Tiến Trình 50 Đợt: 10 mốc Wave, 2 cột Miễn Phí | Hoàng Gia gắn với bestWave; thêm mốc Chuỗi Thắng và Vô Tận.
 import { adapter } from '../adapters/platform.ts';
 import { useEffect, useRef } from 'react';
 import { GameIcon } from '../components/Icon.tsx';
@@ -20,7 +20,7 @@ interface Props {
 
 const label = (s: FundStep) => t(`fund.${s.kind}`, { n: s.target });
 
-export function FundModal({ save, onClaim, onBuy, onUnlock, onClose }: Props) {
+export function WaveFundModal({ save, onClaim, onBuy, onUnlock, onClose }: Props) {
   const royal = hasFund(save);
   const price = adapter.capabilities.iap ? adapter.getProductPrice(FUND_SKU)?.label : undefined;
   const steps = fundSteps(save);
@@ -50,8 +50,9 @@ export function FundModal({ save, onClaim, onBuy, onUnlock, onClose }: Props) {
       </div>
       <div className="pass-cols fund-cols"><span>{t('fund.free')}</span><span>{t('fund.royal')}</span></div>
       <ol className="pass-list fund-list" ref={list}>
-        {steps.map((s) => (
-          <li key={s.id} data-step={s.id} className={fundProgress(save, s.kind) >= s.target ? 'reached' : ''}>
+        {steps.map((s, i) => (
+          <li key={s.id} data-step={s.id} className={`${fundProgress(save, s.kind) >= s.target ? 'reached' : ''}${s.kind !== 'wave' && steps[i - 1]?.kind === 'wave' ? ' extra' : ''}`}>
+            {s.kind !== 'wave' && steps[i - 1]?.kind === 'wave' && <h3>{t('fund.extra')}</h3>}
             <h4>{s.kind === 'clears' ? '∞ ' : ''}{label(s)}</h4>
             {cell(s, false)}{cell(s, true)}
           </li>

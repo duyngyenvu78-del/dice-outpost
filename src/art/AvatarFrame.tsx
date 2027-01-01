@@ -105,6 +105,18 @@ ART.frame_patron = (
   </>
 );
 
+ART.frame_citadel_royal = (
+  <>
+    {/* Khung bát giác cẩm thạch, cột vàng 4 góc và đỉnh vòm Trạm Gác. */}
+    <path d="M30 4H70L96 30V70L70 96H30L4 70V30Z M50 12a38 38 0 1 0 0.100 0Z" fill="#f4f1ec" fillRule="evenodd" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+    <path d="M33 10L12 31M88 68L68 88" stroke="#a9b4cc" strokeWidth="2" strokeLinecap="round" />
+    <circle cx="50" cy="50" r="38" fill="none" stroke="#f4c753" strokeWidth="4" />
+    {[[17, 17], [83, 17], [17, 83], [83, 83]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="7" fill="#1a3760" stroke="#f4c753" strokeWidth="3" />)}
+    <path d="M36 9L40-6L46 3L50-10L54 3L60-6L64 9Z" fill="#ffd45a" stroke={INK} strokeWidth="2.200" strokeLinejoin="round" />
+    {gem(50, 91, 10, '#25d29c')}
+  </>
+);
+
 export const FRAME_IDS = Object.keys(ART);
 
 export function AvatarFrame({ id = 'frame_sandstone', size = 40, children }: { id?: string; size?: number; children?: ReactNode }) {

@@ -8,7 +8,7 @@ import { Pip, PipHead } from '../art/Pip.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import {
   BUNDLES, SKINS, activeLoadout, bundlePrice, canUse, getSkin, isComboFullyEquipped, isComboUsable, isWorn, owns, VIP_MASCOT,
-  type ShopSave, type SkinDef, type SkinSlot,
+  type ShopSave, type SkinDef, type SkinSlot, skinGemPrice,
 } from '../game/shop.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { paintBoardPatch } from '../render/background.ts';
@@ -81,7 +81,16 @@ interface GridProps extends SkinActions {
   save: ShopSave;
   today: string;
   slot: SkinSlot;
-  ownedOnly?: boolean;
+  filter?: OwnFilter;
+}
+
+export type OwnFilter = 'all' | 'missing' | 'owned';
+const matches = (filter: OwnFilter, usable: boolean): boolean => filter === 'all' || (filter === 'owned') === usable;
+
+/** Giá Đá của skin lẻ, gạch giá gốc khi đang khuyến mãi. */
+function GemPrice({ def, today }: { def: SkinDef; today: string }) {
+  const price = skinGemPrice(def.id, today);
+  return <><GameIcon name="stone" size={15} />{price < def.price && <s>{def.price}</s>}{price}</>;
 }
 
 /** Chữ chỉ đường mở khóa cho món không bán (hoặc còn cách khác ngoài Đá). */
@@ -97,14 +106,15 @@ function sourceLine(def: SkinDef): string | null {
   return null;
 }
 
-export function SkinGrid({ save, today, slot, ownedOnly, onPreview, onEquip, onBuy, onTrial }: GridProps) {
+export function SkinGrid({ save, today, slot, filter = 'all', only, onPreview, onEquip, onBuy, onTrial }: GridProps & { only?: string[] }) {
   const loadout = activeLoadout(save, today);
   // Đồ dùng được lên đầu.
   // Skin chỉ bán kèm gói tiền thật thì không bày ở nơi không bán được.
-  const list = SKINS.filter((s) => s.slot === slot && (adapter.capabilities.iap || s.unlockSource !== 'charter' || owns(save, s.id)) && (!ownedOnly || canUse(save, s.id, today)))
+  const list = SKINS.filter((s) => (only ? only.includes(s.id) : s.slot === slot) && (adapter.capabilities.iap || s.unlockSource !== 'charter' || owns(save, s.id)) && matches(filter, canUse(save, s.id, today)))
     .sort((a, b) => Number(canUse(save, b.id, today)) - Number(canUse(save, a.id, today)));
   return (
     <ul className="skin-grid">
+      {list.length === 0 && <li className="note empty">{t(filter === 'owned' ? 'skin.noneOwned' : 'skin.noneMissing')}</li>}
       {list.map((def) => {
         const usable = canUse(save, def.id, today);
         const on = isWorn(loadout, def.id);
@@ -122,13 +132,13 @@ export function SkinGrid({ save, today, slot, ownedOnly, onPreview, onEquip, onB
               : usable ? <button className="btn teal" onClick={() => onEquip(def.id)}><FitText text={t('skin.equip')} /></button> : null}
             {/* Đang mượn theo Thẻ Tháng vẫn mua đứt được. */}
             {usable && !owns(save, def.id) && def.price > 0 && (
-              <button className="btn gold buy" disabled={save.gems < def.price} onClick={() => onBuy(def.id)}><GameIcon name="stone" size={15} />{def.price}</button>
+              <button className="btn gold buy" disabled={save.gems < skinGemPrice(def.id, today)} onClick={() => onBuy(def.id)}><GemPrice def={def} today={today} /></button>
             )}
             {!on && !usable && (
                   <>
                     {def.price > 0 && (
-                      <button className="btn gold buy" disabled={save.gems < def.price} onClick={() => onBuy(def.id)}>
-                        <GameIcon name="stone" size={15} />{def.price}
+                      <button className="btn gold buy" disabled={save.gems < skinGemPrice(def.id, today)} onClick={() => onBuy(def.id)}>
+                        <GemPrice def={def} today={today} />
                       </button>
                     )}
                     <button className="btn trial" onClick={() => onTrial(def.id)}><FitText text={t('skin.trial')} /></button>
@@ -141,8 +151,8 @@ export function SkinGrid({ save, today, slot, ownedOnly, onPreview, onEquip, onB
   );
 }
 
-export function ComboList({ save, today, ownedOnly, onPreview, onCombo, onBuyCombo }: Omit<GridProps, 'slot'>) {
-  const list = BUNDLES.filter((b) => !ownedOnly || isComboUsable(save, b.id, today))
+export function ComboList({ save, today, filter = 'all', onPreview, onCombo, onBuyCombo }: Omit<GridProps, 'slot'>) {
+  const list = BUNDLES.filter((b) => matches(filter, isComboUsable(save, b.id, today)))
     .sort((a, b) => Number(isComboUsable(save, b.id, today)) - Number(isComboUsable(save, a.id, today)));
   return (
     <ul className="combo-list">
@@ -150,7 +160,7 @@ export function ComboList({ save, today, ownedOnly, onPreview, onCombo, onBuyCom
         const usable = isComboUsable(save, bundle.id, today);
         const worn = isComboFullyEquipped(save, bundle.id, today);
         const iap = adapter.capabilities.iap;
-        const price = iap ? bundlePrice(save, bundle.id) : bundleGemPrice(save, bundle.id);
+        const price = iap ? bundlePrice(save, bundle.id) : bundleGemPrice(save, bundle.id, today);
         const label = iap && price > 0 ? adapter.getProductPrice(bundle.id, price)?.label : undefined;
         return (
           <li key={bundle.id} className={`combo frame${worn ? ' on' : ''}`} data-bundle={bundle.id}>
@@ -175,7 +185,7 @@ export function ComboList({ save, today, ownedOnly, onPreview, onCombo, onBuyCom
           </li>
         );
       })}
-      {list.length === 0 && <li className="note">{t('skin.noneOwned')}</li>}
+      {list.length === 0 && <li className="note">{t(filter === 'owned' ? 'skin.noneOwned' : 'skin.noneMissing')}</li>}
     </ul>
   );
 }

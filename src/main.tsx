@@ -7,6 +7,8 @@ import './screens/meta.css';
 import './screens/shop.css';
 import './screens/outpost.css';
 import './screens/citadel.css';
+import './screens/atlas.css';
+import './screens/store.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

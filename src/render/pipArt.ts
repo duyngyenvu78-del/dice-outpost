@@ -283,6 +283,70 @@ const LOOKS: Record<string, PipLook> = {
       twinkle(c, 48, -36, 5, '#ffe36b');
     }),
   },
+  pip_pharaoh: {
+    body: '#c48a4c', wing: '#9c6636', belly: '#fff0cc', iris: '#0f7a86',
+    back: (c, p) => {
+      halo(c, 0, -10, 50, '#ffcf4a', 0.5);
+      cape(c, p, '#1f8f9a', '#ffd45a');
+    },
+    chest: (c) => {
+      // Vòng cổ bản rộng nhiều lớp.
+      curve(c, 'M-26 5Q0 14 26 5Q26 30 0 32Q-26 30 -26 5Z', [-26, 5, 52, 27], '#ffc93c', { line: 2 });
+      ink(c, 'M-22 12Q0 30 22 12', '#1f8f9a', 3.4);
+      ink(c, 'M-18 9Q0 22 18 9', '#d8343f', 2.4);
+      drawRoundedPoly(c, [0, 20, 5, 26, 0, 33, -5, 26], 1.5, '#4ac6f5', { line: 1.4 });
+    },
+    hat: (c, p, y) => {
+      // Khăn Nemes sọc vàng xanh và rắn trán.
+      for (const side of [-1, 1]) {
+        curve(c, `M${side * 16} ${y - 26}Q${side * 40} ${y - 18} ${side * (38 + p.sway * 2)} ${y + 16}L${side * 25} ${y + 14}Q${side * 28} ${y - 8} ${side * 18} ${y - 16}Z`, [side < 0 ? -40 : 16, y - 26, 24, 42], '#ffc93c');
+        ink(c, `M${side * 24} ${y - 14}L${side * 36} ${y - 12}M${side * 27} ${y - 4}L${side * 37} ${y - 2}M${side * 27} ${y + 6}L${side * 37} ${y + 8}`, '#1f5fa8', 3);
+      }
+      curve(c, `M-25 ${y - 13}Q-27 ${y - 45} 0 ${y - 45}Q27 ${y - 45} 25 ${y - 13}Q0 ${y - 27} -25 ${y - 13}Z`, [-26, y - 45, 52, 32], '#ffc93c');
+      ink(c, `M-13 ${y - 41}Q-17 ${y - 32} -17 ${y - 21}M0 ${y - 44}V${y - 25}M13 ${y - 41}Q17 ${y - 32} 17 ${y - 21}`, '#1f5fa8', 3.4);
+      orb(c, 0, y - 28, 4.6, 6, '#2fd0a8', { line: 1.4 });
+      drawRoundedPoly(c, [0, y - 40, 4, y - 33, 0, y - 30, -4, y - 33], 1, '#d8343f', { line: 1.2 });
+    },
+    front: (c, p) => swing(c, 28, 24, p.sway * 0.1, () => {
+      limb(c, 28, 34, 38, -8, 4, '#1f5fa8');
+      ink(c, 'M38 -8Q38 -24 48 -20Q54 -14 46 -8', '#ffc93c', 5);
+      twinkle(c, -38, -6 + p.sway * 3, 5, '#ffe9a0');
+    }),
+  },
+  pip_bard: {
+    body: '#b47a52', wing: '#8e5a3a', belly: '#fff3dc', iris: '#2a7a6a',
+    back: (c, p) => {
+      // Hộp đàn gió sau lưng, tay quay xoay.
+      pill(c, -42, -2, 26, 30, 6, '#8a4a7a');
+      orb(c, -29, 12, 7, 7, '#ffd45a', { line: 1.6 });
+      c.save();
+      c.translate(-29, 12);
+      c.rotate(p.time * 2);
+      ink(c, 'M0 0L10 0', '#5a2a4a', 3);
+      dot(c, 10, 0, 2.6, '#fff0c0');
+      c.restore();
+    },
+    chest: (c) => {
+      curve(c, 'M-22 8Q0 18 22 8L20 30Q0 38 -20 30Z', [-22, 8, 44, 30], '#2f9c8a', { line: 2 });
+      for (const ty of [16, 24]) for (const x of [-9, 9]) dot(c, x, ty, 2.2, '#ffd45a');
+    },
+    hat: (c, p, y) => {
+      // Mũ phớt rộng vành cắm lông vũ.
+      curve(c, `M-17 ${y - 20}Q-18 ${y - 40} 0 ${y - 41}Q18 ${y - 40} 17 ${y - 20}Z`, [-18, y - 41, 36, 21], '#6a3f8a');
+      orb(c, 0, y - 20, 33, 6.5, '#7c4aa0');
+      pill(c, -17, y - 27, 34, 6, 3, '#ffd45a', { line: 1.4 });
+      curve(c, `M12 ${y - 28}Q${24 + p.sway * 3} ${y - 60} ${42 + p.sway * 4} ${y - 55}Q34 ${y - 44} 18 ${y - 24}Z`, [12, y - 60, 32, 36], '#ff7a8a', { line: 2 });
+      ink(c, `M15 ${y - 27}Q26 ${y - 46} ${39 + p.sway * 4} ${y - 53}`, '#fff0f0', 1.6);
+    },
+    front: (c, p) => {
+      // Nốt nhạc bay lên.
+      for (const [x, ty, k] of [[34, 4, 0], [44, -20, 2], [-40, -26, 4]] as const) {
+        const dy = Math.sin(p.time * 2 + k) * 4;
+        orb(c, x, ty + dy, 4.4, 3.4, '#ffd45a', { line: 1.4 });
+        ink(c, `M${x + 4} ${ty + dy}V${ty + dy - 14}q7 1 7 7`, '#ffd45a', 2.4);
+      }
+    },
+  },
   pip_ninja: {
     body: '#8890a8', wing: '#646b86', belly: '#dfe4f0', iris: '#0f9a8a',
     back: (c, p) => {

@@ -26,7 +26,11 @@ import { WARDROBE_TABS, type WardrobeTab } from './ui/WardrobeModal.tsx';
 
 const SEARCH = window.location.search;
 const params = new URLSearchParams(SEARCH);
-const SHOP_LINK = SHOP_TABS.find((s) => s === params.get('shopTab')) ?? (params.has('vipDemo') || params.has('passDemo') ? 'perks' : null);
+// Link cũ ?shopTab=deals / relics trỏ sang mục mới.
+const SHOP_ALIAS: Record<string, string> = { deals: 'featured', relics: 'market' };
+const SHOP_ASKED = params.get('shopTab') ?? '';
+const SHOP_LINK = SHOP_TABS.find((s) => s === (SHOP_ALIAS[SHOP_ASKED] ?? SHOP_ASKED)) ?? (params.has('vipDemo') || params.has('passDemo') ? 'perks' : null);
+const MAP_LINK = params.has('mapDemo') || params.has('mapTab');
 const WARDROBE_LINK: WardrobeTab | null = params.has('wardrobe')
   ? WARDROBE_TABS.find((w) => w === params.get('tab')) ?? 'combo' : null;
 const META_DEMOS = ['wheelDemo', 'vaultDemo', 'relicsDemo', 'fundDemo', 'eventDemo'];
@@ -44,8 +48,7 @@ type Screen = 'splash' | 'entry' | 'intro' | 'lobby' | 'battle';
 /** Save đầu phiên, kèm dữ liệu giả cho link test (không bao giờ được ghi lại). */
 function initialSave(): SaveData {
   const save = loadSave(browserStore());
-  if (!MOCK) return save;
-  if (params.has('mapDemo')) save.bestWave = Math.max(save.bestWave, 23);
+  if (!MOCK) return viewDemo(save);
   if (params.has('cardsDemo')) demoCards(save);
   if (params.has('loginDemo')) save.loginStreak = { day: 2, lastClaimDate: '2000-01-01', cycle: 0 };
   if (params.has('questsDemo')) demoQuests(save);
@@ -56,6 +59,13 @@ function initialSave(): SaveData {
   }
   demoShop(save);
   demoMeta(save);
+  return viewDemo(save);
+}
+
+/** Chỉ đổi TIẾN ĐỘ để xem giao diện (mọi mode, không cấp tiền / đồ, không bao giờ ghi save). */
+function viewDemo(save: SaveData): SaveData {
+  if (MAP_LINK) Object.assign(save, { bestWave: 28, totalClears: 0, claimedStageMilestones: [1] });
+  if (params.has('fundDemo')) Object.assign(save, { bestWave: 35, bestStreak: 4, totalClears: 3 });
   return save;
 }
 
@@ -154,7 +164,7 @@ export default function App() {
 
   const leaveSplash = useCallback(() => {
     setScreen(params.has('intro') ? 'intro' : params.has('entry') ? 'entry'
-      : ['mapDemo', 'chestDemo', 'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'fxDemo', ...META_DEMOS].some((flag) => params.has(flag)) || save.seenIntro ? 'lobby' : 'entry');
+      : ['mapDemo', 'mapTab', 'chestDemo', 'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'fxDemo', ...META_DEMOS].some((flag) => params.has(flag)) || save.seenIntro ? 'lobby' : 'entry');
   }, [save.seenIntro]);
 
   // Link test trận vào thẳng sân, chỉ chờ nạp xong ngôn ngữ.
@@ -270,10 +280,10 @@ export default function App() {
         {screen === 'intro' && <IntroCutscene onDone={finishIntro} />}
         {screen === 'lobby' && (
           <>
-            <LobbyScreen save={save} update={update} mapOpen={params.has('mapDemo')} initialTab={lobbyTab}
+            <LobbyScreen save={save} update={update} mapOpen={MAP_LINK} mapView={params.get('mapTab') === 'bosses' ? 'bosses' : 'orbit'} initialTab={lobbyTab}
               initialPopup={params.has('loginDemo') ? 'days' : params.has('questsDemo') ? 'quests' : DEMO_POPUP}
               initialOpening={params.has('chestOpenDemo') ? 'royal' : undefined} initialRelics={params.has('relicsDemo')}
-              fxDemo={FX_DEMO} initialSection={SHOP_LINK ?? 'deals'} initialPass={params.has('passDemo')} initialWardrobe={WARDROBE_LINK}
+              fxDemo={FX_DEMO} initialSection={SHOP_LINK ?? 'featured'} initialPass={params.has('passDemo')} initialWardrobe={WARDROBE_LINK}
               onSettings={() => setSettings(true)} onSortie={(withEvent) => { setBattleEvent(withEvent ? eventFor(localDay(new Date())) : undefined); setScreen('battle'); }} />
             {settings && (
               <SettingsModal settings={save.settings} locale={locale} onToggle={toggle} onLanguage={chooseLanguage}

@@ -6,12 +6,12 @@ import { RELIC_MAX_LEVEL, RELIC_SLOTS, getRelic } from './game/relics.ts';
 
 export const SAVE_KEY = 'dice-outpost/save';
 /** Số schema dùng để migration; `version` là phiên bản app hiển thị cho người chơi. */
-export const SAVE_SCHEMA = 7;
+export const SAVE_SCHEMA = 8;
 export const APP_VERSION = '0.1.0';
 const TEST_FLAGS = ['debug', 'play', 'seed', 'demoBoard', 'wave', 'entry', 'intro', 'mapDemo', 'chestDemo', 'lang', 'country',
   'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'winDemo', 'loseDemo', 'pauseDemo',
   'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'loadout', 'artGallery',
-  'wheelDemo', 'vaultDemo', 'relicsDemo', 'fundDemo', 'eventDemo', 'fxDemo'];
+  'wheelDemo', 'vaultDemo', 'relicsDemo', 'fundDemo', 'eventDemo', 'fxDemo', 'mapTab'];
 
 export type { ChestTier };
 
@@ -167,7 +167,11 @@ function toShop(raw: Record<string, unknown>): ReturnType<typeof emptyShop> {
   const flash = isObject(raw.flash) ? raw.flash : {};
   const supply = isObject(raw.supply) ? raw.supply : {};
   const boost = isObject(raw.boost) ? raw.boost : {};
+  const exchange = isObject(raw.exchange) ? raw.exchange : {};
   return {
+    claimedStageMilestones: numbers(raw.claimedStageMilestones),
+    pityRecipe: Math.min(99, count(raw.pityRecipe)),
+    exchange: { week: text(exchange.week), counts: toCounts(exchange.counts) },
     supply: { day: text(supply.day), counts: toCounts(supply.counts), readyAt: count(supply.readyAt) },
     boost: { speed: boost.speed === 3 ? 3 : 2, until: count(boost.until) },
     keys,

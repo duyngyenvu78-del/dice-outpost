@@ -34,7 +34,7 @@ export function WardrobeModal({ save, today, initialTab = 'combo', reduced, onRe
   // Mặc / mua xong thì sân khấu quay về đúng bộ đang mặc.
   const done = <A extends unknown[]>(run: (...args: A) => void) => (...args: A) => { setPreview([]); run(...args); };
   const shared = {
-    save, today, ownedOnly, onPreview: setPreview, onEquip: done(actions.onEquip), onBuy: done(actions.onBuy),
+    save, today, filter: ownedOnly ? 'owned' as const : 'all' as const, onPreview: setPreview, onEquip: done(actions.onEquip), onBuy: done(actions.onBuy),
     onTrial: done(actions.onTrial), onCombo: done(actions.onCombo), onBuyCombo: actions.onBuyCombo,
   };
   return (

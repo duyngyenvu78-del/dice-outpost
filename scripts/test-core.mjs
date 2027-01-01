@@ -27,6 +27,8 @@ import { createHtml5PortalAdapter } from '../src/adapters/html5Portal.ts';
 import { createAndroidPlayAdapter } from '../src/adapters/androidPlay.ts';
 import { applyPaid, applyRestore, watchAd } from '../src/ui/purchase.ts';
 import * as f2p from '../src/game/f2p.ts';
+import * as stages from '../src/game/stages.ts';
+import * as bazaar from '../src/game/bazaar.ts';
 import { UNIT_ROLE, claimGift, currentStage, stageStatus } from '../src/meta/progress.ts';
 
 const game = (seed = 1) => sim.createGame({ seed, aiEnabled: false });
@@ -424,7 +426,7 @@ test('storage: mặc định sạch, migration an toàn với dữ liệu hỏng
   assert.equal(old.bestWave, 12);
   assert.deepEqual(old.settings, { sound: false, music: true, vibration: true, speed: 3, reducedMotion: false, languageOverride: null });
   assert.equal(old.version, '0.1.0');
-  assert.equal(old.schema, 7);
+  assert.equal(old.schema, 8);
 });
 
 test('storage: ?debug / ?play / ?seed không ghi đè save; save bản mới hơn được giữ', () => {
@@ -753,24 +755,24 @@ test('chặng, quà ngày, đổi Đá lấy Xu', () => {
 const T = '2027-01-01';
 const wealthy = (extra = {}) => Object.assign(defaultSave(), { gems: 100000, coins: 100000, ...extra });
 
-test('skin: 58 món / 6 nhóm / điểm sưu tập theo bậc; 10 combo giảm 30–40% chỉ chứa skin có thật', () => {
-  assert.equal(shop.SKINS.length, 61);
+test('skin: 69 món / 6 nhóm / điểm sưu tập theo bậc; 13 combo giảm 30–40% chỉ chứa skin có thật', () => {
+  assert.equal(shop.SKINS.length, 69);
   assert.ok(shop.SKINS.length >= 52);
-  assert.deepEqual(shop.SKIN_SLOTS.map((s) => shop.SKINS.filter((x) => x.slot === s).length), [12, 8, 14, 10, 8, 9]);
-  assert.equal(new Set(shop.SKINS.map((s) => s.id)).size, 61);
+  assert.deepEqual(shop.SKIN_SLOTS.map((s) => shop.SKINS.filter((x) => x.slot === s).length), [14, 9, 16, 10, 10, 10]);
+  assert.equal(new Set(shop.SKINS.map((s) => s.id)).size, 69);
   for (const s of shop.SKINS) {
     const free = s.unlockSource === 'default' && (s.slot === 'mythic' || s.slot === 'frame');
     assert.equal(s.collectorPoints, free ? 0 : { common: 1, rare: 2, epic: 4, legendary: 7 }[s.rarity], s.id);
   }
-  for (const unit of shop.MYTHIC_IDS) assert.equal(shop.SKINS.filter((s) => s.slot === 'mythic' && shop.mythicUnitOf(s.id) === unit).length, 2, unit);
-  assert.equal(shop.BUNDLES.length, 10);
+  for (const unit of shop.MYTHIC_IDS) assert.equal(shop.SKINS.filter((s) => s.slot === 'mythic' && shop.mythicUnitOf(s.id) === unit).length, unit === 'myth_tempest_rook' || unit === 'myth_solar_alchemist' ? 3 : 2, unit);
+  assert.equal(shop.BUNDLES.length, 13);
   for (const b of shop.BUNDLES) {
     assert.ok(b.discount >= 30 && b.discount <= 40, b.id);
     for (const id of b.skins) assert.ok(shop.getSkin(id), id);
   }
 });
 
-test('i18n: 58 skin và 10 combo đều có tên và mô tả ở đủ 12 locale', () => {
+test('i18n: 69 skin và 13 combo đều có tên và mô tả ở đủ 12 locale', () => {
   for (const id of LOCALE_IDS) {
     for (const s of shop.SKINS) for (const key of [`skin.${s.id}`, `lore.${s.id}`]) assert.ok(dict[id][key]?.trim(), `${id}.${key}`);
     for (const b of shop.BUNDLES) assert.ok(dict[id][`bundle.${b.id}`]?.trim(), `${id}.${b.id}`);
@@ -806,7 +808,7 @@ test('Thần Thoại & khung: mặc riêng từng Thần Thoại, dùng thử, p
 test('storage v5: save v4 giữ nguyên đồ đang mặc, thêm 2 ô mới; dữ liệu Thần Thoại sai bị loại', () => {
   const v4 = { schema: 4, gems: 7, skins: ['dice_cobalt', 'pip_sailor'], equippedDiceSkin: 'dice_cobalt', equippedMascotSkin: 'pip_sailor', collectorClaimed: [6, 14] };
   const old = migrate(v4);
-  assert.deepEqual([old.schema, old.gems, old.equippedDiceSkin, old.equippedMascotSkin, old.equippedFrameSkin], [7, 7, 'dice_cobalt', 'pip_sailor', 'frame_sandstone']);
+  assert.deepEqual([old.schema, old.gems, old.equippedDiceSkin, old.equippedMascotSkin, old.equippedFrameSkin], [8, 7, 'dice_cobalt', 'pip_sailor', 'frame_sandstone']);
   assert.deepEqual([old.equippedMythicSkin, old.collectorClaimed], [{}, [6, 14]]);
   const bad = migrate({ equippedMythicSkin: { myth_tempest_rook: 'myth_glacier_king_aurora', myth_glacier_king: 'dice_cobalt', x: 'myth_dice_sovereign_dragon' }, equippedFrameSkin: 'dice_ivory' });
   assert.deepEqual([bad.equippedMythicSkin, bad.equippedFrameSkin], [{}, 'frame_sandstone']);
@@ -878,9 +880,9 @@ test('điểm sưu tập và 9 mốc thưởng chỉ nhận 1 lần', () => {
   assert.equal(shop.collectorPoints(save), 4);
   assert.equal(shop.claimCollector(save, 6), false);
   save.skins = shop.SKINS.map((s) => s.id);
-  assert.equal(shop.collectorPoints(save), 263);
+  assert.equal(shop.collectorPoints(save), 313);
   save.skins = save.skins.filter((id) => id !== 'frame_galaxy');
-  assert.equal(shop.collectorPoints(save), 256);
+  assert.equal(shop.collectorPoints(save), 306);
   for (const step of shop.COLLECTOR_TRACK) {
     assert.ok(shop.claimCollector(save, step.points));
     assert.equal(shop.claimCollector(save, step.points), false);
@@ -1059,10 +1061,10 @@ test('Rương Pity: chắc chắn nổ Huyền Thoại ở lần 10 và Thần T
   assert.equal(shop.buyGacha(defaultSave(), 'silver', T, never), null);
 });
 
-test('Chợ Ngày: 6 ô xác định theo ngày, mua 1 lần, lượt miễn phí, giảm giá', () => {
+test('Chợ Ngày: 8 ô xác định theo ngày, mua 1 lần, lượt miễn phí, giảm giá', () => {
   const save = wealthy();
   const offers = shop.marketOffers(save, T);
-  assert.equal(offers.length, 6);
+  assert.equal(offers.length, 8);
   assert.deepEqual(shop.marketOffers(save, T), offers);
   assert.notDeepEqual(shop.marketOffers(save, '2027-01-02'), offers);
   assert.ok(shop.buyOffer(save, 0, T));
@@ -1103,7 +1105,7 @@ test('đủ SKU mới đúng giá, có nhãn giá trị ×3/×4/×5', () => {
     legend_choice_pack: 129000, key_pack_5: 39000, key_pack_15: 99000, weekend_dice_bundle: 89000 };
   for (const [sku, price] of Object.entries(prices)) assert.equal(shop.getProduct(sku)?.price, price, sku);
   for (const p of shop.PRODUCTS) if (p.value) assert.ok([3, 4, 5].includes(p.value), p.sku);
-  assert.equal(shop.PRODUCTS.length, 37);
+  assert.equal(shop.PRODUCTS.length, 56);
   for (const id of LOCALE_IDS) for (const p of shop.PRODUCTS) {
     const key = shop.getBundle(p.sku) ? `bundle.${p.sku}` : `sku.${p.sku}`;
     assert.ok(dict[id][key]?.trim(), `${id}.${key}`);
@@ -1125,7 +1127,7 @@ test('Gói Huyền Thoại tự chọn, Gói Chìa, Rương Bùa, Vé Quay, Comb
   assert.ok(shop.applyPurchase(save, 'wheel_pack_30', T));
   assert.equal(save.spins, 32);
   assert.ok(shop.applyPurchase(save, 'weekend_dice_bundle', T));
-  assert.equal(save.passXp, 500);
+  assert.equal(save.passXp, 300);
   assert.equal(shop.applyPurchase(save, 'weekend_dice_bundle', '2027-01-02'), false, '1 lần/tuần');
   assert.equal(shop.canPurchase(defaultSave(), 'weekend_dice_bundle', '2027-01-06'), false, 'thứ Tư không bán');
   assert.ok(shop.canPurchase(save, 'weekend_dice_bundle', '2027-01-08'));
@@ -1592,4 +1594,177 @@ test('VITE_PLATFORM: build không khai env là portal, không đọc URL', () =>
   const platform = readFileSync(new URL('../src/adapters/platform.ts', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(platform, /location|URLSearchParams|localStorage/);
   for (const locale of LOCALE_IDS) assert.equal(dict[locale]['shop.sandbox'], undefined);
+});
+
+// ---------------------------------------------------------------- Bản Đồ Quỹ Đạo & Cửa Hàng mở rộng
+
+const NEW_SKUS = ['pack_shards_basic', 'pack_epic_boost', 'pack_mythic_forge', 'pack_keys_5', 'pack_keys_royal_3', 'monday_supply',
+  'milestone_act_1', 'milestone_act_2', 'milestone_act_3', 'milestone_act_4', 'milestone_act_5', 'deal_shards', 'deal_supply', 'deal_skin',
+  'gems_xs', 'gems_xxl', 'bundle_sun_temple', 'bundle_silver_thunder', 'bundle_windsong'];
+
+test('Stage First-Clear Milestones: đủ Wave mới nhận, đúng 1 lần, save cũ không mất gì', () => {
+  const save = defaultSave();
+  save.bestWave = 19;
+  assert.equal(stages.claimStage(save, 2), null);
+  assert.ok(stages.claimStage(save, 1));
+  assert.equal(stages.claimStage(save, 1), null);
+  assert.equal(stages.claimStage(save, 6), null);
+  assert.deepEqual([save.coins, save.gems, save.claimedStageMilestones], [500, 30, [1]]);
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(save))).claimedStageMilestones, [1]);
+  const old = migrate({ schema: 7, gems: 12, bestWave: 33 });
+  assert.deepEqual([old.claimedStageMilestones, old.gems, old.pityRecipe, old.exchange], [[], 12, 0, { week: '', counts: {} }]);
+  assert.ok(stages.anyStageClaimable(old));
+  assert.equal(stages.BOSS_DOSSIER.length, 10);
+  assert.deepEqual([9, 10, 11].map((w) => stages.bossState({ bestWave: w, totalClears: 0 }, 10)), ['unseen', 'met', 'slain']);
+});
+
+test('portal & android: mọi SKU mới vẫn fail-closed, không giá, không hàng', async () => {
+  for (const adapter of [createHtml5PortalAdapter({}), createAndroidPlayAdapter(() => undefined)]) {
+    for (const sku of NEW_SKUS) {
+      assert.ok(shop.getProduct(sku), sku);
+      assert.ok(WEB_SKUS.includes(sku), sku);
+      const result = await adapter.purchase(sku);
+      assert.equal(result.ok, false, sku);
+      assert.equal(adapter.getProductPrice(sku), null, sku);
+      const save = Object.assign(defaultSave(), { bestWave: 50 });
+      assert.equal(applyPaid(adapter, { ok: true, sku, simulated: true }, save, T, { choice: 'silver_gambit' }), false, sku);
+      assert.deepEqual([save.gems, save.purchases], [0, []], sku);
+    }
+  }
+});
+
+test('gói đổi bằng Đá / Xu: tuần tự, không trả lại Đá, thiếu tiền hoặc thiếu lựa chọn thì không trừ', () => {
+  const save = defaultSave();
+  assert.equal(f2p.buyPack(save, 'starter_1', T), false);
+  save.gems = 10_000;
+  assert.equal(f2p.buyPack(save, 'starter_2', T), false, 'phải mua bậc 1');
+  assert.ok(f2p.buyPack(save, 'starter_1', T));
+  assert.deepEqual([save.gems, save.coins, save.keys.stone], [10_000 - 90, 1500, 3]);
+  assert.equal(f2p.buyPack(save, 'starter_1', T), false);
+  assert.ok(f2p.buyPack(save, 'starter_2', T));
+  assert.ok(f2p.buyPack(save, 'starter_3', T));
+  assert.equal(f2p.buyPack(save, 'pack_mythic_forge', T), false, 'chưa chọn công thức');
+  assert.equal(f2p.buyPack(save, 'legend_choice_pack', T, { choice: 'pebble_sling' }), false);
+  const gems = save.gems;
+  assert.ok(f2p.buyPack(save, 'pack_mythic_forge', T, { choice: 'recipe_tempest_rook' }));
+  assert.deepEqual([save.cardShards.mortar_pigeon >= 12, save.cardShards.bolt_gear >= 12, save.cardShards.tin_halberd >= 20, gems - save.gems], [true, true, true, 480]);
+  for (const sku of Object.keys(f2p.PACK_PRICES)) {
+    assert.ok(shop.getProduct(sku), sku);
+    const price = f2p.packPrice(sku, T);
+    assert.ok(price.gems > 0 || price.coins > 0, sku);
+  }
+});
+
+test('milestone_act_1..5 mở theo Wave, mỗi gói 1 lần; Đầu Tuần và Ưu Đãi Nhanh giới hạn theo kỳ', () => {
+  const save = Object.assign(defaultSave(), { bestWave: 29, gems: 20_000, coins: 20_000 });
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => shop.canPurchase(save, `milestone_act_${n}`, T)), [true, true, false, false, false]);
+  assert.ok(f2p.buyPack(save, 'milestone_act_1', T));
+  assert.equal(shop.applyPurchase(save, 'milestone_act_1', T), false);
+  assert.ok(shop.applyPurchase(save, 'milestone_act_2', T));
+  assert.ok(f2p.buyPack(save, 'monday_supply', T));
+  assert.equal(shop.canPurchase(save, 'monday_supply', '2027-01-03'), false, 'Chủ Nhật cùng tuần');
+  assert.ok(shop.canPurchase(save, 'monday_supply', '2027-01-04'), 'thứ Hai mở lại');
+  for (const sku of shop.DEAL_SKUS) {
+    assert.ok(f2p.buyPack(save, sku, T), sku);
+    assert.equal(f2p.buyPack(save, sku, T), false, sku);
+  }
+  assert.ok(shop.owns(save, shop.dailySkinDeal(T)));
+  assert.ok(shop.canPurchase(save, 'deal_supply', '2027-01-02'));
+});
+
+test('khuyến mãi skin: 2 món tuần + 1 món ngày giảm 20%; Bộ Tiêu Điểm giảm thêm 20% Đá', () => {
+  const week = shop.weeklySkinDeals(T);
+  assert.equal(new Set(week).size, 2);
+  assert.deepEqual(shop.weeklySkinDeals('2027-01-03'), week);
+  const price = shop.getSkin(week[0]).price;
+  assert.equal(shop.skinGemPrice(week[0], T), Math.round(price * 0.8 / 10) * 10);
+  assert.equal(shop.skinGemPrice(week[0]), price);
+  const save = defaultSave();
+  save.gems = shop.skinGemPrice(week[0], T);
+  assert.ok(shop.buySkin(save, week[0], T));
+  assert.equal(save.gems, 0);
+  const spot = shop.weeklySpotlight(T);
+  assert.ok(f2p.bundleGemPrice(defaultSave(), spot, T) < f2p.bundleGemPrice(defaultSave(), spot));
+});
+
+test('8 skin + 3 combo mới: đúng ô, trừ trùng, mặc được cả bộ', () => {
+  const ids = ['pip_pharaoh', 'pip_bard', 'dice_marble', 'dice_phoenix', 'board_sun_temple', 'myth_rook_silver', 'myth_alch_azure', 'frame_citadel_royal'];
+  for (const id of ids) assert.ok(shop.getSkin(id)?.price > 0, id);
+  assert.deepEqual(['myth_rook_silver', 'myth_alch_azure'].map(shop.mythicUnitOf), ['myth_tempest_rook', 'myth_solar_alchemist']);
+  for (const id of ['bundle_sun_temple', 'bundle_silver_thunder', 'bundle_windsong']) {
+    const bundle = shop.getBundle(id);
+    assert.equal(bundle.discount, 35);
+    const full = f2p.bundleGemPrice(defaultSave(), id);
+    const save = wealthy({ skins: [bundle.skins[0]] });
+    assert.ok(f2p.bundleGemPrice(save, id) < full);
+    assert.ok(shop.bundlePrice(save, id) < bundle.price);
+    assert.ok(f2p.buyBundleWithGems(save, id));
+    assert.ok(shop.equipCombo(save, id, T));
+    assert.ok(shop.isComboFullyEquipped(save, id, T));
+  }
+});
+
+test('wave_fund: 10 mốc Wave, 2 nhánh gắn bestWave; mở nhánh Hoàng Gia bằng Đá', () => {
+  const save = Object.assign(defaultSave(), { bestWave: 35, gems: 5000 });
+  assert.equal(fund.fundSteps(save).filter((s) => s.kind === 'wave').length, 10);
+  assert.equal(fund.canClaimFund(save, fund.fundSteps(save)[0], true), false);
+  assert.ok(f2p.unlockWithGems(save, 'wave_fund'));
+  assert.equal(fund.fundSteps(save).filter((s) => s.kind === 'wave' && fund.canClaimFund(save, s, true)).length, 7);
+});
+
+test('recipe_target_chest: tỷ lệ gấp đôi, bảo hiểm riêng ở rương thứ 5, thiếu Đá không mở', () => {
+  assert.equal(bazaar.RECIPE_HIT, 43);
+  const save = defaultSave();
+  assert.equal(bazaar.buyRecipeChest(save, 'recipe_glacier_king', T, mulberry32(1)), null);
+  save.gems = 2000;
+  save.pityRecipe = bazaar.RECIPE_CHEST.pity - 1;
+  const got = bazaar.buyRecipeChest(save, 'recipe_glacier_king', T, mulberry32(1));
+  assert.deepEqual(Object.keys(got.shards).sort(), ['chime_scout', 'frost_prism', 'obsidian_hammer']);
+  assert.deepEqual([save.pityRecipe, save.gems], [0, 2000 - bazaar.RECIPE_CHEST.price]);
+  let hits = 0;
+  let total = 0;
+  const rng = mulberry32(9);
+  for (let i = 0; i < 400; i++) {
+    const bag = Object.assign(defaultSave(), { gems: 240 });
+    for (const [id, n] of Object.entries(bazaar.buyRecipeChest(bag, 'recipe_glacier_king', T, rng).shards)) {
+      const amount = n / bazaar.RECIPE_AMOUNT[UNITS.find((u) => u.id === id).rarity];
+      total += amount;
+      if (['frost_prism', 'chime_scout', 'obsidian_hammer'].includes(id)) hits += amount;
+    }
+  }
+  assert.ok(Math.abs(hits / total - 0.43) < 0.04, `${hits / total}`);
+});
+
+test('shard_exchange: chỉ lấy mảnh dư, giới hạn tuần, không âm', () => {
+  const save = Object.assign(defaultSave(), { coins: 100_000 });
+  const offers = bazaar.exchangeOffers(T);
+  assert.equal(offers.length, 4);
+  assert.equal(bazaar.exchangeShards(save, 'key_jade', T), false);
+  save.cardShards = { pebble_sling: 5 + 100 };
+  assert.equal(bazaar.spareShards(save, 'pebble_sling'), 100);
+  const before = save.keys.jade;
+  for (let i = 0; i < 3; i++) assert.ok(bazaar.exchangeShards(save, 'key_jade', T));
+  assert.equal(bazaar.exchangeShards(save, 'key_jade', T), false);
+  assert.equal(save.keys.jade, before + 3);
+  assert.ok(save.cardShards.pebble_sling >= 5);
+  assert.equal(bazaar.exchangeLeft(save, 'key_jade', '2027-01-04'), 3);
+});
+
+test('Tài Nguyên, thành tựu, quà 3 nấc: đúng giá, đúng thứ tự, không nhận lại', () => {
+  const save = Object.assign(defaultSave(), { gems: 2000, bestWave: 12 });
+  assert.ok(bazaar.buyKeys(save, 2));
+  assert.deepEqual([save.keys.jade, save.gems], [10, 2000 - 640]);
+  assert.ok(bazaar.buyPassXp(save));
+  assert.equal(save.passXp, 300);
+  assert.ok(bazaar.buyShardBag(save, mulberry32(2)));
+  assert.equal(Object.values(save.cardShards).reduce((a, b) => a + b, 0), 10);
+  assert.ok(bazaar.claimAchievement(save, 'wave10', T));
+  assert.equal(bazaar.claimAchievement(save, 'wave10', T), false);
+  assert.equal(bazaar.claimAchievement(save, 'wave25', T), false);
+  assert.equal(f2p.claimGiftStep(save, 2, T, save.dailyGiftDay), false);
+  claimGift(save, T);
+  assert.equal(f2p.claimGiftStep(save, 3, T, save.dailyGiftDay), false);
+  assert.ok(f2p.claimGiftStep(save, 2, T, save.dailyGiftDay));
+  assert.ok(f2p.claimGiftStep(save, 3, T, save.dailyGiftDay));
+  assert.equal(f2p.claimGiftStep(save, 2, T, save.dailyGiftDay), false);
 });
