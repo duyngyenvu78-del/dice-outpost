@@ -1,5 +1,8 @@
 // Màn mở rương: rung lắc → bung nắp → lật lần lượt từng thẻ thưởng.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { playSealCrack, playShake } from '../audio/sfxUi.ts';
+import type { LootItem } from './loot.ts';
+import { useRewardFx, type LootHold } from './RewardFxProvider.tsx';
 import { Chest, type ChestArt } from '../art/Chest.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import { cardLevel, upgradeCardCost, type RewardBundle } from '../game/meta.ts';
@@ -16,7 +19,7 @@ interface Props {
   title: string;
   save: SaveData;
   /** Mở rương và ghi thưởng ngay (đóng ngang cũng không mất quà). */
-  onOpen: () => RewardBundle | null;
+  onOpen: () => { result: RewardBundle | null; items: LootItem[] };
   onClose: () => void;
 }
 
@@ -25,10 +28,29 @@ const FLIP_STEP = 0.18;
 export function ChestOpenModal({ tier, title, save, onOpen, onClose }: Props) {
   const [bundle, setBundle] = useState<RewardBundle | null>(null);
 
+  const fx = useRewardFx();
+  const pending = useRef<LootHold | null>(null);
+  useEffect(() => () => pending.current?.release(), []);
+  // Ấn Hoàng Gia / Rương Thần Thoại: gõ 3 nhịp mới bung.
+  const taps = (tier === 'royal' || tier === 'mythic') && !fx.reduced ? 3 : 1;
+  const [cracks, setCracks] = useState(0);
+
   function burst() {
-    const got = onOpen();
-    if (got) setBundle(got);
-    else onClose();
+    if (cracks + 1 < taps) {
+      setCracks(cracks + 1);
+      playShake();
+      return;
+    }
+    const { result, items } = onOpen();
+    if (!result) { onClose(); return; }
+    pending.current = fx.hold(items);
+    playSealCrack();
+    setBundle(result);
+  }
+
+  function take(source: Element) {
+    pending.current?.collect(source);
+    onClose();
   }
 
   const shards = bundle ? Object.entries(bundle.shards) : [];
@@ -37,11 +59,11 @@ export function ChestOpenModal({ tier, title, save, onOpen, onClose }: Props) {
     <div className={`veil chest-open${bundle ? ' opened' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
       <div className="open-box">
         <h2>{title}</h2>
-        <button className="burst" onClick={bundle ? undefined : burst} aria-label={t('chest.tapOpen')} disabled={bundle !== null}>
+        <button key={cracks} className={`burst${cracks ? ` k${cracks}` : ''}`} onClick={bundle ? undefined : burst} aria-label={t('chest.tapOpen')} disabled={bundle !== null}>
           <i className="rays" />
           <Chest tier={tier} size={bundle ? 130 : 180} open={bundle !== null} />
         </button>
-        {!bundle && <p className="tap-hint">{t('chest.tapOpen')}</p>}
+        {!bundle && <p className="tap-hint">{t(taps > 1 ? 'fx.tapToCrack' : 'chest.tapOpen')}{cracks > 0 && ` ${cracks}/${taps}`}</p>}
         {bundle && (
           <>
             <ul className="flips">
@@ -73,7 +95,7 @@ export function ChestOpenModal({ tier, title, save, onOpen, onClose }: Props) {
               {Boolean(bundle.spins) && <li className="flip" style={delay(shards.length + 3)}><SpinIcon size={46} /><b>+{bundle.spins}</b><small>{t('res.spins')}</small></li>}
               {KEY_TIERS.map((key) => (bundle.keys?.[key] ? <li key={key} className="flip" style={delay(shards.length + 4)}><KeyIcon tier={key} size={46} /><b>+{bundle.keys[key]}</b><small>{t(`key.${key}`)}</small></li> : null))}
             </ul>
-            <button className="btn gold wide take" onClick={onClose}>{t('chest.takeAll')}</button>
+            <button className="btn gold wide take" onClick={(e) => take(e.currentTarget)}>{t('chest.takeAll')}</button>
           </>
         )}
       </div>

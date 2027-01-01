@@ -17,11 +17,10 @@ function Value({ sku }: { sku: string }) {
   return value ? <span className="value-badge">{t('pack.value', { n: value })}</span> : null;
 }
 
-export function PerksView({ save, today, now, run, say, onBuySku, onPass }: ShopProps) {
+export function PerksView({ save, today, now, earn, onBuySku, onPass }: ShopProps) {
   const perks = perksOf(save, today);
   const next = PATRON_POINTS[perks.level];
-  const got = (ok: unknown) => { if (ok) say(t('shop.got')); };
-  const claim = (kind: DailyKind) => got(run((s) => claimPerk(s, kind, today)));
+  const claim = (source: Element, kind: DailyKind) => { earn(source, (s) => claimPerk(s, kind, today)); };
   const price = (sku: string) => money(getProduct(sku)!.price);
 
   const buy = (sku: string, extend = false) => (
@@ -30,7 +29,7 @@ export function PerksView({ save, today, now, run, say, onBuySku, onPass }: Shop
     </button>
   );
   const daily = (kind: DailyKind, reward: React.ReactNode) => (
-    <button className="btn gold wide claim-today" data-claim={kind} disabled={!canClaimPerk(save, kind, today)} onClick={() => claim(kind)}>
+    <button className="btn gold wide claim-today" data-claim={kind} disabled={!canClaimPerk(save, kind, today)} onClick={(e) => claim(e.currentTarget, kind)}>
       {t(canClaimPerk(save, kind, today) ? 'perk.claimToday' : 'shop.claimed')}<span className="price">{reward}</span>
     </button>
   );
@@ -106,14 +105,14 @@ export function PerksView({ save, today, now, run, say, onBuySku, onPass }: Shop
                     {reward.skin && <span title={skinName(reward.skin)}><SkinThumb id={reward.skin} size={26} /></span>}
                   </span>
                 </span>
-                {ready ? <button className="btn gold claim-rank" onClick={() => got(run((s) => claimPatron(s, rank)))}>{t('shop.claim')}</button> : <small>{PATRON_POINTS[i]}</small>}
+                {ready ? <button className="btn gold claim-rank" onClick={(e) => { earn(e.currentTarget, (s) => claimPatron(s, rank)); }}>{t('shop.claim')}</button> : <small>{PATRON_POINTS[i]}</small>}
               </li>
             );
           })}
         </ol>
         {perks.patronSpins > 0 && daily('patron', <><SpinIcon size={16} />{perks.patronSpins}</>)}
         {perks.level >= 2 && (
-          <button className="btn teal wide" disabled={!canClaimPerk(save, 'chest', today)} onClick={() => claim('chest')}>{t('patron.weekly')}</button>
+          <button className="btn teal wide" disabled={!canClaimPerk(save, 'chest', today)} onClick={(e) => claim(e.currentTarget, 'chest')}>{t('patron.weekly')}</button>
         )}
       </section>
     </>

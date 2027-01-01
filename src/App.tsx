@@ -15,7 +15,9 @@ import type { MatchKit } from './screens/BattleScreen.tsx';
 import { BattleScreen, EntryGate, IntroCutscene, LobbyScreen, SplashScreen } from './screens/index.ts';
 import { browserStore, isReadOnlySession, loadSave, writeSave, type SaveData } from './storage.ts';
 import { setMythicLook } from './render/unitArt.ts';
+import { FX_DEMOS } from './ui/fxDemo.ts';
 import { SettingsModal } from './ui/SettingsModal.tsx';
+import { RewardFxProvider } from './ui/RewardFxProvider.tsx';
 import { SHOP_TABS, } from './screens/tabs/ShopTab.tsx';
 import { WARDROBE_TABS, type WardrobeTab } from './ui/WardrobeModal.tsx';
 
@@ -25,6 +27,7 @@ const SHOP_LINK = SHOP_TABS.find((s) => s === params.get('shopTab')) ?? (params.
 const WARDROBE_LINK: WardrobeTab | null = params.has('wardrobe')
   ? WARDROBE_TABS.find((w) => w === params.get('tab')) ?? 'combo' : null;
 const META_DEMOS = ['wheelDemo', 'vaultDemo', 'relicsDemo', 'fundDemo', 'eventDemo'];
+const FX_DEMO = FX_DEMOS.find((d) => d === params.get('fxDemo'));
 const DEMO_POPUP = params.has('wheelDemo') ? 'wheel' : params.has('vaultDemo') ? 'vault' : params.has('fundDemo') ? 'fund' : params.has('eventDemo') ? 'event' : null;
 const BATTLE_LINK = ['demoBoard', 'wave', 'debug', 'play', 'seed', 'winDemo', 'loseDemo', 'pauseDemo'].some((flag) => params.has(flag));
 
@@ -145,7 +148,7 @@ export default function App() {
 
   const leaveSplash = useCallback(() => {
     setScreen(params.has('intro') ? 'intro' : params.has('entry') ? 'entry'
-      : ['mapDemo', 'chestDemo', 'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'shopTab', 'vipDemo', 'passDemo', 'wardrobe', ...META_DEMOS].some((flag) => params.has(flag)) || save.seenIntro ? 'lobby' : 'entry');
+      : ['mapDemo', 'chestDemo', 'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'shopTab', 'vipDemo', 'passDemo', 'wardrobe', 'fxDemo', ...META_DEMOS].some((flag) => params.has(flag)) || save.seenIntro ? 'lobby' : 'entry');
   }, [save.seenIntro]);
 
   // Link test trận vào thẳng sân, chỉ chờ nạp xong ngôn ngữ.
@@ -210,12 +213,16 @@ export default function App() {
   if (params.has('artGallery') && locale) return <Suspense><ArtGallery /></Suspense>;
 
   const shellClass = `shell${save.settings.reducedMotion ? ' reduced' : ''}`;
+  // Một Provider duy nhất ở cùng vị trí cây cho mọi màn.
+  const withFx = (content: React.ReactNode) => (
+    <RewardFxProvider sound={save.settings.sound} reducedMotion={save.settings.reducedMotion}>{content}</RewardFxProvider>
+  );
   if (screen === 'splash' || !locale) {
-    return <div className={shellClass}><div className="stage wide"><SplashScreen ready={locale !== null} reducedMotion={save.settings.reducedMotion} onDone={leaveSplash} /></div></div>;
+    return withFx(<div className={shellClass}><div className="stage wide"><SplashScreen ready={locale !== null} reducedMotion={save.settings.reducedMotion} onDone={leaveSplash} /></div></div>);
   }
 
   if (screen === 'battle') {
-    return (
+    return withFx(
       <div className={save.settings.reducedMotion ? 'reduced' : 'battle-root'}>
         <BattleScreen settings={save.settings} cardLevels={save.cardLevels}
           onSpeed={(speed) => update((s) => { s.settings.speed = speed; })} onToggle={toggle}
@@ -234,7 +241,7 @@ export default function App() {
     );
   }
 
-  return (
+  return withFx(
     <div className={shellClass}>
       <div className={`stage${screen === 'entry' ? ' wide' : ''}`}>
         {screen === 'entry' && (
@@ -248,7 +255,7 @@ export default function App() {
             <LobbyScreen save={save} update={update} mapOpen={params.has('mapDemo')} initialTab={lobbyTab}
               initialPopup={params.has('loginDemo') ? 'days' : params.has('questsDemo') ? 'quests' : DEMO_POPUP}
               initialOpening={params.has('chestOpenDemo') ? 'royal' : undefined} initialRelics={params.has('relicsDemo')}
-              initialSection={SHOP_LINK ?? 'deals'} initialPass={params.has('passDemo')} initialWardrobe={WARDROBE_LINK}
+              fxDemo={FX_DEMO} initialSection={SHOP_LINK ?? 'deals'} initialPass={params.has('passDemo')} initialWardrobe={WARDROBE_LINK}
               onSettings={() => setSettings(true)} onSortie={(withEvent) => { setBattleEvent(withEvent ? eventFor(localDay(new Date())) : undefined); setScreen('battle'); }} />
             {settings && (
               <SettingsModal settings={save.settings} locale={locale} onToggle={toggle} onLanguage={chooseLanguage}

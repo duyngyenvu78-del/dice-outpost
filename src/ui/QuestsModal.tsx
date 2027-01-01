@@ -22,8 +22,8 @@ const MINI = ['stone', 'jade', 'royal'] as const;
 interface Props {
   save: SaveData;
   today: string;
-  onClaim: (scope: QuestScope, id: string) => RewardBundle | null;
-  onMilestone: (points: number) => RewardBundle | null;
+  onClaim: (scope: QuestScope, id: string, source: Element) => RewardBundle | null;
+  onMilestone: (points: number, source: Element) => RewardBundle | null;
   onGo: (tab: Tab) => void;
   onClose: () => void;
 }
@@ -55,7 +55,7 @@ export function QuestsModal({ save, today, onClaim, onMilestone, onGo, onClose }
               const ready = !claimed && quests.dailyPoints >= m.points;
               return (
                 <button key={m.points} className={`mile${ready ? ' ready' : ''}${claimed ? ' claimed' : ''}`} disabled={!ready}
-                  style={{ left: `${(m.points / max) * 100}%` }} onClick={() => setGot(onMilestone(m.points))}>
+                  style={{ left: `${(m.points / max) * 100}%` }} onClick={(e) => setGot(onMilestone(m.points, e.currentTarget))}>
                   <Chest tier={MINI[i]!} size={38} open={claimed} />
                   <small>{m.points}</small>
                 </button>
@@ -80,7 +80,7 @@ export function QuestsModal({ save, today, onClaim, onMilestone, onGo, onClose }
             {entry.claimed
               ? <span className="claimed-mark" title={t('quests.done')}><GameIcon name="check" size={34} /></span>
               : done
-                ? <button className="btn gold act claim" onClick={() => setGot(onClaim(scope, def.id))}><FitText text={t('quests.claim')} /></button>
+                ? <button className="btn gold act claim" onClick={(e) => setGot(onClaim(scope, def.id, e.currentTarget))}><FitText text={t('quests.claim')} /></button>
                 : <button className="btn teal act" onClick={() => onGo(TARGET[def.metric] ?? 'home')}><FitText text={t('quests.go')} /></button>}
           </li>
         ))}

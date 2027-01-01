@@ -698,4 +698,10 @@ export default {
   'lore.frame_charter': 'Tia vàng đội vương miện',
   'lore.frame_season': 'Năm ngôi sao quanh ngọc lam',
   'lore.frame_patron': 'Lá ngọc ôm đá tím',
+  'fx.tapToCrack': 'Chạm để phá niêm phong',
+  'fx.tapToSkip': 'Chạm để mở ngay',
+  'fx.claimAwesome': 'TUYỆT VỜI!',
+  'fx.equipNow': 'MẶC NGAY',
+  'fx.equipBundleNow': 'MẶC CẢ BỘ',
+  'fx.perksUnlocked': 'Đã mở đặc quyền',
 };

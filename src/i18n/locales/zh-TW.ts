@@ -496,4 +496,10 @@ export default {
   'lore.frame_charter': '金芒托起王冠',
   'lore.frame_season': '五星環繞青玉',
   'lore.frame_patron': '翠葉環抱紫晶',
+  'fx.tapToCrack': '點擊敲碎封印',
+  'fx.tapToSkip': '點擊立即開啟',
+  'fx.claimAwesome': '太棒了！',
+  'fx.equipNow': '立即穿戴',
+  'fx.equipBundleNow': '穿戴整套',
+  'fx.perksUnlocked': '已解鎖特權',
 } satisfies Messages;

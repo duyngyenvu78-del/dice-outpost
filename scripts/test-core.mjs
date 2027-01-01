@@ -8,6 +8,8 @@ import { mulberry32 } from '../src/game/rng.ts';
 import { RECIPES, recipeProgress } from '../src/game/recipes.ts';
 import * as sim from '../src/game/sim.ts';
 import { AI_PROFILES, aiThink } from '../src/game/ai.ts';
+import * as loot from '../src/ui/loot.ts';
+import { addRelicShards } from '../src/game/relics.ts';
 import { defaultSave, isReadOnlySession, loadSave, migrate, writeSave, SAVE_KEY } from '../src/storage.ts';
 import { UNITS } from '../src/game/units.ts';
 import { ENEMIES } from '../src/game/waves.ts';
@@ -1415,4 +1417,30 @@ test('storage: save cũ giữ nguyên và nhận trường Shop mặc định; l
     assert.equal(writeSave(store, defaultSave(), `?${flag}=1`), false, flag);
     assert.equal(store.map.size, 0);
   }
+});
+
+// ---- Hiệu ứng ăn mừng: đọc quà từ chênh lệch save ----
+
+test('loot: danh sách quà khớp đúng phần save được cộng, phần bị trừ không tính', () => {
+  const save = wealthy();
+  const before = loot.snapshot(save);
+  assert.ok(shop.applyPurchase(save, 'starter_1', T));
+  const items = loot.diffLoot(before, save);
+  const sum = (kind) => items.filter((i) => i.kind === kind).reduce((n, i) => n + i.amount, 0);
+  assert.equal(sum('gems'), save.gems - before.gems);
+  assert.equal(sum('coins'), save.coins - before.coins);
+  assert.equal(sum('spins'), 3);
+  assert.equal(sum('key'), 2);
+
+  const paid = loot.snapshot(save);
+  assert.ok(shop.buySkin(save, 'dice_cobalt'));
+  assert.deepEqual(loot.diffLoot(paid, save).map((i) => [i.kind, i.id]), [['skin', 'dice_cobalt']]);
+});
+
+test('loot: Bùa mới mở tính đủ mảnh; chia hạt bay không hụt số', () => {
+  const save = defaultSave();
+  const before = loot.snapshot(save);
+  addRelicShards(save, 'relic_ivory_crown', 4);
+  assert.deepEqual(loot.diffLoot(before, save).map((i) => [i.kind, i.amount]), [['relic', 4]]);
+  for (const [total, parts] of [[900, 8], [3, 3], [7, 5]]) assert.equal(loot.split(total, parts).reduce((a, b) => a + b, 0), total);
 });

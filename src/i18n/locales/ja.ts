@@ -496,4 +496,10 @@ export default {
   'lore.frame_charter': '王冠を戴く黄金の光',
   'lore.frame_season': '翡翠を囲む五つの星',
   'lore.frame_patron': '紫水晶を抱く翡翠の葉',
+  'fx.tapToCrack': 'タップして封印を割ろう',
+  'fx.tapToSkip': 'タップですぐ開く',
+  'fx.claimAwesome': 'やったね！',
+  'fx.equipNow': '今すぐ装備',
+  'fx.equipBundleNow': 'セットで装備',
+  'fx.perksUnlocked': '解放された特典',
 } satisfies Messages;

@@ -7,6 +7,7 @@ import type { LoseReason } from '../game/types.ts';
 import { WAVE_COUNT } from '../game/waves.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { FitText } from '../ui/FitText.tsx';
+import { useRewardFx } from '../ui/RewardFxProvider.tsx';
 import { RewardChips, ShardIcon, useCountUp } from '../ui/Rewards.tsx';
 import { GameIcon } from './Icon.tsx';
 
@@ -89,13 +90,15 @@ interface WinProps {
   forged: number;
   bossKills: number;
   reducedMotion: boolean;
-  onTriple: () => Promise<void>;
+  /** Trả về số Xu vừa cộng thêm (0 = không xem được quảng cáo). */
+  onTriple: () => Promise<number>;
   onRestart: () => void;
   onExit: () => void;
 }
 
 export function WinModal({ settlement, eventReward, time, forged, bossKills, reducedMotion, onTriple, onRestart, onExit }: WinProps) {
   const [busy, setBusy] = useState(false);
+  const fx = useRewardFx();
   const { rewards, tripled } = settlement;
   const triple = 3 * (rewards.baseCoins + rewards.bonusCoins);
   const crown = (
@@ -121,7 +124,13 @@ export function WinModal({ settlement, eventReward, time, forged, bossKills, red
       {tripled ? (
         <button className="btn teal wide x3 got" disabled><GameIcon name="check" size={28} />{t('result.tripled')}</button>
       ) : (
-        <button className="btn wide x3" disabled={busy} onClick={() => { setBusy(true); void onTriple().finally(() => setBusy(false)); }}>
+        <button className="btn wide x3" disabled={busy} onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          setBusy(true);
+          void onTriple()
+            .then((coins) => { if (coins > 0) fx.burstQuickReward([{ kind: 'coins', amount: coins, rarity: 'common' }], rect); })
+            .finally(() => setBusy(false));
+        }}>
           <GameIcon name="video" size={30} />×3 · +{triple}<GameIcon name="coin" size={28} />
         </button>
       )}

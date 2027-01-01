@@ -11,7 +11,7 @@ import { KEY_TIERS } from '../game/meta.ts';
 
 interface Props {
   save: ShopSave;
-  onClaim: (only?: { tier: number; gold: boolean }) => void;
+  onClaim: (source: Element, only?: { tier: number; gold: boolean }) => void;
   onBuy: (sku: string) => void;
   onClose: () => void;
 }
@@ -33,7 +33,7 @@ export function PassModal({ save, onClaim, onBuy, onClose }: Props) {
     const ready = canClaimPass(save, n, isGold);
     return (
       <button className={`pass-cell${isGold ? ' gold' : ''}${ready ? ' ready' : ''}${claimed ? ' claimed' : ''}${isGold && !gold ? ' locked' : ''}`}
-        disabled={!ready} onClick={() => onClaim({ tier: n, gold: isGold })}>
+        disabled={!ready} onClick={(e) => onClaim(e.currentTarget, { tier: n, gold: isGold })}>
         <Reward reward={passReward(n, isGold)} />
         {claimed && <i className="mark">✓</i>}
         {isGold && !gold && <i className="mark"><GameIcon name="lock" size={16} /></i>}
@@ -56,7 +56,7 @@ export function PassModal({ save, onClaim, onBuy, onClose }: Props) {
         ))}
       </ol>
       <div className="pass-foot">
-        <button className="btn teal wide" disabled={!anyPassClaimable(save)} onClick={() => onClaim()}>{t('pass.claimAll')}</button>
+        <button className="btn teal wide" disabled={!anyPassClaimable(save)} onClick={(e) => onClaim(e.currentTarget)}>{t('pass.claimAll')}</button>
         {!gold && <button className="btn gold wide" onClick={() => onBuy('dice_pass')}>{t('pass.unlock', { price: money(getProduct('dice_pass')!.price) })}</button>}
         {!hasPassPlus(save) && <button className="btn wide plus-buy" onClick={() => onBuy('dice_pass_plus')}>{t('sku.dice_pass_plus')} · {money(getProduct('dice_pass_plus')!.price)}</button>}
       </div>

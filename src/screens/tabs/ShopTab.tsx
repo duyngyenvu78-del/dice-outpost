@@ -28,6 +28,8 @@ export interface ShopProps {
   onPass: () => void;
   onGacha: (id: GachaId) => void;
   onFund: () => void;
+  /** Thao tác có quà: chạy trên save rồi nổ hiệu ứng tại `source`. */
+  earn: <T>(source: Element, change: (save: SaveData) => T) => T | undefined;
   now: number;
   actions: Omit<SkinActions, 'onPreview'>;
 }

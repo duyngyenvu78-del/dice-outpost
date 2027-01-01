@@ -7,6 +7,7 @@ import { JACKPOT, LUCK_MAX, WHEEL, type WheelSlot } from '../game/outpost.ts';
 import { t } from '../i18n/index.ts';
 import type { SaveData } from '../storage.ts';
 import { Dialog } from './Dialog.tsx';
+import type { LootHold } from './RewardFxProvider.tsx';
 import { BundleCells } from './Rewards.tsx';
 
 const COLORS = ['#f6c65b', '#2bbcae', '#c9805a', '#8fa6b8', '#8a55c9', '#f08a3c', '#3fbf8a', '#ffd21f'];
@@ -26,7 +27,7 @@ const point = (deg: number, r: number) => `${(100 + r * Math.sin((deg * Math.PI)
 interface Props {
   save: SaveData;
   reduced: boolean;
-  onSpin: () => { index: number; bundle: RewardBundle } | null;
+  onSpin: () => { index: number; bundle: RewardBundle; hold: LootHold } | null;
   onBuy: () => void;
   onClose: () => void;
 }
@@ -36,7 +37,10 @@ export function WheelModal({ save, reduced, onSpin, onBuy, onClose }: Props) {
   const [spinning, setSpinning] = useState(false);
   const [won, setWon] = useState<{ index: number; bundle: RewardBundle } | null>(null);
   const timer = useRef(0);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const pending = useRef<LootHold | null>(null);
+  const wheel = useRef<HTMLDivElement>(null);
+  // Đóng giữa lúc quay thì trả số ngay.
+  useEffect(() => () => { window.clearTimeout(timer.current); pending.current?.release(); }, []);
   // Trong lúc bánh còn quay, nấc Vận May giữ số cũ để không lộ kết quả.
   const [shownLuck, setShownLuck] = useState(save.luck);
   useEffect(() => { if (!spinning) setShownLuck(save.luck); }, [save.luck, spinning]);
@@ -44,17 +48,18 @@ export function WheelModal({ save, reduced, onSpin, onBuy, onClose }: Props) {
   function spin() {
     const result = onSpin();
     if (!result) return;
+    pending.current = result.hold;
     setWon(null);
     setSpinning(true);
     // Đưa tâm ô trúng lên đúng kim ở đỉnh, cộng thêm 5 vòng.
     const target = (360 - (result.index * STEP + STEP / 2)) % 360;
     setAngle((a) => a + (reduced ? 0 : 1800) + ((target - (a % 360) + 360) % 360));
-    timer.current = window.setTimeout(() => { setSpinning(false); setWon(result); }, reduced ? 50 : SPIN_MS);
+    timer.current = window.setTimeout(() => { setSpinning(false); setWon(result); result.hold.collect(wheel.current); }, reduced ? 50 : SPIN_MS);
   }
 
   return (
     <Dialog title={t('wheel.title')} onClose={onClose} className="wheel-modal">
-      <div className={`felt wheel-stage${won?.index === JACKPOT ? ' jackpot' : ''}`}>
+      <div ref={wheel} className={`felt wheel-stage${won?.index === JACKPOT ? ' jackpot' : ''}`}>
         <i className="needle" />
         <div className="wheel-disc" style={{ transform: `rotate(${angle}deg)`, transitionDuration: `${reduced ? 0 : SPIN_MS}ms` }}>
           <svg viewBox="0 0 200 200" aria-hidden>

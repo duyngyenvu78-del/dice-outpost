@@ -496,4 +496,10 @@ export default {
   'lore.frame_charter': 'Rayos dorados con corona',
   'lore.frame_season': 'Cinco estrellas sobre jade',
   'lore.frame_patron': 'Hojas de jade y amatista',
+  'fx.tapToCrack': 'Toca para romper el sello',
+  'fx.tapToSkip': 'Toca para abrir ya',
+  'fx.claimAwesome': '¡GENIAL!',
+  'fx.equipNow': 'EQUIPAR YA',
+  'fx.equipBundleNow': 'EQUIPAR EL SET',
+  'fx.perksUnlocked': 'Ventajas desbloqueadas',
 } satisfies Messages;

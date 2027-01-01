@@ -20,7 +20,7 @@ function DayItems({ reward, size }: { reward: LoginReward; size: number }) {
   );
 }
 
-export function LoginRewardModal({ save, today, onClaim, onClose }: { save: SaveData; today: string; onClaim: () => LoginClaim | null; onClose: () => void }) {
+export function LoginRewardModal({ save, today, onClaim, onClose }: { save: SaveData; today: string; onClaim: (source: Element) => LoginClaim | null; onClose: () => void }) {
   const [claim, setClaim] = useState<LoginClaim | null>(null);
   const streak = save.loginStreak;
   const ready = canClaimLogin(streak, today);
@@ -47,7 +47,7 @@ export function LoginRewardModal({ save, today, onClaim, onClose }: { save: Save
         </div>
       )}
       {ready
-        ? <button className="btn gold wide claim" onClick={() => setClaim(onClaim())}><GameIcon name="gift" size={26} />{t('login.claim')}</button>
+        ? <button className="btn gold wide claim" onClick={(e) => setClaim(onClaim(e.currentTarget))}><GameIcon name="gift" size={26} />{t('login.claim')}</button>
         : <button className="btn wide" disabled><GameIcon name="check" size={24} />{t('login.tomorrow')}</button>}
     </Dialog>
   );

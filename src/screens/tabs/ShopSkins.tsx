@@ -8,7 +8,7 @@ import { SkinPreviewStage } from '../../ui/SkinPreviewStage.tsx';
 import { WARDROBE_TABS, showActive, type WardrobeTab } from '../../ui/WardrobeModal.tsx';
 import type { ShopProps } from './ShopTab.tsx';
 
-export function SkinsView({ save, today, reduced, run, say, onWardrobe, actions }: ShopProps) {
+export function SkinsView({ save, today, reduced, earn, onWardrobe, actions }: ShopProps) {
   const [tab, setTab] = useState<WardrobeTab>('combo');
   const [preview, setPreview] = useState<string[]>([]);
   const loadout = activeLoadout(save, today);
@@ -32,7 +32,7 @@ export function SkinsView({ save, today, reduced, run, say, onWardrobe, actions 
             return (
               <li key={step.points}>
                 <button className={claimed ? 'claimed' : ready ? 'ready' : ''} disabled={!ready}
-                  onClick={() => { run((s) => claimCollector(s, step.points)); say(t('shop.got')); }}>
+                  onClick={(e) => { earn(e.currentTarget, (s) => claimCollector(s, step.points)); }}>
                   <b>{claimed ? '✓' : step.points}</b>
                   <span><GameIcon name="stone" size={12} />{step.gems}</span>
                   <span>{step.keys > 0 && <><GameIcon name="key" size={12} />{step.keys}</>}</span>

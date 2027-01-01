@@ -496,4 +496,10 @@ export default {
   'lore.frame_charter': 'Golden rays with a crown',
   'lore.frame_season': 'Five stars around teal',
   'lore.frame_patron': 'Jade leaves hugging amethyst',
+  'fx.tapToCrack': 'Tap to crack the seal',
+  'fx.tapToSkip': 'Tap to open now',
+  'fx.claimAwesome': 'AWESOME!',
+  'fx.equipNow': 'EQUIP NOW',
+  'fx.equipBundleNow': 'EQUIP THE SET',
+  'fx.perksUnlocked': 'Perks unlocked',
 } satisfies Messages;

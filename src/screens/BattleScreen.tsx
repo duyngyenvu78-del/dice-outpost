@@ -158,9 +158,11 @@ export default function BattleScreen({ settings, cardLevels, onSpeed, onToggle, 
   async function triple() {
     const held = settlementRef.current;
     const ad = await watchAd(adapter, 'match_x3_coins', kitRef.current.perks.noAds);
-    if (!ad.rewarded || !held || held !== settlementRef.current) return;
-    settlementRef.current = onTriple(held);
-    setSettlement(settlementRef.current);
+    if (!ad.rewarded || !held || held !== settlementRef.current) return 0;
+    const next = onTriple(held);
+    settlementRef.current = next;
+    setSettlement(next);
+    return next.tripled && !held.tripled ? 2 * (next.rewards.baseCoins + next.rewards.bonusCoins) : 0;
   }
 
   useEffect(() => { rendererRef.current?.setReducedMotion(reducedMotion); }, [reducedMotion]);

@@ -11,7 +11,7 @@ import { money } from './SkinCards.tsx';
 
 interface Props {
   save: SaveData;
-  onClaim: (only?: { id: string; paid: boolean }) => void;
+  onClaim: (source: Element, only?: { id: string; paid: boolean }) => void;
   onBuy: () => void;
   onClose: () => void;
 }
@@ -31,7 +31,7 @@ export function FundModal({ save, onClaim, onBuy, onClose }: Props) {
     const ready = canClaimFund(save, s, paid);
     return (
       <button className={`pass-cell${paid ? ' gold' : ''}${ready ? ' ready' : ''}${claimed ? ' claimed' : ''}${paid && !royal ? ' locked' : ''}`}
-        disabled={!ready} onClick={() => onClaim({ id: s.id, paid })}>
+        disabled={!ready} onClick={(e) => onClaim(e.currentTarget, { id: s.id, paid })}>
         <RewardChips coins={reward.coins} gems={reward.gems} spins={reward.spins} keys={reward.keys} relics={reward.relics} size={18} />
         {ready && <strong>{t('shop.claim')}</strong>}
         {claimed && <i className="mark">✓</i>}
@@ -55,7 +55,7 @@ export function FundModal({ save, onClaim, onBuy, onClose }: Props) {
         ))}
       </ol>
       <div className="pass-foot">
-        <button className="btn teal wide" disabled={!anyFundClaimable(save)} onClick={() => onClaim()}>{t('fund.claimAll')}</button>
+        <button className="btn teal wide" disabled={!anyFundClaimable(save)} onClick={(e) => onClaim(e.currentTarget)}>{t('fund.claimAll')}</button>
         {!royal && <button className="btn gold wide" onClick={onBuy}>{t('fund.unlock', { price: money(getProduct(FUND_SKU)!.price) })}</button>}
       </div>
     </Dialog>

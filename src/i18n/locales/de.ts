@@ -496,4 +496,10 @@ export default {
   'lore.frame_charter': 'Goldstrahlen mit Krone',
   'lore.frame_season': 'Fünf Sterne um Jade',
   'lore.frame_patron': 'Jadeblätter um Amethyst',
+  'fx.tapToCrack': 'Tippen, um das Siegel zu brechen',
+  'fx.tapToSkip': 'Tippen zum Öffnen',
+  'fx.claimAwesome': 'SUPER!',
+  'fx.equipNow': 'JETZT ANLEGEN',
+  'fx.equipBundleNow': 'SET ANLEGEN',
+  'fx.perksUnlocked': 'Vorteile freigeschaltet',
 } satisfies Messages;

@@ -16,7 +16,7 @@ interface Props {
   today: string;
   focus: 'piggy' | 'keys';
   onBreak: (sku: string) => void;
-  onWeekly: () => void;
+  onWeekly: (source: Element) => void;
   onOpen: (tier: ChestTier) => void;
   onClose: () => void;
 }
@@ -51,7 +51,7 @@ export function VaultModal({ save, today, focus, onBreak, onWeekly, onOpen, onCl
           })}
         </div>
         {!full && <small>{t('vault.needFull')}</small>}
-        <button className="btn teal wide weekly" disabled={!canPiggyWeekly(save, today)} onClick={onWeekly}>
+        <button className="btn teal wide weekly" disabled={!canPiggyWeekly(save, today)} onClick={(e) => onWeekly(e.currentTarget)}>
           {t('vault.weekly')}<span className="price"><SpinIcon size={18} />+1</span>
         </button>
         <small>{t('vault.weeklyNeed')}</small>

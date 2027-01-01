@@ -496,4 +496,10 @@ export default {
   'lore.frame_charter': 'Rayons dorés couronnés',
   'lore.frame_season': 'Cinq étoiles sur jade',
   'lore.frame_patron': 'Feuilles de jade et améthyste',
+  'fx.tapToCrack': 'Touchez pour briser le sceau',
+  'fx.tapToSkip': 'Touchez pour ouvrir',
+  'fx.claimAwesome': 'GÉNIAL !',
+  'fx.equipNow': 'ÉQUIPER',
+  'fx.equipBundleNow': 'ÉQUIPER L’ENSEMBLE',
+  'fx.perksUnlocked': 'Avantages débloqués',
 } satisfies Messages;

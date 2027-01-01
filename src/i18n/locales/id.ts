@@ -496,4 +496,10 @@ export default {
   'lore.frame_charter': 'Sinar emas bermahkota',
   'lore.frame_season': 'Lima bintang mengitari giok',
   'lore.frame_patron': 'Daun giok memeluk kecubung',
+  'fx.tapToCrack': 'Ketuk untuk memecah segel',
+  'fx.tapToSkip': 'Ketuk untuk buka sekarang',
+  'fx.claimAwesome': 'MANTAP!',
+  'fx.equipNow': 'PAKAI SEKARANG',
+  'fx.equipBundleNow': 'PAKAI SATU SET',
+  'fx.perksUnlocked': 'Keuntungan terbuka',
 } satisfies Messages;

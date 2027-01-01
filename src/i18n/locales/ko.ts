@@ -496,4 +496,10 @@ export default {
   'lore.frame_charter': '왕관을 쓴 황금빛',
   'lore.frame_season': '비취를 두른 다섯 별',
   'lore.frame_patron': '자수정을 감싼 비취 잎',
+  'fx.tapToCrack': '탭해서 봉인을 깨세요',
+  'fx.tapToSkip': '탭하면 바로 열려요',
+  'fx.claimAwesome': '멋져요!',
+  'fx.equipNow': '지금 장착',
+  'fx.equipBundleNow': '세트 장착',
+  'fx.perksUnlocked': '해금된 혜택',
 } satisfies Messages;

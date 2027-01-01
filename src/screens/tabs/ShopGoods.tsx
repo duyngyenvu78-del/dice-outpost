@@ -17,6 +17,7 @@ import { relicName } from '../../ui/Rewards.tsx';
 import { money } from '../../ui/SkinCards.tsx';
 import { productName } from '../../ui/PurchaseModal.tsx';
 import { ShardIcon, unitName } from '../../ui/Rewards.tsx';
+import type { SaveData } from '../../storage.ts';
 import type { ShopProps } from './ShopTab.tsx';
 
 function PackCard({ sku, save, today, now, onBuy, note, className = '' }: {
@@ -40,7 +41,7 @@ function PackCard({ sku, save, today, now, onBuy, note, className = '' }: {
 
 const STARTERS = ['starter_1', 'starter_2', 'starter_3'];
 
-export function DealsView({ save, today, now, run, say, onBuySku }: ShopProps) {
+export function DealsView({ save, today, now, earn, onBuySku }: ShopProps) {
   const claimed = save.dailyGiftDay >= today;
   const flash = flashActive(save, now);
   // Gói Khởi Đầu mở tuần tự: chỉ hiện bậc đang bán.
@@ -59,7 +60,7 @@ export function DealsView({ save, today, now, run, say, onBuySku }: ShopProps) {
         <GameIcon name="gift" size={64} />
         <h2>{t('shop.gift')}</h2>
         <p className="prices"><span><GameIcon name="coin" size={24} />+{GIFT.coins}</span><span><GameIcon name="stone" size={24} />+{GIFT.gems}</span></p>
-        <button className="btn gold wide" disabled={claimed} onClick={() => { run((s) => claimGift(s, today)); say(t('shop.gotGift')); }}>
+        <button className="btn gold wide" disabled={claimed} onClick={(e) => { earn(e.currentTarget, (s) => claimGift(s, today)); }}>
           {t(claimed ? 'shop.claimed' : 'shop.claim')}
         </button>
       </section>
@@ -150,7 +151,7 @@ function untilMidnight(): number {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
 }
 
-function MarketView({ save, today, run, say }: ShopProps) {
+function MarketView({ save, today, run, earn }: ShopProps) {
   const [left, setLeft] = useState(untilMidnight);
   useEffect(() => {
     const timer = window.setInterval(() => setLeft(untilMidnight()), 1000);
@@ -171,7 +172,7 @@ function MarketView({ save, today, run, say }: ShopProps) {
               <b>×{offer.amount}</b>
               <small>{offer.kind === 'shard' ? unitName(offer.unitId!) : t(offer.kind === 'key' ? 'key.jade' : 'res.coins')}</small>
               <button className="btn gold" disabled={sold || save[offer.currency] < offer.price}
-                onClick={() => { if (run((s) => buyOffer(s, offer.slot, today))) say(t('shop.got')); }}>
+                onClick={(e) => { earn(e.currentTarget, (s) => buyOffer(s, offer.slot, today)); }}>
                 {sold ? '✓' : <><GameIcon name={offer.currency === 'gems' ? 'stone' : 'coin'} size={15} />{offer.price}</>}
               </button>
             </li>
@@ -186,8 +187,8 @@ function MarketView({ save, today, run, say }: ShopProps) {
 }
 
 export function CurrencyView(props: ShopProps) {
-  const { save, run, say, onBuySku } = props;
-  const done = (ok: boolean) => say(t(ok ? 'shop.got' : 'shop.notEnough'));
+  const { save, earn, say, onBuySku } = props;
+  const trade = (source: Element, change: (s: SaveData) => boolean) => { if (earn(source, change) === false) say(t('shop.notEnough')); };
   return (
     <>
       <div className="gem-grid">
@@ -202,15 +203,15 @@ export function CurrencyView(props: ShopProps) {
       </div>
       <section className="frame offer">
         <h2>{t('shop.exchange')}</h2>
-        {COIN_TRADES.map((trade, i) => (
-          <button key={trade.gems} className="btn teal wide trade" disabled={save.gems < trade.gems} onClick={() => done(run((s) => buyCoins(s, i)))}>
-            <GameIcon name="stone" size={20} />{trade.gems}<span aria-hidden>→</span><GameIcon name="coin" size={20} />{trade.coins}
+        {COIN_TRADES.map((deal, i) => (
+          <button key={deal.gems} className="btn teal wide trade" disabled={save.gems < deal.gems} onClick={(e) => trade(e.currentTarget, (s) => buyCoins(s, i))}>
+            <GameIcon name="stone" size={20} />{deal.gems}<span aria-hidden>→</span><GameIcon name="coin" size={20} />{deal.coins}
           </button>
         ))}
       </section>
       <section className="frame offer">
         <h2>{t('shop.keyTrade')}</h2>
-        <button className="btn teal wide trade key" disabled={save.gems < KEY_PRICE_GEMS} onClick={() => done(run(buyKey))}>
+        <button className="btn teal wide trade key" disabled={save.gems < KEY_PRICE_GEMS} onClick={(e) => trade(e.currentTarget, buyKey)}>
           <GameIcon name="stone" size={20} />{KEY_PRICE_GEMS}<span aria-hidden>→</span><KeyIcon tier="jade" size={22} />1
         </button>
       </section>

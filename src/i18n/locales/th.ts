@@ -496,4 +496,10 @@ export default {
   'lore.frame_charter': 'รัศมีทองสวมมงกุฎ',
   'lore.frame_season': 'ห้าดาวล้อมหยก',
   'lore.frame_patron': 'ใบหยกโอบอเมทิสต์',
+  'fx.tapToCrack': 'แตะเพื่อทุบตราผนึก',
+  'fx.tapToSkip': 'แตะเพื่อเปิดทันที',
+  'fx.claimAwesome': 'สุดยอด!',
+  'fx.equipNow': 'สวมใส่เลย',
+  'fx.equipBundleNow': 'สวมทั้งชุด',
+  'fx.perksUnlocked': 'ปลดล็อกสิทธิพิเศษ',
 } satisfies Messages;

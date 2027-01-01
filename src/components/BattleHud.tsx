@@ -37,8 +37,8 @@ export function TopBar({ state, allowed, vip, onSpeed, onPause }: TopBarProps) {
     <header className={`topbar${vip ? ' vip' : ''}`}>
       <div className="top-row">
         <div className="wave"><small>WAVE</small><b>{state.wave}</b><span>/50</span></div>
-        <div className="pill coin" aria-label={t('res.coins')}><GameIcon name="coin" size={22} /><b>{me.coins}</b></div>
-        <div className="pill stone" aria-label={t('res.stones')}><GameIcon name="stone" size={22} /><b>{me.stones}</b></div>
+        <div className="pill coin" data-hud-target="coins" aria-label={t('res.coins')}><GameIcon name="coin" size={22} /><b>{me.coins}</b></div>
+        <div className="pill stone" data-hud-target="gems" aria-label={t('res.stones')}><GameIcon name="stone" size={22} /><b>{me.stones}</b></div>
         <button className="btn mini speed" onClick={() => setPicking((v) => !v)} aria-expanded={picking} aria-label={t('battle.speed')}>×{state.speed}</button>
         <button className="btn mini" onClick={onPause} aria-label={t('battle.pause')}><GameIcon name="pause" size={20} /></button>
       </div>
