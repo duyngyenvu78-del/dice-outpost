@@ -1,6 +1,7 @@
 // Tủ Đồ: xem trước trên sân khấu, mặc lẻ hoặc cả bộ, mặc định / phối ngẫu nhiên.
 import { useState } from 'react';
-import { SKINS, activeLoadout, ownedCount, wear, type ShopSave, type SkinSlot } from '../game/shop.ts';
+import { SKINS, activeLoadout, ownedCount, wear, type SkinSlot } from '../game/shop.ts';
+import type { DailySave } from '../meta/daily.ts';
 import { t } from '../i18n/index.ts';
 import { FitText } from './FitText.tsx';
 import { ComboList, SkinGrid, type SkinActions } from './SkinCards.tsx';
@@ -10,7 +11,7 @@ export type WardrobeTab = 'combo' | SkinSlot;
 export const WARDROBE_TABS: WardrobeTab[] = ['combo', 'mascot', 'dice', 'board', 'mythic', 'fx', 'frame'];
 
 interface Props extends Omit<SkinActions, 'onPreview'> {
-  save: ShopSave;
+  save: DailySave;
   today: string;
   initialTab?: WardrobeTab;
   reduced: boolean;

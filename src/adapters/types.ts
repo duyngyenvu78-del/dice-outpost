@@ -3,7 +3,8 @@
 export type PlatformMode = 'portal' | 'preview' | 'android';
 export type AdPlacement =
   | 'revive' | 'revive_knockback' | 'double_reward' | 'free_summon' | 'between_matches' | 'match_x3_coins'
-  | 'supply_gems' | 'supply_coins' | 'supply_key' | 'speed_boost' | 'skin_trial' | 'break_piggy';
+  | 'supply_gems' | 'supply_coins' | 'supply_key' | 'speed_boost' | 'skin_trial' | 'break_piggy'
+  | 'daily_double' | 'event_double';
 
 export interface RewardedResult {
   ok: boolean;

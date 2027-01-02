@@ -8,7 +8,7 @@ import { Pip, PipHead } from '../art/Pip.tsx';
 import { GameIcon } from '../components/Icon.tsx';
 import {
   BUNDLES, SKINS, activeLoadout, bundlePrice, canUse, getSkin, isComboFullyEquipped, isComboUsable, isWorn, owns, VIP_MASCOT,
-  type ShopSave, type SkinDef, type SkinSlot, skinGemPrice,
+  type SkinDef, type SkinSlot, skinGemPrice,
 } from '../game/shop.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { paintBoardPatch } from '../render/background.ts';
@@ -17,6 +17,8 @@ import { fxStyle, paintParticle } from '../render/skins.ts';
 import { drawUnit } from '../render/unitArt.ts';
 import { bundleGemPrice } from '../game/f2p.ts';
 import { FitText } from './FitText.tsx';
+import { SkinShardIcon } from '../art/SkinShard.tsx';
+import { eventPrice, type DailySave } from '../meta/daily.ts';
 
 export const skinName = (id: string): string => t(`skin.${id}` as MessageKey);
 
@@ -78,7 +80,7 @@ export interface SkinActions {
 }
 
 interface GridProps extends SkinActions {
-  save: ShopSave;
+  save: DailySave;
   today: string;
   slot: SkinSlot;
   filter?: OwnFilter;
@@ -95,6 +97,7 @@ function GemPrice({ def, today }: { def: SkinDef; today: string }) {
 
 /** Chữ chỉ đường mở khóa cho món không bán (hoặc còn cách khác ngoài Đá). */
 function sourceLine(def: SkinDef): string | null {
+  if (def.unlockSource === 'event') return t('skin.fromEvent');
   if (def.unlockSource === 'pass') return t('skin.fromPass', { n: 20 });
   if (def.unlockSource === 'badge') return t('skin.fromBadge', { n: 6 });
   if (def.unlockSource === 'patron') return t('skin.fromBadge', { n: 8 });
@@ -120,8 +123,15 @@ export function SkinGrid({ save, today, slot, filter = 'all', only, onPreview, o
         const on = isWorn(loadout, def.id);
         const trial = save.trialSkin === def.id;
         const source = usable ? null : sourceLine(def);
+        const shards = eventPrice(def.id);
+        const price = skinGemPrice(def.id, today);
+        // Một nhãn góc thôi: giảm giá, độc quyền sự kiện, hoặc đã có.
+        const badge = !usable && price < def.price ? ['sale', `-${Math.round((1 - price / def.price) * 100)}%`]
+          : shards && !usable ? ['event', t('badge.event')]
+            : usable && def.unlockSource !== 'default' ? ['owned', '✓'] : null;
         return (
           <li key={def.id} className={`skin-card k-${def.rarity}${on ? ' on' : ''}`} data-skin={def.id}>
+            {badge && <i className={`corner-tag ${badge[0]}`} title={badge[0] === 'owned' ? t('badge.owned') : undefined}>{badge[1]}</i>}
             <button className="thumb" onClick={() => onPreview([def.id])} aria-label={skinName(def.id)}><SkinThumb id={def.id} /></button>
             <b><span>{skinName(def.id)}</span></b>
             <p className="lore">{t(`lore.${def.id}` as MessageKey)}</p>
@@ -139,6 +149,11 @@ export function SkinGrid({ save, today, slot, filter = 'all', only, onPreview, o
                     {def.price > 0 && (
                       <button className="btn gold buy" disabled={save.gems < skinGemPrice(def.id, today)} onClick={() => onBuy(def.id)}>
                         <GemPrice def={def} today={today} />
+                      </button>
+                    )}
+                    {shards > 0 && (
+                      <button className="btn gold buy" data-exchange={def.id} disabled={save.skinShards < shards} onClick={() => onBuy(def.id)}>
+                        <SkinShardIcon size={15} />{shards}
                       </button>
                     )}
                     <button className="btn trial" onClick={() => onTrial(def.id)}><FitText text={t('skin.trial')} /></button>

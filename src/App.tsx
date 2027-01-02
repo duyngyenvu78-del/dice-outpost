@@ -17,7 +17,8 @@ import {
   BUNDLES, SKINS, activeLoadout, addDays, boostRewards, claimEventGoals, endTrial, equipCombo, getProduct, insuranceLeft, perksOf, settleExtras,
   spendInsurance,
 } from './game/shop.ts';
-import { eventFor, type EventId } from './game/events.ts';
+import { type EventId } from './game/events.ts';
+import { bumpDaily, dailyDelta, themeFor } from './meta/daily.ts';
 import { RELICS } from './game/relics.ts';
 import type { MatchKit } from './screens/BattleScreen.tsx';
 import { BattleScreen, EntryGate, IntroCutscene, LobbyScreen, SplashScreen } from './screens/index.ts';
@@ -87,7 +88,10 @@ function demoMeta(save: SaveData): void {
     save.equippedRelics = ['relic_ally_gear', 'relic_forge_seal', 'relic_stone_bell'];
   }
   if (params.has('fundDemo')) Object.assign(save, { bestWave: 35, bestStreak: 4, totalClears: 3, fundClaimed: ['f:w5', 'p:w5', 'f:w10'], purchases: [...save.purchases, 'wave_fund'] });
-  if (params.has('eventDemo')) Object.assign(save, { eventWeek: '', eventClaimed: [] });
+  if (params.has('eventDemo')) {
+    Object.assign(save, { eventWeek: '', eventClaimed: [], skinShards: 200 });
+    save.eventDay = { day: localDay(new Date()), claimed: [], doubled: [], progress: { summons: 24, gambles: 3, merges: 11, forged: 1, bosses: 2, wave: 22, matches: 2, coins: 500, upgrades: 4, cardUps: 1, spins: 1 } };
+  }
 }
 
 /** Dữ liệu giả cho link test Cửa Hàng / Tủ Đồ (chỉ trong bộ nhớ). */
@@ -216,9 +220,11 @@ export default function App() {
   const recordEvents = (events: SimEvent[], countMatch: boolean) => {
     const delta = questDelta(events, countMatch);
     const forged = !save.mythicForged && events.some((e) => e.type === 'forge_mythic' && e.side === 'player');
-    if (Object.keys(delta).length || forged) {
+    const daily = dailyDelta(events, countMatch);
+    if (Object.keys(delta).length || Object.keys(daily).length || forged) {
       update((s) => {
         bumpQuests(s, localDay(new Date()), delta);
+        bumpDaily(s, localDay(new Date()), daily);
         if (forged) s.mythicForged = true;
       });
     }
@@ -233,6 +239,8 @@ export default function App() {
       settleExtras(s, { wave, won }, previous ? s.lastMatchSummary : null);
       endTrial(s);
       next = settleMatch(s, boosted, previous);
+      // Hồi sinh rồi kết toán lại thì chỉ cộng phần Xu chênh thêm.
+      bumpDaily(s, localDay(new Date()), { coins: boosted.baseCoins + boosted.bonusCoins - (previous ? s.lastMatchSummary?.coins ?? 0 : 0) });
       s.lastMatchSummary = { wave, won, coins: boosted.baseCoins + boosted.bonusCoins, stars: boosted.stars };
     });
     return next;
@@ -322,7 +330,7 @@ export default function App() {
               initialOpening={params.has('chestOpenDemo') ? 'royal' : undefined} initialRelics={params.has('relicsDemo')}
               fxDemo={FX_DEMO} initialSection={SHOP_LINK ?? 'featured'} initialPass={params.has('passDemo')} initialWardrobe={WARDROBE_LINK}
               muteButton={<MuteButton className="mute oct-btn" silent={silent} onToggle={toggleMute} />}
-              onSettings={() => setSettings(true)} onSortie={(withEvent) => { setBattleEvent(withEvent ? eventFor(localDay(new Date())) : undefined); setScreen('battle'); }} />
+              onSettings={() => setSettings(true)} onSortie={(withEvent) => { setBattleEvent(withEvent ? themeFor(localDay(new Date())).battle : undefined); setScreen('battle'); }} />
             {settings && (
               <SettingsModal settings={save.settings} locale={locale} onToggle={toggle} onLanguage={chooseLanguage}
                 onReplay={() => { setSettings(false); setReplay(true); }} onClose={() => setSettings(false)}

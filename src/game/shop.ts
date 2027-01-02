@@ -19,7 +19,7 @@ export type SkinSlot = 'dice' | 'board' | 'mascot' | 'fx' | 'mythic' | 'frame';
 /** Ô chỉ mặc 1 món; `mythic` mặc riêng cho từng Thần Thoại. */
 export type SingleSlot = Exclude<SkinSlot, 'mythic'>;
 export type SkinRarity = 'common' | 'rare' | 'epic' | 'legendary';
-export type UnlockSource = 'default' | 'gems' | 'pass' | 'badge' | 'pass_or_gems' | 'vip_or_gems' | 'collector' | 'charter' | 'season' | 'patron';
+export type UnlockSource = 'default' | 'gems' | 'pass' | 'badge' | 'pass_or_gems' | 'vip_or_gems' | 'collector' | 'charter' | 'season' | 'patron' | 'event';
 
 export interface SkinDef {
   id: string;
@@ -67,6 +67,7 @@ export const SKINS: readonly SkinDef[] = [
   skin('board', 'board_steam', 'epic', 480),
   skin('board', 'board_sakura', 'legendary', 560),
   skin('board', 'board_sun_temple', 'legendary', 560),
+  skin('dice', 'dice_clover', 'epic', 0, 'event'),
   skin('mascot', 'pip_explorer', 'common', 0),
   skin('mascot', 'pip_sailor', 'rare', 240),
   skin('mascot', 'pip_alchemist', 'epic', 320),
@@ -83,6 +84,7 @@ export const SKINS: readonly SkinDef[] = [
   skin('mascot', 'pip_bean_king', 'legendary', 620),
   skin('mascot', 'pip_pharaoh', 'legendary', 560),
   skin('mascot', 'pip_bard', 'epic', 420),
+  skin('mascot', 'pip_festival', 'legendary', 0, 'event'),
   skin('fx', 'fx_classic', 'common', 0),
   skin('fx', 'fx_spark', 'rare', 180),
   skin('fx', 'fx_snowflake', 'rare', 240),
@@ -93,6 +95,7 @@ export const SKINS: readonly SkinDef[] = [
   skin('fx', 'fx_ripple', 'epic', 320),
   skin('fx', 'fx_arcane', 'epic', 380),
   skin('fx', 'fx_firework', 'legendary', 480),
+  skin('fx', 'fx_clover', 'rare', 0, 'event'),
   // Ngoại hình mặc định của Thần Thoại / khung không cộng Điểm Sưu Tập (ai cũng có sẵn).
   ...MYTHIC_IDS.map((id) => ({ ...skin('mythic', id, 'common', 0), collectorPoints: 0 })),
   skin('mythic', 'myth_tempest_rook_blood', 'legendary', 640),
@@ -111,6 +114,7 @@ export const SKINS: readonly SkinDef[] = [
   skin('frame', 'frame_charter', 'legendary', 0, 'charter'),
   skin('frame', 'frame_season', 'legendary', 0, 'season'),
   skin('frame', 'frame_patron', 'legendary', 0, 'patron'),
+  skin('frame', 'frame_festival', 'epic', 0, 'event'),
 ];
 
 const SKIN_BY_ID = new Map(SKINS.map((s) => [s.id, s]));

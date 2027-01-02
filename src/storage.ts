@@ -4,10 +4,11 @@ import { emptyShop, getSkin, mythicUnitOf, DEFAULT_SKINS, type ShopSave, type Si
 import { CARD_MAX_LEVEL, emptyKeys, emptyQuests, type ChestTier, type LoginStreak, type QuestEntry, type QuestState } from './game/meta.ts';
 import type { AiProfileId } from './game/types.ts';
 import { RELIC_MAX_LEVEL, RELIC_SLOTS, getRelic } from './game/relics.ts';
+import { emptyDaily, type DailySave } from './meta/daily.ts';
 
 export const SAVE_KEY = 'dice-outpost/save';
 /** Số schema dùng để migration; `version` là phiên bản app hiển thị cho người chơi. */
-export const SAVE_SCHEMA = 9;
+export const SAVE_SCHEMA = 10;
 export const APP_VERSION = '0.1.0';
 const TEST_FLAGS = ['debug', 'play', 'seed', 'demoBoard', 'wave', 'entry', 'intro', 'mapDemo', 'chestDemo', 'lang', 'country',
   'cardsDemo', 'loginDemo', 'questsDemo', 'chestOpenDemo', 'winDemo', 'loseDemo', 'pauseDemo',
@@ -35,7 +36,7 @@ export interface Settings {
   languageOverride: string | null;
 }
 
-export interface SaveData extends ShopSave {
+export interface SaveData extends ShopSave, DailySave {
   version: string;
   schema: number;
   coins: number;
@@ -68,6 +69,7 @@ export function defaultSave(): SaveData {
     gems: 0,
     cards: {},
     ...emptyShop(),
+    ...emptyDaily(),
     seenIntro: false,
     settings: { sound: true, music: true, muted: false, vibration: true, speed: 1, reducedMotion: false, languageOverride: null },
     bestWave: 0,
@@ -227,6 +229,16 @@ function toSummary(v: unknown): LastMatch | null {
   return isObject(v) ? { wave: count(v.wave), won: flag(v.won, false), coins: count(v.coins), stars: Math.min(3, count(v.stars)) } : null;
 }
 
+function toDaily(raw: Record<string, unknown>): ReturnType<typeof emptyDaily> {
+  const event = isObject(raw.eventDay) ? raw.eventDay : {};
+  const deal = isObject(raw.dealDay) ? raw.dealDay : {};
+  return {
+    skinShards: count(raw.skinShards),
+    eventDay: { day: text(event.day), progress: toCounts(event.progress), claimed: numbers(event.claimed), doubled: numbers(event.doubled) },
+    dealDay: { day: text(deal.day), bought: numbers(deal.bought), doubled: flag(deal.doubled, false) },
+  };
+}
+
 /** Nhận bất kỳ dữ liệu cũ/hỏng nào và trả về save hợp lệ theo schema hiện tại. */
 export function migrate(raw: unknown): SaveData {
   const base = defaultSave();
@@ -241,6 +253,7 @@ export function migrate(raw: unknown): SaveData {
     gems: count(raw.gems),
     cards,
     ...toShop(raw),
+    ...toDaily(raw),
     // Save chưa từng có Vé Quay nhận 2 vé chào mừng; chưa có cả rương lẫn Chìa thì nhận Chìa quà.
     ...(raw.spins === undefined ? { spins: base.spins } : {}),
     ...(raw.keys === undefined && raw.chests === undefined && raw.goldenKeys === undefined ? { keys: base.keys } : {}),

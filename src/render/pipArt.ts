@@ -450,6 +450,36 @@ const LOOKS: Record<string, PipLook> = {
       twinkle(c, 36, -18 + p.sway * 3, 5, '#f4ffb0');
     },
   },
+  // Skin sự kiện: Pip chủ trì lễ hội, mũ chóp sọc, lồng đèn cầm tay và pháo giấy.
+  pip_festival: {
+    body: '#d9668a', wing: '#b84470', belly: '#fff4ec', iris: '#8a1f5a',
+    back: (c, p) => {
+      halo(c, 0, -14, 46, '#ffd76a', 0.5 + p.breath * 0.15);
+      cape(c, p, '#5b3fa8', '#ffd45a');
+    },
+    chest: (c, p) => {
+      scarf(c, '#ffc93c', p, false);
+      for (const x of [-12, 0, 12]) dot(c, x, 16 - Math.abs(x) / 6, 2.4, '#e4343f');
+    },
+    hat: (c, p, y) => {
+      swing(c, 0, y - 20, p.sway * 0.06, () => {
+        drawRoundedPoly(c, [-17, y - 19, 2, y - 54, 19, y - 19], 3, '#ff5a6a');
+        ink(c, `M-10 ${y - 31}L10 ${y - 27}M-4 ${y - 42}L7 ${y - 38}`, '#fff0a8', 3.2);
+        pill(c, -20, y - 23, 42, 7, 3.5, '#ffd45a');
+        starShape(c, 2, y - 56, 8, 3.6, 5, '#ffe27a', { line: 1.4 });
+      });
+    },
+    front: (c, p) => {
+      swing(c, 34, 2, p.sway * 0.18, () => {
+        ink(c, 'M26 14L36 -2', '#7a4a22', 3);
+        halo(c, 37, 8, 14, '#ffb02e', 0.8);
+        orb(c, 37, 9, 9, 10.5, '#ff6a3a');
+        pill(c, 31, -3, 12, 4.5, 2, '#ffd45a');
+        pill(c, 31, 18, 12, 4.5, 2, '#ffd45a');
+      });
+      for (const [x, ty, color] of [[-40, -22, '#6dffa0'], [-34, 2, '#4ac6f5'], [30, -34, '#ff8ad8'], [42, -20, '#ffe27a']] as const) twinkle(c, x, ty + p.sway * 3, 4.5, color);
+    },
+  },
 };
 
 export const PIP_SKIN_IDS = Object.keys(LOOKS);

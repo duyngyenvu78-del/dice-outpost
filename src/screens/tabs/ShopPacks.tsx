@@ -9,6 +9,7 @@ import { t } from '../../i18n/index.ts';
 import { PackContents } from '../../ui/PackContents.tsx';
 import { productName } from '../../ui/PurchaseModal.tsx';
 import { BuyButton, GroupTitle, PackCard, sellable } from './ShopCards.tsx';
+import { QuickDeals } from './QuickDeals.tsx';
 import type { ShopProps } from './ShopTab.tsx';
 
 const ACTS = [1, 2, 3, 4, 5].map((n) => `milestone_act_${n}`);
@@ -18,6 +19,7 @@ export function PacksView(props: ShopProps) {
   const card = { save, today, now, onBuySku };
   return (
     <>
+      <QuickDeals {...props} />
       {adapter.capabilities.iap && (
         <>
           <GroupTitle text={t('group.more')} />

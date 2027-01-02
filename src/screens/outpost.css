@@ -134,3 +134,36 @@
 
 @container (max-height: 700px) {
 }
+
+/* Sự Kiện Hằng Ngày */
+.event-hero.lucky { background: linear-gradient(#3d4fa0, #1d2a52); }
+.event-hero.merge { background: linear-gradient(#16807a, #0b3640); }
+.event-hero.boss { background: linear-gradient(#8e2432, #3a1220); }
+.event-hero.gold { background: linear-gradient(#b8801c, #5a3a10); }
+.event-hero.forge { background: linear-gradient(#b84a14, #45180a); }
+.event-hero.coop { background: linear-gradient(#2a6ab8, #102a52); }
+.event-hero.festival { background: linear-gradient(#8a34a8, #36144a); }
+.event-wallet { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 4px 10px; border-radius: 12px; border: 2px solid #9b52e0; background: var(--glass-2); color: var(--txt); font-size: 12.5px; font-weight: 900; text-align: left; }
+.event-wallet b { font-size: 16px; color: #e4c4ff; }
+.event-wallet span { flex: 1; min-width: 0; text-align: right; }
+.event-wallet i { font-style: normal; font-size: 18px; }
+.missions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; list-style: none; }
+.missions li { display: grid; grid-template-columns: minmax(0, 1fr) 82px; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; border: 2px solid var(--sand-deep); background: var(--glass-2); }
+.missions li.ready { border-color: var(--gold); background: var(--glass-gold); }
+.missions li.done { border-color: var(--teal); background: var(--glass-teal); }
+.missions .info { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; min-width: 0; font-size: 12.5px; font-weight: 900; line-height: 1.25; }
+.missions .info > b, .missions .info > .bar { flex-basis: 100%; }
+.missions .info > .chips { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12px; }
+.missions .btn { min-width: 0; min-height: 44px; padding: 2px 4px; gap: 3px; font-size: 12.5px; }
+.missions li.ready .btn.gold { box-shadow: 0 0 12px 2px #ffd76a; }
+.missions .mission-got { display: grid; justify-items: center; font-size: 10.5px; font-weight: 900; text-align: center; color: var(--aqua); }
+.veil .event-modal .btn { min-height: 44px; }
+.event-sub { color: var(--aqua); font-size: 13px; font-weight: 900; text-align: center; text-transform: uppercase; }
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; list-style: none; }
+.week-strip li { min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 4px 0; border-radius: 9px; border: 2px solid var(--sand-deep); background: var(--glass-2); font-weight: 900; }
+.week-strip small { max-width: 100%; font-size: 10px; white-space: nowrap; overflow: hidden; }
+.week-strip i { font-style: normal; font-size: 11px; line-height: 1; }
+.week-strip li.past { opacity: 0.55; }
+.week-strip li.now { border-color: var(--gold); background: var(--glass-gold); box-shadow: 0 0 9px #ffd76a; }
+.event-modal .note { text-align: center; }
+.veil .event-modal .btn:disabled { filter: grayscale(0.85) brightness(0.72); }

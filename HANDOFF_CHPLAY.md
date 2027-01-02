@@ -10,8 +10,8 @@ Thủ thành gieo xúc xắc + hợp nhất quân, co-op cùng một Bot AI, ch�
 
 - 5 chặng, 50 wave, Boss mỗi 5 wave; 14 đơn vị gốc, 4 Thần Thoại, 4 công thức rèn.
 - Bot AI 3 kiểu, có lệnh Tích Lũy / Dồn Lực.
-- 69 skin, 13 bộ (combo), Tủ Đồ; 18 Thẻ Bài, 12 Bùa; Sổ Tay, Hồ Sơ Boss.
-- Cửa Hàng 6 mục (Nổi Bật · Đặc Quyền · Gói Quà · Tủ Skin · Rương & Chợ · Tài Nguyên), 56 SKU.
+- 73 skin, 13 bộ (combo), Tủ Đồ; 18 Thẻ Bài, 12 Bùa; Sổ Tay, Hồ Sơ Boss.
+- Cửa Hàng 4 tab (Hằng Ngày · Skin · Vật Phẩm · Gói Ưu Đãi), 56 SKU; Sự Kiện xoay vòng 7 ngày.
 - Quỹ Tiền Đồn, Ống Tiết Kiệm, Bàn Quay, Kho Ấn (kho chìa), Vé Mùa, 7 Ngày, Nhiệm Vụ, Sự Kiện tuần.
 - 12 ngôn ngữ nạp theo nhu cầu: vi, en, ja, ko, zh-CN, zh-TW, th, id, es, pt, fr, de (không có `ru`).
 - Dung lượng build: khoảng **1,24 MB** (`dist/`, 17 file, chưa nén). JS chính ~638 kB (gzip ~212 kB).
@@ -86,6 +86,8 @@ Mọi lần xem đi qua `watchAd()` (`src/ui/purchase.ts`) → `showRewarded()` 
 | `speed_boost` | `tabs/ShopFree.tsx` → `SpeedBoost` | ×2 / ×3 trong 20 phút |
 | `skin_trial` | `screens/LobbyScreen.tsx` → `skinActions.onTrial` | Dùng thử skin 1 trận |
 | `break_piggy` | `LobbyScreen.tsx` → `onAdBreak` (`ui/VaultModal.tsx`) | Đập ống Bạc (phải đầy) |
+| `daily_double` | `tabs/DailyDeals.tsx` → `doubleFreeDeal()` | ×2 ô miễn phí của Ưu Đãi Hôm Nay (1 lần/ngày) |
+| `event_double` | `LobbyScreen.tsx` → `onDouble` (`ui/EventModal.tsx`) → `doubleMission()` | ×2 Mảnh Skin của một mốc đã nhận (1 lần/mốc/ngày) |
 
 Khai báo trong `types.ts` nhưng chưa dùng: `revive`, `double_reward`, `free_summon`.
 
@@ -112,7 +114,7 @@ Bảng giá chuẩn: `PRODUCTS` trong `src/game/shop.ts`; nội dung từng gói
 | `wheel_pack_10` (49), `wheel_pack_30` (119), `relic_bundle` (79), `key_pack_5` (39), `key_pack_15` (99) | Consumable | Gói Quà |
 | `legend_choice_pack` (129), `pack_shards_basic` (29), `pack_epic_boost` (69), `pack_mythic_forge` (149), `pack_keys_5` (39), `pack_keys_royal_3` (79), `monday_supply` (49), `weekend_dice_bundle` (89) | Consumable | Gói Quà |
 | `flash_wave15` (19), `flash_mythic` (49), `flash_piggy` (39), `flash_weekend` (29) | Consumable | Nổi Bật (24 giờ) |
-| `deal_shards` (19), `deal_supply` (19), `deal_skin` (25) ² | Consumable | Nổi Bật (ưu đãi ngày) |
+| `deal_shards` (19), `deal_supply` (19), `deal_skin` (25) ² | Consumable | Gói Quà (Ưu Đãi Nhanh 24h) |
 | `milestone_act_1` (29), `_2` (49), `_3` (69), `_4` (99), `_5` (149) | Non-consumable | Gói Quà |
 | `bundle_brass` (69), `_frost` (89), `_sky` (99), `_astral` (119), `_royal` (149), `_sakura` (99), `_forge` (129), `_galaxy` (139), `_lantern` (119), `_detective` (99), `_sun_temple` (139), `_silver_thunder` (129), `_windsong` (99) | Non-consumable | Tủ Skin, Tủ Đồ |
 
@@ -136,9 +138,18 @@ Adapter còn có `isAdsAvailable()`, `isBillingAvailable()`, `onAppPause/onAppRe
 
 **Bắt buộc trước khi cộng đồ:** chỉ trả `ok: true` sau khi giao dịch ở trạng thái đã thanh toán (không phải pending), đã **xác thực receipt / purchase token** (nên xác thực ở server bằng Google Play Developer API), rồi mới acknowledge (non-consumable) hoặc consume (consumable). Quảng cáo thưởng chỉ trả `rewarded: true` từ callback nhận thưởng của SDK.
 
+### Cửa Hàng, sự kiện ngày và skin sự kiện (schema 10)
+Cửa Hàng có 4 tab: **Hằng Ngày** (`featured`) · **Skin** (`skins`) · **Vật Phẩm** (`market`, `currency`) · **Gói Ưu Đãi** (`packs`, `perks`). Bảng "Nơi bán" ở trên ghi theo mục con. Không thêm SKU IAP mới.
+
+- **Ưu Đãi Hôm Nay** (`src/meta/daily.ts` → `dealsFor`): 4 ô đổi theo ngày, mua bằng Đá / Xu, 1 ô miễn phí. Không có tiền thật.
+- **Sự kiện 7 ngày** (`THEMES`): T2 Xúc Xắc May Mắn · T3 Hợp Thể · T4 Săn Boss · T5 Mỏ Vàng · T6 Lò Rèn · T7 Thử Thách Bot · CN Lễ Hội. Mỗi ngày 1 chủ đề, 4 mốc, thưởng Mảnh Skin kèm Xu / Đá / Chìa. Thưởng tuần của trận sự kiện (`EVENT_GOALS`) giữ nguyên.
+- **Skin sự kiện** (chỉ đổi bằng Mảnh Skin, thuần ngoại hình): `fx_clover` (90), `dice_clover` (130), `frame_festival` (180), `pip_festival` (320).
+
+> **Lịch sự kiện và ưu đãi ngày đang chạy theo đồng hồ thiết bị (`YYYY-MM-DD`).** Vặn lùi giờ không nhận lại được, nhưng vặn tới vẫn mở được ngày sau. Khi lên CH Play, đội dev bên Dượng nên lấy giờ server để đối chiếu, chống chỉnh giờ máy.
+
 ## 5. Dữ liệu lưu và âm thanh
 
-Chỉ có **một** key `localStorage`: `dice-outpost/save` (JSON, schema 9, `src/storage.ts`).
+Chỉ có **một** key `localStorage`: `dice-outpost/save` (JSON, schema 10, `src/storage.ts`; save schema cũ tự thêm trường mới, không mất gì).
 
 | Nhóm | Trường chính |
 |---|---|
@@ -148,6 +159,7 @@ Chỉ có **một** key `localStorage`: `dice-outpost/save` (JSON, schema 9, `sr
 | Skin | `skins`, `equippedDiceSkin`, `equippedBoardSkin`, `equippedMascotSkin`, `equippedFxSkin`, `equippedFrameSkin`, `equippedMythicSkin`, `trialSkin` |
 | Mua và đặc quyền | `purchases`, `weeklyUntil`, `monthlyUntil`, `claims`, `passXp`, `passClaimed`, `fundClaimed`, `perkPoints`, `boost`, `supply`, `flash` |
 | Cài đặt | `settings.sound` (SFX), `settings.music` (BGM), `settings.muted` (nút loa), `settings.speed`, `settings.reducedMotion`, `settings.vibration`, `settings.languageOverride` |
+| Sự kiện ngày | `skinShards`, `eventDay` (tiến độ / đã nhận theo ngày), `dealDay` |
 | Khác | `selectedAiProfile`, `quests`, `loginStreak`, `dailyGiftDay` |
 
 Link thử (`?demoBoard`, `?shopTab`, `?vipDemo`…) không bao giờ ghi save.

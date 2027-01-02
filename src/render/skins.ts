@@ -187,6 +187,18 @@ const DICE: Record<string, DieStyle> = {
       { d: 'M4 84q8-6 12 0q-4 9-12 0z', f: '#ff9dbd', w: 1.2 },
     ],
   },
+  // Skin sự kiện: ngọc lục bảo viền vàng, cỏ bốn lá may mắn trên đỉnh.
+  dice_clover: {
+    top: ['#eaffd0', '#7cd45a'], front: ['#a6e66a', '#2f8a3c'], side: ['#4fae48', '#14552c'], pipTop: '#fff8d8', pip: '#fff8d8', pipSide: '#ffe27a',
+    under: [line('M16 35l33 16v36L16 69z', '#ffe27a', 2), flat(`${circle(28, 56, 7)}${circle(40, 70, 5)}`, '#d8ff9a', 0.35)],
+    over: [
+      line(OUTLINE, '#ffd45a', 1.8),
+      line('M52 14q-2 8-10 12', '#2f7a3a', 3),
+      ...[[44, -4], [58, -4], [44, 9], [58, 9]].map(([x, y]): Shape => ({ d: circle(x!, y!, 7.5), f: ['#c6f27a', '#2fae52', -12, 18], w: 1.8 })),
+      { d: circle(51, 2.5, 3.6), f: '#ffd45a', w: 1.2 },
+      flat(star4(14, 12, 7), '#fff6b0'), flat(star4(90, 78, 8), '#ffffff'),
+    ],
+  },
 };
 
 const PIP_GRID: Record<number, [number, number][]> = {
@@ -423,7 +435,7 @@ export function paintBoardTrim(c: Ctx, motif: Motif, x: number, y: number, w: nu
 
 // ---------------------------------------------------------------- Hiệu Ứng
 
-export type ParticleShape = 'square' | 'spark' | 'snow' | 'petal' | 'comet' | 'star' | 'maple' | 'bolt' | 'ripple' | 'burst';
+export type ParticleShape = 'square' | 'spark' | 'snow' | 'petal' | 'comet' | 'star' | 'maple' | 'bolt' | 'ripple' | 'burst' | 'clover';
 
 /** Hạt này quay theo hướng bay (không tự xoay). */
 export const DIRECTED: readonly ParticleShape[] = ['comet', 'spark', 'bolt'];
@@ -446,6 +458,7 @@ const FX: Record<string, FxStyle> = {
   fx_arcane: { color: '#b06bff', accent: '#f0d4ff', shape: 'bolt' },
   fx_ripple: { color: '#35d6e8', accent: '#d8fbff', shape: 'ripple' },
   fx_firework: { color: '#ffd23f', accent: '#ff6a8a', shape: 'burst' },
+  fx_clover: { color: '#5fe07a', accent: '#ffe27a', shape: 'clover' },
 };
 
 export const fxStyle = (id: string): FxStyle => FX[id] ?? FX.fx_classic!;
@@ -456,6 +469,19 @@ export function paintParticle(c: Ctx, shape: ParticleShape, x: number, y: number
   c.strokeStyle = color;
   if (shape === 'square') {
     c.fillRect(x - size / 2, y - size / 2, size, size);
+    return;
+  }
+  if (shape === 'clover') {
+    // Cỏ bốn lá: 4 lá hình tim quanh một nhụy.
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    const leaf = new Path2D(`M0 0C${-size} ${-size * 0.5} ${-size * 0.6} ${-size * 1.5} 0 ${-size * 0.95}C${size * 0.6} ${-size * 1.5} ${size} ${-size * 0.5} 0 0Z`);
+    for (let i = 0; i < 4; i++) {
+      c.fill(leaf);
+      c.rotate(Math.PI / 2);
+    }
+    c.restore();
     return;
   }
   c.save();

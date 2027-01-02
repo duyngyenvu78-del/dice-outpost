@@ -22,7 +22,6 @@ import {
 } from '../game/meta.ts';
 import { anyFundClaimable, claimFund } from '../game/fund.ts';
 import { claimPiggyWeekly, piggyFull, spinWheel } from '../game/outpost.ts';
-import { eventFor } from '../game/events.ts';
 import { mulberry32 } from '../game/rng.ts';
 import { MYTHIC_UNITS } from '../game/units.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
@@ -36,7 +35,9 @@ import type { SaveData } from '../storage.ts';
 import { BottomNav, type Tab } from '../ui/BottomNav.tsx';
 import { CardDetailModal } from '../ui/CardDetailModal.tsx';
 import { ChestOpenModal } from '../ui/ChestOpenModal.tsx';
-import { EventModal } from '../ui/EventModal.tsx';
+import { EventModal, THEME_ICON } from '../ui/EventModal.tsx';
+import { bumpDaily, buyEventSkin, claimMissions, claimableCount, doubleMission, eventPrice, themeFor } from '../meta/daily.ts';
+import { untilMidnight } from './tabs/ShopCards.tsx';
 import { FitText } from '../ui/FitText.tsx';
 import { WaveFundModal } from '../ui/WaveFundModal.tsx';
 import { LoginRewardModal } from '../ui/LoginRewardModal.tsx';
@@ -143,6 +144,12 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
   }
 
   const today = localDay(new Date(now));
+
+  // Qua 0 giờ khi đang mở Sảnh: đổi sự kiện, ưu đãi và chấm đỏ ngay.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setNow(Date.now()), untilMidnight() + 500);
+    return () => window.clearTimeout(timer);
+  }, [today]);
 
   const perks = perksOf(save, today);
   const loadout = activeLoadout(save, today);
@@ -258,9 +265,9 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
     onEquip: (id: string) => { run((s) => equip(s, id, today)); say(t('skin.equippedToast')); },
     onBuy: (id: string) => {
       // Mặc hay không để người chơi chọn ngay trên màn ăn mừng.
-      const { result, items } = withLoot(run, (s: SaveData) => buySkin(s, id, today));
+      const { result, items } = withLoot(run, (s: SaveData) => (eventPrice(id) ? buyEventSkin(s, id) : buySkin(s, id, today)));
       if (result) celebrate(skinName(id), items, { skins: [id] });
-      else say(t('shop.notEnough'));
+      else say(t(eventPrice(id) ? 'ev.noShards' : 'shop.notEnough'));
     },
     onTrial: async (id: string) => {
       const skip = hasNoAds(save) || freeTrial(save, id, today);
@@ -381,7 +388,7 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
                 <GameIcon name="scroll" size={28} /><FitText text={t('lobby.quests')} />{hasQuestReward(save, today) && <i className="dot" />}
               </button>
               <button className="event-entry" onClick={() => setPopup('event')}>
-                <GameIcon name={eventFor(today) === 'boss_rush' ? 'skull' : eventFor(today) === 'golden_fair' ? 'coin' : 'die'} size={28} /><FitText text={t('lobby.event')} />
+                <GameIcon name={THEME_ICON[themeFor(today).id]} size={28} /><FitText text={t('lobby.event')} />{claimableCount(save, today) > 0 && <i className="dot" />}
               </button>
               {compact ? (
                 <button className="more-entry" aria-haspopup="dialog" onClick={() => setMore(true)}>
@@ -483,10 +490,19 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
           onMilestone={(points, source) => earn<RewardBundle | null>(source, (s) => claimMilestone(s, points, today, newRng())) ?? null}
           onGo={(next) => { setPopup(null); setTab(next); }} />
       )}
-      {card && <CardDetailModal key={card} save={save} unitId={card} onUpgrade={(pay: PayWith) => run((s) => upgradeCard(s, card, today, pay))} onClose={() => setCard(null)} />}
+      {card && <CardDetailModal key={card} save={save} unitId={card} onUpgrade={(pay: PayWith) => run((s) => {
+        const level = s.cardLevels[card] ?? 0;
+        const result = upgradeCard(s, card, today, pay);
+        if ((s.cardLevels[card] ?? 0) > level) bumpDaily(s, today, { cardUps: 1 });
+        return result;
+      })} onClose={() => setCard(null)} />}
       {popup === 'wheel' && (
         <WheelModal save={save} reduced={reduced} onClose={() => setPopup(null)} onSpin={() => {
-          const { result, items } = withLoot(run, (s: SaveData) => spinWheel(s, newRng()));
+          const { result, items } = withLoot(run, (s: SaveData) => {
+            const spin = spinWheel(s, newRng());
+            if (spin) bumpDaily(s, today, { spins: 1 });
+            return spin;
+          });
           // Giữ số trên TopBar tới khi bánh dừng.
           return result && { ...result, hold: fx.hold(items) };
         }}
@@ -503,7 +519,17 @@ export function LobbyScreen({ save, update, mapOpen = false, mapView, initialTab
         <WaveFundModal save={save} onClose={() => setPopup(null)} onBuy={() => setBuying('wave_fund')} onUnlock={unlock}
           onClaim={(source, only) => { earn(source, (s) => claimFund(s, only)); }} />
       )}
-      {popup === 'event' && <EventModal save={save} today={today} onClose={() => setPopup(null)} onPlay={() => onSortie(true)} />}
+      {popup === 'event' && (
+        <EventModal save={save} today={today} onClose={() => setPopup(null)} onPlay={() => onSortie(true)}
+          onExchange={() => { setPopup(null); openShop('skins'); }}
+          onClaim={(source, index) => {
+            const before = save.skinShards;
+            if (earn(source, (s) => claimMissions(s, today, index))) say(`+${run((s) => s.skinShards) - before} ${t('res.skinShards')}`);
+          }}
+          onDouble={(index) => {
+            void rewarded('event_double').then((ok) => { if (ok && run((s) => doubleMission(s, today, index))) say(t('ev.doubled')); });
+          }} />
+      )}
       {opening && (
         <ChestOpenModal tier={opening} title={t(`chest.${opening}`)} save={save} onClose={() => setOpening(null)}
           onOpen={() => withLoot(run, (s: SaveData) => openKey(s, opening, today, newRng()))} />

@@ -1,20 +1,19 @@
-// Nổi Bật: trình chiếu tiêu điểm, Quà Hằng Ngày 3 nấc, Ưu Đãi Nhanh 24h, Chuỗi Tân Thủ 3 bậc.
+// Nổi Bật: trình chiếu tiêu điểm, Ưu Đãi Hôm Nay, Quà Hằng Ngày 3 nấc, Chuỗi Tân Thủ 3 bậc.
 import { useRef, useState } from 'react';
 import { adapter } from '../../adapters/platform.ts';
 import { KeyIcon } from '../../art/MetaIcons.tsx';
+import { DailyDeals } from './DailyDeals.tsx';
 import { GameIcon } from '../../components/Icon.tsx';
 import { GIFT_STEPS, buyBundleWithGems, bundleGemPrice, claimGiftStep, giftStepOpen } from '../../game/f2p.ts';
 import {
-  DEAL_SKUS, SKIN_OFF, canPurchase, dailySkinDeal, dealShards, flashActive, getBundle, getProduct, isComboFullyOwned, passMax, passTier, weeklySpotlight,
+  SKIN_OFF, canPurchase, flashActive, getBundle, getProduct, isComboFullyOwned, passMax, passTier, weeklySpotlight,
 } from '../../game/shop.ts';
 import { t, type MessageKey } from '../../i18n/index.ts';
 import { GIFT, claimGift, formatCountdown } from '../../meta/progress.ts';
 import { PackContents } from '../../ui/PackContents.tsx';
 import { productName } from '../../ui/PurchaseModal.tsx';
-import { ShardIcon } from '../../ui/Rewards.tsx';
-import { SkinThumb, skinName } from '../../ui/SkinCards.tsx';
-import { useMidnight } from '../../ui/useMidnight.ts';
-import { BuyButton, PackCard, sellable } from './ShopCards.tsx';
+import { SkinThumb } from '../../ui/SkinCards.tsx';
+import { BuyButton, PackCard } from './ShopCards.tsx';
 import type { ShopProps } from './ShopTab.tsx';
 
 const STARTERS = ['starter_1', 'starter_2', 'starter_3'];
@@ -98,32 +97,6 @@ function DailyGift({ save, today, earn, say, rewarded }: ShopProps) {
   );
 }
 
-function Deals(props: ShopProps) {
-  const { today } = props;
-  const left = useMidnight();
-  const skin = dailySkinDeal(today);
-  return (
-    <section className="deals">
-      <p className="flash-head"><b>{t('deals.title')}</b><span>{formatCountdown(left)}</span></p>
-      <ul>
-        {DEAL_SKUS.filter(sellable).map((sku) => (
-          <li key={sku} className="frame offer deal" data-sku={sku}>
-            <div className="deal-art">
-              {sku === 'deal_skin' ? <SkinThumb id={skin} size={52} />
-                : sku === 'deal_shards' ? Object.entries(dealShards(today)).map(([id, n]) => <span key={id}><ShardIcon id={id} size={46} /><b>×{n}</b></span>)
-                  : <span><KeyIcon tier="jade" size={46} /><b>×{getProduct(sku)!.keys!.jade}</b></span>}
-            </div>
-            <h3>{sku === 'deal_skin' ? skinName(skin) : productName(sku)}</h3>
-            {sku === 'deal_skin' && <i className="off">-{SKIN_OFF}%</i>}
-            {sku === 'deal_supply' && <small><GameIcon name="coin" size={13} />+{getProduct(sku)!.coins}{adapter.capabilities.iap && <> <GameIcon name="stone" size={13} />+{getProduct(sku)!.gems}</>}</small>}
-            <BuyButton sku={sku} {...props} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 function Chain(props: ShopProps) {
   const { save, today, now } = props;
   const next = STARTERS.find((sku) => !save.purchases.includes(sku));
@@ -160,8 +133,8 @@ export function FeaturedView(props: ShopProps) {
           <PackCard sku={flash} save={save} today={today} now={now} onBuySku={props.onBuySku} className="flash" />
         </>
       )}
+      <DailyDeals {...props} />
       <DailyGift {...props} />
-      <Deals {...props} />
       <Chain {...props} />
     </>
   );

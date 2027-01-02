@@ -24,6 +24,7 @@ import * as outpost from '../src/game/outpost.ts';
 import * as fund from '../src/game/fund.ts';
 import * as relics from '../src/game/relics.ts';
 import * as events from '../src/game/events.ts';
+import * as daily from '../src/meta/daily.ts';
 import { WEB_SKUS, createWebPreviewAdapter } from '../src/adapters/webPreview.ts';
 import { createHtml5PortalAdapter } from '../src/adapters/html5Portal.ts';
 import { createAndroidPlayAdapter } from '../src/adapters/android.ts';
@@ -428,7 +429,7 @@ test('storage: mặc định sạch, migration an toàn với dữ liệu hỏng
   assert.equal(old.bestWave, 12);
   assert.deepEqual(old.settings, { sound: false, music: true, muted: false, vibration: true, speed: 3, reducedMotion: false, languageOverride: null });
   assert.equal(old.version, '0.1.0');
-  assert.equal(old.schema, 9);
+  assert.equal(old.schema, 10);
 });
 
 test('storage: ?debug / ?play / ?seed không ghi đè save; save bản mới hơn được giữ', () => {
@@ -757,11 +758,11 @@ test('chặng, quà ngày, đổi Đá lấy Xu', () => {
 const T = '2027-01-01';
 const wealthy = (extra = {}) => Object.assign(defaultSave(), { gems: 100000, coins: 100000, ...extra });
 
-test('skin: 69 món / 6 nhóm / điểm sưu tập theo bậc; 13 combo giảm 30–40% chỉ chứa skin có thật', () => {
-  assert.equal(shop.SKINS.length, 69);
+test('skin: 73 món / 6 nhóm / điểm sưu tập theo bậc; 13 combo giảm 30–40% chỉ chứa skin có thật', () => {
+  assert.equal(shop.SKINS.length, 73);
   assert.ok(shop.SKINS.length >= 52);
-  assert.deepEqual(shop.SKIN_SLOTS.map((s) => shop.SKINS.filter((x) => x.slot === s).length), [14, 9, 16, 10, 10, 10]);
-  assert.equal(new Set(shop.SKINS.map((s) => s.id)).size, 69);
+  assert.deepEqual(shop.SKIN_SLOTS.map((s) => shop.SKINS.filter((x) => x.slot === s).length), [15, 9, 17, 11, 10, 11]);
+  assert.equal(new Set(shop.SKINS.map((s) => s.id)).size, 73);
   for (const s of shop.SKINS) {
     const free = s.unlockSource === 'default' && (s.slot === 'mythic' || s.slot === 'frame');
     assert.equal(s.collectorPoints, free ? 0 : { common: 1, rare: 2, epic: 4, legendary: 7 }[s.rarity], s.id);
@@ -774,7 +775,7 @@ test('skin: 69 món / 6 nhóm / điểm sưu tập theo bậc; 13 combo giảm 3
   }
 });
 
-test('i18n: 69 skin và 13 combo đều có tên và mô tả ở đủ 12 locale', () => {
+test('i18n: 73 skin và 13 combo đều có tên và mô tả ở đủ 12 locale', () => {
   for (const id of LOCALE_IDS) {
     for (const s of shop.SKINS) for (const key of [`skin.${s.id}`, `lore.${s.id}`]) assert.ok(dict[id][key]?.trim(), `${id}.${key}`);
     for (const b of shop.BUNDLES) assert.ok(dict[id][`bundle.${b.id}`]?.trim(), `${id}.${b.id}`);
@@ -810,7 +811,7 @@ test('Thần Thoại & khung: mặc riêng từng Thần Thoại, dùng thử, p
 test('storage v5: save v4 giữ nguyên đồ đang mặc, thêm 2 ô mới; dữ liệu Thần Thoại sai bị loại', () => {
   const v4 = { schema: 4, gems: 7, skins: ['dice_cobalt', 'pip_sailor'], equippedDiceSkin: 'dice_cobalt', equippedMascotSkin: 'pip_sailor', collectorClaimed: [6, 14] };
   const old = migrate(v4);
-  assert.deepEqual([old.schema, old.gems, old.equippedDiceSkin, old.equippedMascotSkin, old.equippedFrameSkin], [9, 7, 'dice_cobalt', 'pip_sailor', 'frame_sandstone']);
+  assert.deepEqual([old.schema, old.gems, old.equippedDiceSkin, old.equippedMascotSkin, old.equippedFrameSkin], [10, 7, 'dice_cobalt', 'pip_sailor', 'frame_sandstone']);
   assert.deepEqual([old.equippedMythicSkin, old.collectorClaimed], [{}, [6, 14]]);
   const bad = migrate({ equippedMythicSkin: { myth_tempest_rook: 'myth_glacier_king_aurora', myth_glacier_king: 'dice_cobalt', x: 'myth_dice_sovereign_dragon' }, equippedFrameSkin: 'dice_ivory' });
   assert.deepEqual([bad.equippedMythicSkin, bad.equippedFrameSkin], [{}, 'frame_sandstone']);
@@ -882,9 +883,9 @@ test('điểm sưu tập và 9 mốc thưởng chỉ nhận 1 lần', () => {
   assert.equal(shop.collectorPoints(save), 4);
   assert.equal(shop.claimCollector(save, 6), false);
   save.skins = shop.SKINS.map((s) => s.id);
-  assert.equal(shop.collectorPoints(save), 313);
+  assert.equal(shop.collectorPoints(save), 330);
   save.skins = save.skins.filter((id) => id !== 'frame_galaxy');
-  assert.equal(shop.collectorPoints(save), 306);
+  assert.equal(shop.collectorPoints(save), 323);
   for (const step of shop.COLLECTOR_TRACK) {
     assert.ok(shop.claimCollector(save, step.points));
     assert.equal(shop.claimCollector(save, step.points), false);
@@ -1787,7 +1788,7 @@ test('storage v9: selectedAiProfile + seenCoopTip migrate an toàn; link test kh
   assert.equal(defaultSave().selectedAiProfile, 'balanced');
   assert.equal(defaultSave().seenCoopTip, false);
   const old = migrate({ schema: 8, coins: 7 });
-  assert.deepEqual([old.schema, old.selectedAiProfile, old.seenCoopTip, old.coins], [9, 'balanced', false, 7]);
+  assert.deepEqual([old.schema, old.selectedAiProfile, old.seenCoopTip, old.coins], [10, 'balanced', false, 7]);
   for (const bad of ['hacker', 3, null, {}]) assert.equal(migrate({ selectedAiProfile: bad }).selectedAiProfile, 'balanced');
   assert.equal(migrate({ seenCoopTip: 'yes' }).seenCoopTip, false);
   const kept = migrate({ selectedAiProfile: 'support', seenCoopTip: true });
@@ -1954,4 +1955,101 @@ test('quảng cáo xen kẽ: chỉ giữa trận, cách nhau 3 phút, người B
   assert.equal(betweenMatches(adapter, false, later + 1000), false);
   assert.equal(betweenMatches(adapter, false, later + INTERSTITIAL_COOLDOWN_MS), true);
   assert.deepEqual(shown, ['between_matches', 'between_matches']);
+});
+
+// ---------------------------------------------------------------- Sự Kiện Hằng Ngày & Ưu Đãi Hôm Nay
+
+// 2027-01-04 là Thứ Hai.
+const WEEK = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10'];
+
+test('lịch sự kiện: 7 chủ đề T2→CN, lặp đều theo tuần, mỗi ngày 3–4 mốc dễ → khó', () => {
+  assert.deepEqual(WEEK.map((d) => daily.themeFor(d).id), [...daily.THEME_IDS]);
+  assert.equal(daily.themeFor('2027-01-11').id, 'lucky');
+  for (const theme of daily.THEMES) {
+    assert.ok(theme.missions.length >= 3 && theme.missions.length <= 4, theme.id);
+    assert.ok(theme.missions.every((m, i, all) => i === 0 || m.shards >= all[i - 1].shards), theme.id);
+  }
+});
+
+test('sự kiện: nhận từng mốc / tất cả đúng 1 lần, sang ngày chỉ reset tiến độ, vặn lùi giờ không nhận lại', () => {
+  const save = Object.assign(defaultSave(), { coins: 500, gems: 40, skins: ['dice_cobalt'], bestWave: 33 });
+  const [mon, tue] = WEEK;
+  assert.equal(daily.claimMissions(save, mon), false);
+  daily.bumpDaily(save, mon, { summons: 12, gambles: 3 });
+  assert.equal(daily.claimableCount(save, mon), 2);
+  assert.ok(daily.claimMissions(save, mon, 0));
+  assert.equal(daily.claimMissions(save, mon, 0), false);
+  assert.deepEqual([save.skinShards, save.coins], [5, 650]);
+  assert.ok(daily.claimMissions(save, mon));
+  assert.equal(save.skinShards, 13);
+  assert.equal(daily.claimableCount(save, mon), 0);
+  const keys = { ...save.keys };
+  daily.bumpDaily(save, tue, { merges: 3 });
+  assert.deepEqual(save.eventDay, { day: tue, progress: { merges: 3 }, claimed: [], doubled: [] });
+  assert.deepEqual([save.skinShards, save.coins, save.gems, save.skins, save.bestWave, save.keys], [13, 650, 40, ['dice_cobalt'], 33, keys]);
+  daily.bumpDaily(save, mon, { summons: 99 });
+  assert.equal(daily.claimableCount(save, mon), 0);
+  assert.equal(daily.claimMissions(save, mon), false);
+  assert.equal(save.eventDay.day, tue);
+});
+
+test('sự kiện: wave giữ mốc cao nhất; chỉ tính thao tác của người chơi; ×2 mỗi mốc 1 lần', () => {
+  const save = defaultSave();
+  const day = WEEK[2];
+  daily.bumpDaily(save, day, { wave: 12 });
+  daily.bumpDaily(save, day, { wave: 8 });
+  assert.equal(save.eventDay.progress.wave, 12);
+  assert.deepEqual(daily.dailyDelta([{ type: 'upgrade', side: 'player' }, { type: 'upgrade', side: 'ally' }, { type: 'summon', side: 'ally' }]), { upgrades: 1 });
+  assert.equal(daily.doubleMission(save, day, 0), false);
+  daily.claimMissions(save, day, 0);
+  assert.ok(daily.doubleMission(save, day, 0));
+  assert.equal(daily.doubleMission(save, day, 0), false);
+  assert.equal(save.skinShards, 10);
+});
+
+test('Ưu Đãi Hôm Nay: 4 ô xác định theo ngày, mua 1 lần, không âm tiền, ô miễn phí ×2 đúng 1 lần', () => {
+  const save = defaultSave();
+  const day = WEEK[0];
+  assert.deepEqual(daily.dealsFor(save, day), daily.dealsFor(defaultSave(), day));
+  assert.deepEqual(daily.dealsFor(save, day).map((d) => d.kind), ['free', 'skin', 'key', 'shards']);
+  assert.equal(daily.buyDeal(save, day, 1), false);
+  assert.equal(daily.doubleFreeDeal(save, day), false);
+  assert.ok(daily.buyDeal(save, day, 0));
+  assert.equal(daily.buyDeal(save, day, 0), false);
+  assert.ok(daily.doubleFreeDeal(save, day));
+  assert.equal(daily.doubleFreeDeal(save, day), false);
+  Object.assign(save, { gems: 5000, coins: 5000 });
+  const skin = daily.dealsFor(save, day)[1].skin;
+  assert.ok(daily.buyDeal(save, day, 1));
+  assert.equal(daily.dealsFor(save, day)[1].skin, skin);
+  assert.ok(daily.buyDeal(save, day, 3));
+  assert.equal(save.skinShards, 20);
+  assert.equal(daily.buyDeal(save, day, 3), false);
+  assert.ok(save.gems >= 0 && save.coins >= 0);
+  assert.ok(daily.buyDeal(save, WEEK[1], 0));
+  assert.equal(daily.buyDeal(save, day, 2), false);
+});
+
+test('skin sự kiện: chỉ đổi bằng Mảnh Skin, không bán bằng Đá; save v9 migrate êm', () => {
+  const save = wealthy({ skinShards: 100 });
+  for (const id of Object.keys(daily.EVENT_SKINS)) {
+    assert.equal(shop.getSkin(id).unlockSource, 'event');
+    assert.equal(shop.buySkin(save, id), false);
+  }
+  assert.equal(daily.buyEventSkin(save, 'dice_clover'), false);
+  assert.ok(daily.buyEventSkin(save, 'fx_clover'));
+  assert.equal(daily.buyEventSkin(save, 'fx_clover'), false);
+  assert.equal(save.skinShards, 10);
+  const old = migrate({ schema: 9, coins: 7, gems: 3, skins: ['dice_cobalt'], eventClaimed: [15], eventWeek: '2027-W01' });
+  assert.deepEqual([old.coins, old.gems, old.skins, old.eventClaimed, old.skinShards, old.eventDay.day], [7, 3, ['dice_cobalt'], [15], 0, '']);
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(save))), save);
+});
+
+test('i18n: chủ đề, nhiệm vụ sự kiện đủ 12 locale', () => {
+  for (const id of LOCALE_IDS) {
+    for (const theme of daily.THEMES) {
+      for (const key of [`ev.theme.${theme.id}.name`, `ev.theme.${theme.id}.desc`]) assert.ok(dict[id][key]?.trim(), `${id}.${key}`);
+      for (const m of theme.missions) assert.ok(dict[id][`ev.m.${m.metric}`]?.includes('{n}'), `${id}.${m.metric}`);
+    }
+  }
 });

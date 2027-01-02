@@ -1,6 +1,8 @@
 // Tủ Skin: sân khấu ghim đỉnh, Điểm Sưu Tập mỏng, lọc theo nhóm và theo sở hữu, khuyến mãi tuần.
 import { useState } from 'react';
+import { SkinShardIcon } from '../../art/SkinShard.tsx';
 import { GameIcon } from '../../components/Icon.tsx';
+import { EVENT_SKINS } from '../../meta/daily.ts';
 import { COLLECTOR_TRACK, SKIN_OFF, activeLoadout, claimCollector, collectorPoints, wear, weeklySkinDeals } from '../../game/shop.ts';
 import { t } from '../../i18n/index.ts';
 import { ComboList, SkinGrid, SkinThumb, type OwnFilter } from '../../ui/SkinCards.tsx';
@@ -67,6 +69,10 @@ export function SkinsView({ save, today, reduced, earn, onWardrobe, actions }: S
           <button key={id} data-filter={id} className={filter === id ? 'on' : ''} onClick={() => setFilter(id)}><FitText text={t(`wardrobe.${id}`)} /></button>
         ))}
       </div>
+      <section className="week-sale event-sale">
+        <p className="flash-head"><b>{t('ev.exchange')}</b><span><SkinShardIcon size={15} /> {save.skinShards}</span></p>
+        <SkinGrid {...shared} filter="all" slot="dice" only={Object.keys(EVENT_SKINS)} />
+      </section>
       {tab === 'combo' ? (
         <>
           <section className="week-sale">

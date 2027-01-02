@@ -117,6 +117,25 @@ ART.frame_citadel_royal = (
   </>
 );
 
+// Khung Lễ Hội (đổi bằng Mảnh Skin): dây cờ đuôi nheo, đèn lồng và pháo giấy.
+ART.frame_festival = (
+  <>
+    {ring('#c8356a', 40, 11)}
+    {ring('#ffd45a', 40, 3)}
+    {['#ffd45a', '#4ac6f5', '#6dffa0', '#ff8ad8', '#ffd45a'].map((c, i) => (
+      <path key={i} d="M44 2H56L50 18Z" fill={c} stroke={INK} strokeWidth="2" strokeLinejoin="round" transform={`rotate(${(i - 2) * 30} 50 50)`} />
+    ))}
+    {[8, 92].map((x) => (
+      <g key={x} stroke={INK} strokeWidth="2">
+        <path d={`M${x} 56V64`} fill="none" />
+        <ellipse cx={x} cy="73" rx="9" ry="11" fill="#ff5a4a" />
+        <path d={`M${x - 5} 63h10M${x - 5} 83h10`} stroke="#ffd45a" strokeWidth="4" />
+      </g>
+    ))}
+    {gem(50, 91, 10, '#ffe27a')}
+  </>
+);
+
 export const FRAME_IDS = Object.keys(ART);
 
 export function AvatarFrame({ id = 'frame_sandstone', size = 40, children }: { id?: string; size?: number; children?: ReactNode }) {
